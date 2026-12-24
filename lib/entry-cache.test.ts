@@ -98,6 +98,14 @@ describe('cache', () => {
     expect(cachedFor('@misc{k, url={https://example.com}}')).toBeUndefined();
   });
 
+  test.each([
+    ['"John {Smith', '"John {Smith}"'],
+    ['{John {Smith', '{John {Smith}}'],
+  ])('unterminated value %s is closed', (value, expected) => {
+    updateEntry(parse(`@misc{k, title={T}, author=${value}`));
+    expect(cachedFor('@misc{k, title={T}}')?.author).toBe(expected);
+  });
+
   test('entries without key are ignored', () => {
     updateEntry(parse('@misc{title={T}}'));
     expect(storage.size).toBe(0);

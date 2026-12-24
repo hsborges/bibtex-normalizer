@@ -18,9 +18,12 @@ const isEmpty = (field: FieldNode) => field.value.toString() === '';
 // Not normalize(): its output depends on the field and may not parse back.
 const sourceOf = (field: FieldNode) =>
   field.value.concat
-    .map(({ type, value }) =>
-      type === 'braced' ? `{${value}}` : type === 'quoted' ? `"${value}"` : value
-    )
+    .map((part) => {
+      if (part.type === 'literal') return part.value;
+      // The depth is above zero when the input ends before the value does.
+      const value = part.value + '}'.repeat(part.depth);
+      return part.type === 'braced' ? `{${value}}` : `"${value}"`;
+    })
     .join(' # ');
 
 const toCachedEntry = (entry: EntryNode): CachedEntry =>
