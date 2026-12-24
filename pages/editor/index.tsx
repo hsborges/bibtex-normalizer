@@ -8,7 +8,7 @@ import { type Diagnostic, linter, lintGutter } from '@codemirror/lint';
 import CodeMirror, { type ReactCodeMirrorRef, type TransactionSpec } from '@uiw/react-codemirror';
 import { countBy, isEqual } from 'lodash';
 import Head from 'next/head';
-import { type HTMLProps, useContext, useEffect, useRef, useState } from 'react';
+import { type HTMLProps, useContext, useRef, useState } from 'react';
 import {
   IoBuildSharp,
   IoClose,
@@ -61,8 +61,9 @@ const StyledSettings = styled(Settings, {
 });
 
 const StyledCodeMirror = styled(CodeMirror, {
-  width: '100%',
-  maxHeight: '100%',
+  // Out of the flow, so that long content scrolls inside instead of stretching the page.
+  position: 'absolute',
+  inset: 0,
   border: '1px solid $teal6',
 
   '& .cm-scroller': { overflow: 'scroll' },
@@ -91,9 +92,8 @@ const CodeMirrorWraper = styled(
     );
   },
   {
-    display: 'flex',
+    flexGrow: 1,
     position: 'relative',
-    width: '100%',
     opacity: 0.75,
     fontWeight: 'bolder',
     border: '2px solid transparent',
@@ -130,8 +130,6 @@ const CodeMirrorWraper = styled(
         textAlign: 'center',
       },
     },
-
-    '@sm': { height: '100%' },
   }
 );
 
@@ -226,8 +224,6 @@ export default function SettingComponent() {
   const normalizeButtonRef = useRef<HTMLButtonElement>(null);
 
   const [showSettings, setShowSettings] = useState<boolean>(false);
-  const [height, setHeight] = useState<number>(null);
-  const [width, setWidth] = useState<number>(null);
 
   const [toast, setToast] = useState<{
     opened: boolean;
@@ -240,12 +236,6 @@ export default function SettingComponent() {
     setToast({ opened: false });
     setTimeout(() => setToast(status), 250);
   };
-
-  useEffect(() => {
-    const el = document.getElementById('bn-editor-codemirror').children[0];
-    setHeight(el?.clientHeight);
-    setWidth(el?.clientWidth);
-  }, []);
 
   const [resultsSummary, setResultsSummary] = useState<{
     infos?: number;
@@ -362,10 +352,7 @@ export default function SettingComponent() {
           <CodeMirrorWraper {...resultsSummary} id="bn-editor-codemirror">
             <StyledCodeMirror
               ref={ref}
-              height={height ? `${height}px` : '100%'}
-              maxHeight={height ? `${height}px` : '100%'}
-              width={width ? `${width}px` : '100%'}
-              maxWidth={width ? `${width}px` : '100%'}
+              height="100%"
               basicSetup
               placeholder={`// Paste your bibtex content and click on "Normalize"`}
               value={content || ''}
