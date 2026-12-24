@@ -75,6 +75,15 @@ type DiagnosticType =
 
 type ExtendedDiagnostic = Diagnostic & { type: DiagnosticType; node?: Node };
 
+/** Number of entries that the problems are in, as one entry may have several */
+export const countEntries = (problems: ExtendedDiagnostic[]) =>
+  new Set(
+    problems.map(({ node }) => {
+      const entry = node instanceof FieldNode ? node.parent : node;
+      return entry instanceof EntryNode ? entry.parent : entry;
+    })
+  ).size;
+
 export default function lint(node: Node, config?: BibtexEntryConfig[]): Array<ExtendedDiagnostic> {
   const keys: Set<string> = new Set();
   const diagnostic: Array<ExtendedDiagnostic> = [];
