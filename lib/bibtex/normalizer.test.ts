@@ -123,10 +123,21 @@ test.each([ARTICLE, 'hi\n\n@string{a = "x"}\n@misc{k, month={}, note=n}', '@onli
   }
 );
 
+describe('concatenation', () => {
+  test.each([
+    ['parts are joined without padding', 'note="a" # { b}', {}, '{a} # { b}'],
+    ['quotes are kept with useBraces off', 'note="a "#{b}', { useBraces: false }, '"a " # {b}'],
+    ['literals stay bare', 'month="1~" # jan # 2', {}, '{1~} # jan # 2'],
+    ['names are not formatted', 'author="B, A and " # knuth', {}, '{B, A and } # knuth'],
+    ['titles are not formatted', 'title="on github  " # x', {}, '{on github  } # x'],
+  ])('%s', (_, field, options, expected) => {
+    expect(value(field, options)).toBe(expected);
+    expect(value(`note=${expected}`, options)).toBe(expected);
+  });
+});
+
 describe('current behaviour that looks wrong', () => {
   test.each([
-    // Bug: "#" is lost, the output is not valid BibTeX.
-    ['concatenation', 'note="a" # "b"', '{ a }{ b }'],
     // Bug: a multi-word value without delimiters is not valid BibTeX.
     ['multi-word literal', 'month={1 January}', '1 January'],
     // Bug: a "Last, Jr., First" name changes again on the second run.

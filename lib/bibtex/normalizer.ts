@@ -76,6 +76,16 @@ export default function normalize(node: Node, config?: BibtexNormalizerConfig): 
       )
       .join(',\n  ')}\n`;
   } else if (node instanceof ConcatNode) {
+    if (node.concat.length > 1) {
+      // Padding or trimming the parts would change the spaces of the resulting value.
+      return node.concat
+        .map(({ type, value }) => {
+          if (type === 'literal') return value;
+          return type === 'braced' || config?.normalizer.useBraces ? `{${value}}` : `"${value}"`;
+        })
+        .join(' # ');
+    }
+
     return node.concat
       .map((cv) => {
         let fieldValue = cv.value.trim();
