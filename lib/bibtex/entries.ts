@@ -8,6 +8,7 @@ export const Article: BibtexEntryDefinition = {
   description: 'An article from a journal or magazine.',
   requiredFields: ['author', 'title', 'journal', 'year'],
   optionalFields: ['volume', 'number', 'pages', 'month', 'note'],
+  keptFields: ['number'],
 };
 
 export const Book: BibtexEntryDefinition = {
@@ -15,6 +16,7 @@ export const Book: BibtexEntryDefinition = {
   description: 'A book with an explicit publisher.',
   requiredFields: [['author', 'editor'], 'title', 'publisher', 'year'],
   optionalFields: [['volume', 'number'], 'series', 'address', 'edition', 'month', 'note'],
+  keptFields: ['edition', 'volume', 'number', 'series'],
 };
 
 export const Booklet: BibtexEntryDefinition = {
@@ -30,6 +32,7 @@ export const Inbook: BibtexEntryDefinition = {
   description: 'A part of a book, e.g., a chpater, section, or whatever and/or a range of pages.',
   requiredFields: [['author', 'editor'], 'title', ['chapter', 'pages'], 'publisher', 'year'],
   optionalFields: [['volume', 'number'], 'series', 'type', 'address', 'edition', 'month', 'note'],
+  keptFields: ['edition', 'volume', 'number', 'series'],
 };
 
 export const Incollection: BibtexEntryDefinition = {
@@ -48,6 +51,7 @@ export const Incollection: BibtexEntryDefinition = {
     'month',
     'note',
   ],
+  keptFields: ['edition', 'volume', 'number', 'series'],
 };
 
 export const Inproceedings: BibtexEntryDefinition = {
@@ -65,6 +69,7 @@ export const Inproceedings: BibtexEntryDefinition = {
     'publisher',
     'note',
   ],
+  keptFields: ['volume', 'number', 'series'],
 };
 
 export const Conference: BibtexEntryDefinition = {
@@ -77,7 +82,16 @@ export const Manual: BibtexEntryDefinition = {
   name: 'manual',
   description: 'Technical documentation.',
   requiredFields: ['title'],
-  optionalFields: ['author', 'organization', 'address', 'edition', 'month', 'year', 'note'],
+  optionalFields: [
+    'author',
+    'organization',
+    ['author', 'organization'],
+    'address',
+    'edition',
+    'month',
+    'year',
+    'note',
+  ],
 };
 
 export const Mastersthesis: BibtexEntryDefinition = {
@@ -92,7 +106,15 @@ export const Misc: BibtexEntryDefinition = {
   description:
     'Use this type when nothing else fits. A warning will be issued if all optional fields are empty (i.e., the entire entry is empty or has only ignored fields).',
   requiredFields: [],
-  optionalFields: ['author', 'title', 'howpublished', 'month', 'year', 'note'],
+  optionalFields: [
+    'author',
+    'title',
+    'howpublished',
+    'month',
+    'year',
+    'note',
+    ['howpublished', 'eprint', 'doi', 'url'],
+  ],
 };
 
 export const Phdthesis: BibtexEntryDefinition = {
@@ -116,6 +138,7 @@ export const Proceedings: BibtexEntryDefinition = {
     'month',
     'organization',
   ],
+  keptFields: ['volume', 'number', 'series'],
 };
 
 export const Techreport: BibtexEntryDefinition = {
@@ -124,6 +147,7 @@ export const Techreport: BibtexEntryDefinition = {
     'A report published by a school or other institution, usually numbered within a series.',
   requiredFields: ['author', 'title', 'institution', 'year'],
   optionalFields: ['type', 'number', 'address', 'month', 'note'],
+  keptFields: ['number'],
 };
 
 export const Unpublished: BibtexEntryDefinition = {

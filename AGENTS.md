@@ -39,7 +39,8 @@ State lives in two React contexts, mounted in `pages/_app.tsx`:
 
 `lib/bibtex/entries.ts` and `fields.ts` are the source of truth for known types, required and optional fields, and validators. `providers/ConfigProfiles.tsx` builds the config from them: `MINIMAL` uses the definitions as they are, and `DEFAULT` (the one in use) adds more required fields for some entries.
 
-- A pair such as `['author', 'editor']` means that either field is enough.
+- A group such as `['author', 'editor']` means that any of its fields is enough. To be selectable in the settings, a group that `DEFAULT` requires must also be in `optionalFields`.
+- `keptFields` are never asked for, but neither reported nor removed when present, whatever the config. `kept-fields.ts` adds the ones kept in every entry.
 - To add an entry or field type, extend the union in `definitions.ts` and export a constant named like the type with only the first letter in upper case (`Mastersthesis`). The linter and the settings look it up by that name.
 - `optionalFields` also sets the order of fields in the normalized output.
 

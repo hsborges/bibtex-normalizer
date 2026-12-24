@@ -1,7 +1,7 @@
 /**
  * @author Hudson Silva Borges
  */
-import { capitalize, flatten, isEqual, omit } from 'lodash';
+import { capitalize, flatten, isEqual, omit, uniq } from 'lodash';
 import {
   type HTMLAttributes,
   type HTMLProps,
@@ -134,7 +134,7 @@ const SettingsFootnote = styled('div', {
 const BibtexFieldSelect = styled(
   ({ entry, ...props }: HTMLProps<HTMLSelectElement> & { entry: BibtexEntryDefinition }) => (
     <select {...props}>
-      {[...flatten(entry.requiredFields), ...flatten(entry.optionalFields)].map((bf) => (
+      {uniq(flatten([...entry.requiredFields, ...entry.optionalFields])).map((bf) => (
         <option key={bf} value={bf}>
           {bf}
         </option>
