@@ -145,6 +145,28 @@ describe('options', () => {
     );
   });
 
+  test.each([
+    [
+      '@techreport{r, author={Doe, Jane}, title={T}, institution={IETF}, year=2020, type={RFC}, number=12}',
+      '@techreport {r,\n  author       = { Doe, Jane },\n  title        = { T },\n  institution  = { IETF },\n  year         = 2020,\n  type         = { RFC },\n  number       = 12\n}',
+    ],
+    [
+      '@article{acm, title={T}, year=2020, articleno={23}, numpages={15}, volume=4}',
+      '@article {acm,\n  title        = { T },\n  year         = 2020,\n  volume       = 4,\n  articleno    = { 23 }\n}',
+    ],
+    [
+      '@article{dblp, journal={CoRR}, eprinttype={arXiv}, eprint={1706.03762}, eprintclass={cs.CL}, timestamp={t}}',
+      '@article {dblp,\n  journal      = { CoRR },\n  eprinttype   = { arXiv },\n  eprint       = { 1706.03762 },\n  eprintclass  = { cs.CL }\n}',
+    ],
+    [
+      '@article{biblatex, title={T}, journaltitle={Nature}, date={2020-05-01}, volume=1, file={f}}',
+      '@article {biblatex,\n  title        = { T },\n  volume       = 1,\n  journaltitle = { Nature },\n  date         = { 2020-05-01 }\n}',
+    ],
+  ])('clearEntries keeps what identifies the work in %s', (input, output) => {
+    expect(run(input, { clearEntries: true })).toBe(output);
+    expect(run(output, { clearEntries: true })).toBe(output);
+  });
+
   test.each(['book', 'proceedings'])('clearEntries keeps the booktitle of a @%s', (type) => {
     expect(run(`@${type}{k, booktitle={b}, note={n}}`, { clearEntries: true })).toBe(
       `@${type} {k,\n  booktitle    = { b }\n}`
