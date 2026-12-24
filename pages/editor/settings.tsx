@@ -45,6 +45,7 @@ const Grid = styled('div', {
   '&.hidden': {
     width: 0,
     height: 0,
+    padding: 0,
     visibility: 'hidden',
     overflow: 'hidden',
   },
@@ -60,16 +61,13 @@ const CloseButton = styled(
   ),
   {
     position: 'absolute',
-    width: 'min-content',
+    display: 'flex',
     cursor: 'pointer',
     right: '50%',
-    marginTop: '-1.5em',
+    bottom: '100%',
     transform: 'translateX(50%)',
     color: '$teal9',
     fontSize: '3.5em',
-
-    '@md': { top: '5vh' },
-    '@sm': { top: '2vh' },
   }
 );
 
@@ -117,7 +115,7 @@ const SettingsTitle = styled(
     height: '3em',
     fontWeight: 'bolder',
 
-    [`& ${Button}`]: { height: '25px', padding: '5px 10px' },
+    [`& ${Button}`]: { padding: '5px 10px' },
   }
 );
 
@@ -153,7 +151,7 @@ const BibtexFieldSelect = styled(
       outline: 'none',
     },
     '&:focus-visible': { outline: '2px solid $teal11', outlineOffset: 2 },
-    height: 25,
+    padding: '2px 0',
   }
 );
 
@@ -218,10 +216,10 @@ const RegExpInput = styled(
       '&:focus-visible': { outline: '2px solid $teal11', outlineOffset: 2 },
 
       '&:first-child': { marginRight: 5 },
-      '&:last-child': { maxWidth: 50 },
+      '&:last-child': { maxWidth: '4em' },
     },
 
-    '@sm': { display: 'flex', '& > input:first-child': { width: '100%' } },
+    '@sm': { display: 'flex', '& > input:first-child': { width: '100%', minWidth: 0 } },
   }
 );
 
@@ -350,7 +348,7 @@ const EntriesSettings = styled(
             <div className="row">
               <span>Validators:</span>
               <div>
-                <div>
+                <div style={{ minWidth: 0 }}>
                   Validate
                   <BibtexFieldSelect
                     aria-label="Field to validate"

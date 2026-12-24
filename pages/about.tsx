@@ -34,7 +34,7 @@ const Grid = styled('div', {
   flexFlow: 'column',
   justifyItems: 'center',
   alignContent: 'center',
-  height: '80%',
+  minHeight: '80%',
   alignItems: 'center',
   justifyContent: 'center',
   rowGap: '4em',
@@ -44,20 +44,13 @@ const Grid = styled('div', {
   '& > .section': {
     textAlign: 'center',
     width: '60%',
-
-    [`& ${MemberComponent} + ${MemberComponent}`]: {
-      marginLeft: '2em',
-    },
   },
 
   '@md': {
-    height: 'auto',
-    minHeight: '80%',
     rowGap: '2em',
     '& > .section': {
       height: 'fit-content',
       width: '90%',
-      [`& ${MemberComponent} + ${MemberComponent}`]: { marginLeft: '1em' },
     },
   },
 });
@@ -105,6 +98,7 @@ const SpacedGrid = styled('div', {
   display: 'flex',
   justifyContent: 'space-evenly',
   flexWrap: 'wrap',
+  gap: '1.5em 1em',
 });
 
 export default function SettingComponent() {
