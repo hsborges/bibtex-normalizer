@@ -175,12 +175,17 @@ describe('concatenation', () => {
   });
 });
 
-describe('current behaviour that looks wrong', () => {
-  test.each([
-    ['multi-line comment', '@comment{a\nb}', TypeError],
-    ['parenthesised string', '@string(a = "x")', TypeError],
-    ['command without body', '@misc', TypeError],
-  ])('%s throws', (_, input, error) => {
-    expect(() => run(input)).toThrow(error);
-  });
+test.each([
+  ['multi-line string', '@STRING{\n a =\n  "x"\n}', '@string { a =\n  "x" }'],
+  ['multi-line comment', '@comment{a\n  b}', '@comment { a\n  b }'],
+  ['multi-line preamble', '@preamble{"a"\n # "b"}', '@preamble { "a"\n # "b" }'],
+  ['empty comment', '@comment{}', '@comment {  }'],
+  ['parenthesised string', '@string(a = "x")', '@string ( a = "x" )'],
+  ['parenthesised comment with a brace', '@comment(a } b)', '@comment ( a } b )'],
+  ['unterminated comment', '@comment{a {b', '@comment { a {b} }'],
+  ['unterminated parenthesised string', '@string(a = {x', '@string ( a = {x} )'],
+  ['command without body', 'hi @Misc ', 'hi\n@Misc'],
+])('%s', (_, input, expected) => {
+  expect(run(input)).toBe(expected);
+  expect(run(expected)).toBe(expected);
 });

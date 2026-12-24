@@ -44,14 +44,20 @@ export default function normalize(node: Node, config?: BibtexNormalizerConfig): 
   if (node instanceof RootNode) return node.children.map((c) => normalize(c, config)).join('\n');
   else if (node instanceof TextNode) return node.text.trim();
   else if (node instanceof BlockNode) {
-    return `@${node.command.toLowerCase()} {${normalize(node.block, config)}}`;
+    // Only at the end of the input, where any "@" may turn out to be plain text.
+    if (!node.block) return `@${node.command.trim()}`;
+
+    const block = normalize(node.block, config);
+    return `@${node.command.toLowerCase()} ${node.block instanceof EntryNode ? `{${block}}` : block}`;
   } else if (
     node instanceof CommentNode ||
     node instanceof PreambleNode ||
     node instanceof StringNode
   ) {
-    const [, row] = node.raw.trim().match(/^@\w+[{"](.*)[}"]$/i);
-    return ` ${row.trim()} `;
+    // The counters are above zero when the input ends before the block does.
+    const raw = node.raw + '}'.repeat(node.braces) + ')'.repeat(node.parens);
+    const start = node.type.length + 1;
+    return `${raw[start]} ${raw.slice(start + 1, -1).trim()} ${raw.at(-1)}`;
   } else if (node instanceof EntryNode) {
     return `${node.key ?? ''},\n  ${node.fields
       .sort((a, b) => fieldSorter(node.parent.command as BibtexEntryType, a.name, b.name))
