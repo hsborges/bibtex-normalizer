@@ -2,6 +2,24 @@
 
 All notable changes to this project will be documented in this file. See [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) for commit guidelines.
 
+## [3.4.0](https://github.com/hsborges/bibtex-normalizer/compare/v3.3.0...v3.4.0) (2026-12-24)
+
+### Features
+
+* normalize pages, months, editors and DOIs ([9b5be37](https://github.com/hsborges/bibtex-normalizer/commit/9b5be37e048b014ec583c9af2e0294d87544a530))
+* remove the beta badge ([0d2b855](https://github.com/hsborges/bibtex-normalizer/commit/0d2b855709a8c87efd3c086cd8bb737eccf435ff))
+* report keys repeated in another case and badly separated names ([93575d6](https://github.com/hsborges/bibtex-normalizer/commit/93575d629f92e1fb0a4a081bbdb666293e4e6708))
+
+### Bug Fixes
+
+* accept keys with parentheses, brackets or # ([9f8edb2](https://github.com/hsborges/bibtex-normalizer/commit/9f8edb204d216a8818373ec6652deebe8585f5cd))
+* accept valid values that the linter reported as errors ([7f5d3bd](https://github.com/hsborges/bibtex-normalizer/commit/7f5d3bdc50e938a61a731db1528c2bb43fbf4c7e))
+* address the review of the normalized values ([f52678e](https://github.com/hsborges/bibtex-normalizer/commit/f52678ee7feec5b040466cc7f022256d5e1bf5b7))
+* do not merge entries when a brace is missing before an entry in parentheses ([265934c](https://github.com/hsborges/bibtex-normalizer/commit/265934cd92cf9b8ce34efe81e4c47a6528affaea))
+* do not search arXiv preprints that use journaltitle ([b277a2c](https://github.com/hsborges/bibtex-normalizer/commit/b277a2c884436552ad62275f0b1383962d63fd92))
+* highlight entries whose key has parentheses, brackets or # ([1dfb048](https://github.com/hsborges/bibtex-normalizer/commit/1dfb0487a212f3df87e147de81874a0e765583f5))
+* keep the fields that identify the work ([e846a62](https://github.com/hsborges/bibtex-normalizer/commit/e846a6298e3aa5a2b41937834d908d9d20899d3f))
+
 ## [3.3.0](https://github.com/hsborges/bibtex-normalizer/compare/v3.2.0...v3.3.0) (2026-12-24)
 
 ### Features
