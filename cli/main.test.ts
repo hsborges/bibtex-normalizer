@@ -44,6 +44,34 @@ test('prints the normalized text and leaves the file alone', () => {
   expect(readFileSync(file, 'utf8')).toBe(MESSY);
 });
 
+test('prints several files without joining their lines', () => {
+  const noted = join(dir, 'noted.bib');
+  writeFileSync(noted, `${MESSY}% note\n`);
+  writeFileSync(file, MESSY);
+  expect(main([noted, file, file])).toBe(0);
+  expect(stdout).toBe(`${CLEAN}% note\n${CLEAN}\n${CLEAN}`);
+});
+
+test('--check reads every file and ignores optional fields', () => {
+  const optional = join(dir, 'optional.bib');
+  writeFileSync(file, MESSY);
+  writeFileSync(optional, CLEAN.replace('2020\n', '2020,\n  note         = { x }\n'));
+  expect(main(['--check', optional])).toBe(0);
+  expect(stderr).toBe('');
+  expect(main(['--check', file, optional])).toBe(1);
+});
+
+test('--check does not fail on a warning that normalizing leaves', () => {
+  writeFileSync(file, '@Misc');
+  expect(main(['--check', file])).toBe(0);
+  expect(stderr).toContain('warning: ');
+});
+
+test('--help prints the usage', () => {
+  expect(main(['--help'])).toBe(0);
+  expect(stdout).toContain('Usage:');
+});
+
 test('--check fails until --write normalizes the file', () => {
   writeFileSync(file, MESSY);
   expect(main(['--check', file])).toBe(1);

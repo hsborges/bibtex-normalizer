@@ -32,17 +32,15 @@ function parse(args: string[]) {
   return { ...values, files: positionals };
 }
 
-/** Lists the problems that make `--check` fail, plus the lint warnings */
-function check(file: string, text: string, normalized: string): string[] {
-  const problems = lint(generateAST(text), DEFAULT.entries)
-    .filter(({ severity }) => severity !== 'info')
-    .map(({ from, severity, message }) => {
-      const before = text.slice(0, from).split('\n');
-      return `${file}:${before.length}:${before.at(-1).length + 1}: ${severity}: ${message}`;
-    });
-  // Every lint warning is about something that normalizing fixes, so this also covers them.
-  if (text !== normalized) problems.push(`${file}: error: not normalized, run with --write`);
-  return problems;
+/** Lists the problems of the file and tells whether it has no errors and is normalized */
+function check(file: string, text: string, normalized: string): boolean {
+  const problems = lint(generateAST(text), DEFAULT.entries).filter((p) => p.severity !== 'info');
+  for (const { from, severity, message } of problems) {
+    const before = text.slice(0, from).split('\n');
+    console.error(`${file}:${before.length}:${before.at(-1).length + 1}: ${severity}: ${message}`);
+  }
+  if (text !== normalized) console.error(`${file}: error: not normalized, run with --write`);
+  return text === normalized && !problems.some((p) => p.severity === 'error');
 }
 
 /** Runs the command and returns its exit code */
@@ -58,6 +56,7 @@ export function main(args: string[]): number {
   if (options.help) process.stdout.write(USAGE);
 
   let exitCode = 0;
+  const printed: string[] = [];
   for (const file of options.files) {
     try {
       // Fatal, or saving a file in another encoding would destroy its accented letters.
@@ -67,10 +66,8 @@ export function main(args: string[]): number {
       const normalized = normalize(generateAST(text), DEFAULT);
 
       if (options.check) {
-        const problems = check(file, text, normalized);
-        for (const problem of problems) console.error(problem);
-        if (problems.length) exitCode = 1;
-      } else if (!options.write) process.stdout.write(normalized);
+        if (!check(file, text, normalized)) exitCode = 1;
+      } else if (!options.write) printed.push(normalized);
       else if (text !== normalized) writeFileSync(file, normalized);
     } catch (error) {
       exitCode = 1;
@@ -81,5 +78,7 @@ export function main(args: string[]): number {
       else console.error(`${file}: error: ${error.message}`);
     }
   }
+  // A normalized text may end without a line break, which would join it to the next one.
+  process.stdout.write(printed.join('\n'));
   return exitCode;
 }
