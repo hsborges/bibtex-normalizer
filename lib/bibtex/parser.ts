@@ -255,13 +255,14 @@ export function generateAST(input: string): RootNode {
       case 'comment':
       case 'string':
       case 'preamble':
+        // Inside braces, which includes any block opened with one, parentheses are plain text.
         if (char === '{') {
           node.braces++;
-        } else if (char === '}') {
+        } else if (char === '}' && node.braces > 0) {
           node.braces--;
-        } else if (char === '(') {
+        } else if (char === '(' && node.braces === 0) {
           node.parens++;
-        } else if (char === ')') {
+        } else if (char === ')' && node.braces === 0) {
           node.parens--;
         }
         node.raw += char;

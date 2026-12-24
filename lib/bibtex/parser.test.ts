@@ -45,6 +45,19 @@ describe('blocks', () => {
     expect(blocks(input)[0].block).toMatchObject({ type, raw: input });
   });
 
+  test.each([
+    '@string{x = "a :) b"}',
+    '@string{x = "a :( b"}',
+    '@comment{1) a {b)} (}',
+    '@string(x = {a :) b})',
+    '@preamble("a (b) c")',
+    '@comment(a } b)',
+  ])('%s ends at its own delimiter', (input) => {
+    const [first, second] = blocks(`${input}\n@misc{k}`);
+    expect(first.block).toMatchObject({ raw: input });
+    expect(second.block).toMatchObject({ key: 'k' });
+  });
+
   test('raw text gets a lower-cased command while the block keeps the original case', () => {
     const [block] = blocks('@String {a = "x"}');
     expect(block.command).toBe('String');
