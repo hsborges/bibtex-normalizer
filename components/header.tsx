@@ -41,7 +41,17 @@ const Logo = styled(Link, {
     '& > span': { display: 'none' },
     '& svg': { marginRight: 0, marginBottom: 5 },
   },
+
+  variants: {
+    // On narrow screens both keep the base size, which clears the beta badge.
+    size: {
+      large: { fontSize: '3.5em', '@md': { fontSize: '2.5em' } },
+      small: { fontSize: '1.75em', '@sm': { fontSize: '2.5em' } },
+    },
+  },
 });
+
+const LOGO_SIZES = { '/': 'large', '/editor': 'small' } as const;
 
 const Menu = styled('div', {
   display: 'flex',
@@ -75,7 +85,7 @@ export default function HeaderComponemt(props: HTMLAttributes<HTMLDivElement>) {
 
   return (
     <Header {...props}>
-      <Logo href="/">
+      <Logo href="/" size={LOGO_SIZES[router.pathname]}>
         <IoBook />
         <span>BibTeX Normalizer</span>
       </Logo>
