@@ -3,6 +3,7 @@ import type { EditorView } from '@codemirror/view';
 import { describe, expect, test } from 'vitest';
 
 import { DEFAULT, MINIMAL } from '../../providers/ConfigProfiles';
+import * as BibtexEntries from './entries';
 import { Chapter, Pages, Volume, Year } from './fields';
 import lint from './linter';
 import { generateAST } from './parser';
@@ -102,6 +103,9 @@ describe('default rules', () => {
   test.each([
     ['inproceedings', PAPER],
     ['conference', PAPER],
+    ['article', 'author={a}, title={t}, journal={j}, year=2020, volume=4, articleno={23}'],
+    ['inproceedings', PAPER.replace('pages={1--2}', 'articleno={23}')],
+    ['conference', PAPER.replace('pages={1--2}', 'articleno={23}')],
     ['proceedings', 'title={t}, year=2020'],
     ['book', BOOK],
     ['inbook', `${BOOK}, chapter=1`],
@@ -118,6 +122,19 @@ describe('default rules', () => {
   test.each([
     ['@misc{k, author={a}, title={t}, year=2020}', '"howpublished" or "eprint" or "doi" or "url"'],
     ['@manual{k, title={t}, year=2020}', '"author" or "organization"'],
+    [
+      '@article{k, author={a}, title={t}, journal={j}, year=2020, volume=4}',
+      '"pages" or "articleno"',
+    ],
+    [
+      '@article{k, author={a}, title={t}, journaltitle={j}, year=2020, volume=4, pages=1}',
+      '"journal"',
+    ],
+    ['@article{k, author={a}, title={t}, journal={j}, date={2020}, volume=4, pages=1}', '"year"'],
+    [
+      '@incollection{k, author={a}, title={t}, booktitle={b}, publisher={p}, year=2020, articleno=1}',
+      '"pages"',
+    ],
   ])('%s needs %s', (input, names) => {
     expect(lint(generateAST(input), DEFAULT.entries).map((d) => d.message)).toEqual([
       `Entry missing required field(s) ${names}`,
@@ -129,12 +146,31 @@ describe('default rules', () => {
     ...['inproceedings', 'conference', 'proceedings'].map((t) => [t, 'volume number series']),
     ...['book', 'inbook', 'incollection'].map((t) => [t, 'edition volume number series']),
     ['techreport', 'number'],
-    ...DEFAULT.entries.map(({ entry }) => [entry, 'doi eprint archiveprefix primaryclass']),
+    ...['techreport', 'phdthesis', 'mastersthesis', 'inbook', 'incollection'].map((t) => [
+      t,
+      'type',
+    ]),
+    ...DEFAULT.entries.map(({ entry }) => [
+      entry,
+      'doi eprint archiveprefix primaryclass eprinttype eprintclass articleno date journaltitle',
+    ]),
   ])('@%s may have %s', (type, names) => {
     const fields = names.split(' ').map((name) => `${name}={1}`);
     const types = run(`@${type}{k, ${fields}}`).map(([type]) => type);
     expect(types).not.toContain('NOT_REQUIRED');
     expect(types).not.toContain('UNKNOWN_FIELD');
+  });
+
+  test('type is still not expected in other entries', () => {
+    expect(run('@article{k, type={x}}')).toContainEqual(['NOT_REQUIRED', 'info', 'type', 12]);
+  });
+
+  test('a group that is required can be turned off in the settings', () => {
+    for (const { entry, requiredFields } of DEFAULT.entries) {
+      const definition = Object.values(BibtexEntries).find(({ name }) => name === entry);
+      for (const field of requiredFields)
+        expect([...definition.requiredFields, ...definition.optionalFields]).toContainEqual(field);
+    }
   });
 
   test('url is only expected in @misc', () => {
