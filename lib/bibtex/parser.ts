@@ -282,7 +282,8 @@ export function generateAST(input: string): RootNode {
           if (!node.key) {
             throw new BibTeXSyntaxError(input, node, i, line, column);
           }
-          const field: FieldNode = new FieldNode(i + 1, node, node.key);
+          const nameInit = node.init + input.slice(node.init).search(/[^ \t\n\r]/);
+          const field: FieldNode = new FieldNode(nameInit, node, node.key);
           node.fields.push(field);
           node.key = undefined;
           node = field.value;

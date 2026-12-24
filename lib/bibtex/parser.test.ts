@@ -94,12 +94,14 @@ describe('entries', () => {
     ]);
   });
 
-  test('missing key: the first field starts after the "=" instead of at its name', () => {
-    // Bug: field.init should be 6, the linter underlines the wrong text.
-    const node = entry('@misc{note = {a}}');
-    expect(node.key).toBeUndefined();
-    expect(node.fields).toMatchObject([{ name: 'note', init: 12 }]);
-  });
+  test.each(['@misc{note = {a}}', '@misc{\n  note={a}}', '@misc {\r\n\tnote\n = {a}}'])(
+    'missing key: the first field starts at its name in %j',
+    (input) => {
+      const node = entry(input);
+      expect(node.key).toBeUndefined();
+      expect(node.fields).toMatchObject([{ name: 'note', init: input.indexOf('note') }]);
+    }
+  );
 
   test('whitespace inside a key is dropped', () => {
     expect(entry('@misc{ a b }')).toMatchObject({ key: 'ab', init: 6 });
