@@ -110,11 +110,11 @@ describe('options', () => {
 
   test('clearEntries keeps every field of an "a or b" group', () => {
     const output =
-      '@misc {k,\n  howpublished = { h },\n  eprint       = { e },\n  url          = { u }\n}';
-    expect(run('@misc{k, url={u}, eprint={e}, howpublished={h}}', { clearEntries: true })).toBe(
-      output
-    );
+      '@misc {k,\n  howpublished = { h },\n  eprint       = { e },\n  doi          = { d },\n  url          = { u }\n}';
+    const input = '@misc{k, url={u}, doi={d}, eprint={e}, howpublished={h}}';
+    expect(run(input, { clearEntries: true })).toBe(output);
     expect(run(output, { clearEntries: true })).toBe(output);
+    expect(run('@manual{k, organization={o}}', { clearEntries: true })).toContain('organization');
   });
 
   test('clearEntries keeps crossref', () => {

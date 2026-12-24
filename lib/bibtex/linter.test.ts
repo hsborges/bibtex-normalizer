@@ -113,10 +113,12 @@ describe('default rules', () => {
     expect(run(`@${type}{k, ${fields}}`)).toEqual([]);
   });
 
-  test('@misc has to tell where the work is', () => {
-    const input = '@misc{k, author={a}, title={t}, year=2020}';
+  test.each([
+    ['@misc{k, author={a}, title={t}, year=2020}', '"howpublished" or "eprint" or "doi" or "url"'],
+    ['@manual{k, title={t}, year=2020}', '"author" or "organization"'],
+  ])('%s needs %s', (input, names) => {
     expect(lint(generateAST(input), DEFAULT.entries).map((d) => d.message)).toEqual([
-      'Entry missing required field(s) "howpublished" or "eprint" or "doi" or "url"',
+      `Entry missing required field(s) ${names}`,
     ]);
   });
 

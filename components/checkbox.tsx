@@ -12,6 +12,7 @@ const CheckboxRoot = styled(Checkbox.Root, {
   color: '$teal9',
   backgroundColor: 'white',
   width: 16,
+  flexShrink: 0,
   height: 16,
   border: '1px solid $teal9',
   marginRight: 5,
@@ -59,5 +60,4 @@ const CheckboxComponent: FunctionComponent<
 export default styled(CheckboxComponent, {
   display: 'flex',
   justifyItems: 'center',
-  maxHeight: '1em',
 });

@@ -237,6 +237,10 @@ const EntrySelectComponent = styled('select', {
   '&:focus-visible': { outline: '2px solid $teal11', outlineOffset: 2 },
 });
 
+/** Groups may break after each "|", or they would not fit on small screens */
+const labelOf = (field: BibtexEntryDefinition['requiredFields'][number]) =>
+  typeof field === 'string' ? field : `[${field.join('|\u200b')}]`;
+
 const EntriesSettings = styled(
   (
     props: HTMLAttributes<HTMLDivElement> & {
@@ -310,7 +314,7 @@ const EntriesSettings = styled(
                   ? entry.requiredFields.map((field) => (
                       <Checkbox
                         key={`${entry.name}.${field}`}
-                        defaultLabel={typeof field === 'string' ? field : `[${field.join('|')}]`}
+                        defaultLabel={labelOf(field)}
                         disabled
                         checked
                       />
@@ -328,7 +332,7 @@ const EntriesSettings = styled(
                         <Checkbox
                           key={`${entry.name}.${field}`}
                           disabled={!selectedEntry?.normalize}
-                          defaultLabel={typeof field === 'string' ? field : `[${field.join('|')}]`}
+                          defaultLabel={labelOf(field)}
                           checked={
                             !!selectedEntry?.requiredFields?.find((rf) => isEqual(rf, field))
                           }
