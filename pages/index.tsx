@@ -109,7 +109,7 @@ export default function Home() {
 
   const router = useRouter();
 
-  const { updateContent } = useContext(EditorConfig);
+  const { updateContent, updateFileName } = useContext(EditorConfig);
 
   const disable = (event) => {
     event.preventDefault();
@@ -125,6 +125,7 @@ export default function Home() {
 
   const openFile = async (file: File) => {
     updateContent(await file.text());
+    updateFileName(file.name);
     router.push({ pathname: '/editor' });
   };
 
