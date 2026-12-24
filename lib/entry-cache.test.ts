@@ -67,6 +67,12 @@ describe('restoreFields', () => {
     expect(values(entry)).toEqual(before);
   });
 
+  test('skips cached values that do not parse', () => {
+    const entry = parse('@misc{k, title={T}}');
+    restore(entry, ['author', 'year'], { author: '}', year: '2020' });
+    expect(entry.fields.map((f) => f.name)).toEqual(['title', 'year']);
+  });
+
   test('leaves inherited fields to the crossref entry', () => {
     const entry = parse('@inproceedings{k, title={T}, crossref={p}}\n@proceedings{p, title={P}}');
     restore(entry, ['booktitle', 'year'], { booktitle: '{Old}', year: '2019' });
@@ -112,12 +118,15 @@ describe('cache', () => {
     expect(cachedFor('@misc{title={T}}')).toBeUndefined();
   });
 
-  test.each(['{oops', 'null', '5', '[null]'])('unreadable cached value %s is ignored', (value) => {
-    storage.set('BN_ENTRY:k', value);
-    expect(cachedFor('@misc{k, title={T}}')).toBeUndefined();
-    updateEntry(parse('@misc{k, title={T}}'));
-    expect(storage.get('BN_ENTRY:k')).toBe('[{"title":"{T}"}]');
-  });
+  test.each(['{oops', 'null', '5', '[null]', '[{"title":1}]'])(
+    'unreadable cached value %s is ignored',
+    (value) => {
+      storage.set('BN_ENTRY:k', value);
+      expect(cachedFor('@misc{k, title={T}}')).toBeUndefined();
+      updateEntry(parse('@misc{k, title={T}}'));
+      expect(storage.get('BN_ENTRY:k')).toBe('[{"title":"{T}"}]');
+    }
+  );
 
   test('blocked or full storage does not throw', () => {
     const fail = () => {

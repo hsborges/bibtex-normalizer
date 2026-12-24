@@ -1,7 +1,7 @@
 /**
  * @author Hudson Silva Borges
  */
-import { castArray, filter, isPlainObject } from 'lodash';
+import { castArray, filter, isPlainObject, isString } from 'lodash';
 
 import type { BibtexEntryConfig } from '../providers/ConfigProvider';
 import type { FieldResolver } from './bibtex/crossref';
@@ -46,7 +46,10 @@ const storageKey = (entry: EntryNode) => `BN_ENTRY:${entry.key}`;
 
 function readEntries(entry: EntryNode): CachedEntry[] {
   try {
-    return filter(JSON.parse(window.sessionStorage.getItem(storageKey(entry))), isPlainObject);
+    return filter(
+      JSON.parse(window.sessionStorage.getItem(storageKey(entry))),
+      (cached) => isPlainObject(cached) && Object.values(cached).every(isString)
+    );
   } catch {
     return [];
   }
@@ -87,8 +90,13 @@ export function restoreFields(
     .flat();
 
   for (const name of missing.filter((name) => cached[name])) {
-    const [block] = generateAST(`@misc{key, ${name} = ${cached[name]}}`).children as BlockNode[];
-    const [field] = (block.block as EntryNode).fields;
+    let field: FieldNode;
+    try {
+      const [block] = generateAST(`@misc{key, ${name} = ${cached[name]}}`).children as BlockNode[];
+      [field] = (block.block as EntryNode).fields;
+    } catch {
+      continue; // Corrupt cache.
+    }
     field.parent = entry;
     entry.fields = [...entry.fields.filter((f) => nameOf(f) !== name), field];
   }
