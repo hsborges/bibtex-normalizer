@@ -46,7 +46,7 @@ const Logo = styled(Link, {
 const Menu = styled('div', {
   display: 'flex',
   fontSize: 'calc(1em + 2px)',
-  color: '$gray9',
+  color: '$gray11',
 });
 
 type MenuItemProps = { href: string; title: string; icon: FunctionComponent };
@@ -64,7 +64,7 @@ const MenuItem = styled(
     padding: '0 0.5em',
 
     '& svg': { marginRight: '2px' },
-    '&.active': { color: '$teal9', fontWeight: 'bolder' },
+    '&.active': { color: '$teal11', fontWeight: 'bolder' },
 
     '@sm': { padding: '0 0.5em' },
   }
