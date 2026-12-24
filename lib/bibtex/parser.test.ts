@@ -131,6 +131,8 @@ describe('BibTeXSyntaxError', () => {
   test.each([
     ['@misc{={x}}', 'entry', '=', 1, 7],
     ['@misc{{', 'entry', '{', 1, 7],
+    ['@misc{k note={x}}', 'entry', '=', 1, 13],
+    ['@misc{\n k\n note = {x}}', 'entry', '=', 3, 7],
     ['@misc{k, a[=1}', 'field', '[', 1, 11],
     ['@misc{k, a=}', 'concat', '}', 1, 12],
     ['@misc{k, a={x} y}', 'concat', 'y', 1, 16],

@@ -80,7 +80,9 @@ export class EntryNode {
   fields: FieldNode[];
   constructor(
     public init: number,
-    public parent: BlockNode
+    public parent: BlockNode,
+    /** Delimiter that matches the opening one */
+    public close: '}' | ')'
   ) {
     parent.block = this;
     this.fields = [];
@@ -242,7 +244,7 @@ export function generateAST(input: string): RootNode {
                 node = new CommentNode(i, node, raw, braces, parens);
                 break;
               default:
-                node = new EntryNode(i + 1, node);
+                node = new EntryNode(i + 1, node, char === '{' ? '}' : ')');
                 break;
             }
           }
@@ -282,7 +284,8 @@ export function generateAST(input: string): RootNode {
           node = new FieldNode(i + 1, node);
         } else if (char === '=') {
           // no key, this is a field name
-          if (!node.key) {
+          // With a space inside, it is a key and a field name without the comma between them.
+          if (!node.key || /\s/.test(input.slice(node.init, i).trim())) {
             throw new BibTeXSyntaxError(input, node, i, line, column);
           }
           const field: FieldNode = new FieldNode(node.init, node, node.key);
