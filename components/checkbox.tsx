@@ -1,11 +1,11 @@
 /**
  * @author Hudson Silva Borges
  */
-import { FunctionComponent, HTMLAttributes } from 'react';
-import { IoCheckmarkSharp } from 'react-icons/io5';
 
 import * as Checkbox from '@radix-ui/react-checkbox';
 import { styled } from '@stitches/react';
+import type { FunctionComponent, HTMLAttributes, JSX } from 'react';
+import { IoCheckmarkSharp } from 'react-icons/io5';
 
 const CheckboxRoot = styled(Checkbox.Root, {
   all: 'unset',
@@ -29,33 +29,31 @@ const Flex = styled('div', { display: 'flex', alignContent: 'center' });
 
 const CheckboxComponent: FunctionComponent<
   HTMLAttributes<HTMLDivElement> & Checkbox.CheckboxProps & { defaultLabel?: string }
-> = function ({
+> = ({
   checked,
   defaultChecked,
   disabled,
   onCheckedChange,
   defaultLabel,
   ...props
-}): JSX.Element {
-  return (
-    <Flex {...props}>
-      <CheckboxRoot
-        id={defaultLabel}
-        checked={checked}
-        defaultChecked={defaultChecked}
-        disabled={disabled}
-        onCheckedChange={onCheckedChange}
-      >
-        <CheckboxIndicator>
-          <IoCheckmarkSharp />
-        </CheckboxIndicator>
-      </CheckboxRoot>
-      <CheckboxLabel hidden={!defaultLabel} htmlFor={defaultLabel}>
-        {defaultLabel}
-      </CheckboxLabel>
-    </Flex>
-  );
-};
+}): JSX.Element => (
+  <Flex {...props}>
+    <CheckboxRoot
+      id={defaultLabel}
+      checked={checked}
+      defaultChecked={defaultChecked}
+      disabled={disabled}
+      onCheckedChange={onCheckedChange}
+    >
+      <CheckboxIndicator>
+        <IoCheckmarkSharp />
+      </CheckboxIndicator>
+    </CheckboxRoot>
+    <CheckboxLabel hidden={!defaultLabel} htmlFor={defaultLabel}>
+      {defaultLabel}
+    </CheckboxLabel>
+  </Flex>
+);
 
 export default styled(CheckboxComponent, {
   display: 'flex',

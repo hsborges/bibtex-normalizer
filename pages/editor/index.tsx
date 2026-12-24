@@ -1,9 +1,14 @@
 /**
  * @author Hudson Silva Borges
  */
-import { countBy, difference, flatten, isEqual, pick } from 'lodash';
+
+import { StreamLanguage } from '@codemirror/language';
+import { simpleMode } from '@codemirror/legacy-modes/mode/simple-mode';
+import { type Diagnostic, linter, lintGutter } from '@codemirror/lint';
+import CodeMirror, { type ReactCodeMirrorRef, type TransactionSpec } from '@uiw/react-codemirror';
+import { countBy, difference, flatten, isEqual } from 'lodash';
 import Head from 'next/head';
-import { HTMLProps, useContext, useEffect, useRef, useState } from 'react';
+import { type HTMLProps, useContext, useEffect, useRef, useState } from 'react';
 import {
   IoBuildSharp,
   IoClose,
@@ -13,24 +18,18 @@ import {
   IoTrashBinOutline,
 } from 'react-icons/io5';
 
-import { StreamLanguage } from '@codemirror/language';
-import { simpleMode } from '@codemirror/legacy-modes/mode/simple-mode';
-import { Diagnostic, lintGutter, linter } from '@codemirror/lint';
-import CodeMirror, { ReactCodeMirrorRef, TransactionSpec } from '@uiw/react-codemirror';
-
 import Button from '../../components/button';
 import * as Toast from '../../components/toast';
 import TourComponent from '../../components/tour';
 import lint from '../../lib/bibtex/linter';
-import toString from '../../lib/bibtex/normalizer';
+import normalize from '../../lib/bibtex/normalizer';
 import {
   BibTeXSyntaxError,
   BlockNode,
-  ConcatNode,
   EntryNode,
   FieldNode,
-  LiteralNode,
   generateAST,
+  LiteralNode,
 } from '../../lib/bibtex/parser';
 import * as gtag from '../../lib/gtag';
 import ConfigContext from '../../providers/ConfigProvider';
@@ -69,14 +68,14 @@ const StyledCodeMirror = styled(CodeMirror, {
 });
 
 const CodeMirrorWraper = styled(
-  function (
+  (
     props: HTMLProps<HTMLDivElement> & {
       error?: BibTeXSyntaxError;
       infos?: number;
       warnings?: number;
       errors?: number;
     }
-  ) {
+  ) => {
     const { error, infos = 0, warnings = 0, errors = 0, ...divProps } = props;
     return (
       <div {...divProps} className={`${divProps.className} ${error ? 'has-syntax-error' : ''}`}>
@@ -222,8 +221,8 @@ export default function SettingComponent() {
   const { config } = useContext(ConfigContext);
   const { content, updateContent, updateEntry, findEntry } = useContext(SessionContext);
 
-  const ref = useRef<ReactCodeMirrorRef>();
-  const normalizeButtonRef = useRef<HTMLButtonElement>();
+  const ref = useRef<ReactCodeMirrorRef>(null);
+  const normalizeButtonRef = useRef<HTMLButtonElement>(null);
 
   const [showSettings, setShowSettings] = useState<boolean>(false);
   const [height, setHeight] = useState<number>(null);
@@ -263,53 +262,65 @@ export default function SettingComponent() {
           steps={[
             {
               element: '#bn-editor-codemirror',
-              intro: 'You can start by copying your references to this editor.',
-              title: 'Bibtex editor',
+              popover: {
+                title: 'Bibtex editor',
+                description: 'You can start by copying your references to this editor.',
+              },
             },
             {
               element: '#bn-editor-summary',
-              intro: 'The tool validates the content and puts marks on important parts',
-              title: 'Summary',
+              popover: {
+                title: 'Summary',
+                description: 'The tool validates the content and puts marks on important parts',
+              },
             },
             {
               element: '#bn-editor-settings',
-              intro:
-                'You can change the settings (e.g., set the required fields, use custom validators, and enable/disable options)',
-              title: 'Settings',
+              popover: {
+                title: 'Settings',
+                description:
+                  'You can change the settings (e.g., set the required fields, use custom validators, and enable/disable options)',
+              },
             },
             {
               element: '#bn-editor-normalize',
-              intro: 'Then, click on "Normalize" to automatically fix several issues',
-              title: 'Normalize',
+              popover: {
+                title: 'Normalize',
+                description: 'Then, click on "Normalize" to automatically fix several issues',
+              },
             },
             {
               element: '#bn-editor-codemirror',
-              intro: (
-                <div>
-                  <div style={{ marginBottom: 25 }}>
+              popover: {
+                title: 'Bibtex editor',
+                description: `
+                  <div style="margin-bottom: 25px">
                     Several issues can be fixed and other ones may need your help. Here, we
                     performed a:
                   </div>
-                  <ul style={{ textAlign: 'start', marginBottom: 25 }}>
+                  <ul style="text-align: start; margin-bottom: 25px">
                     <li>Code Identation</li>
                     <li>Fields normalization</li>
                     <li>Fields sorting</li>
                     <li>Preserved proper names</li>
                   </ul>
                   <div>You can use your own settings acessing the menu</div>
-                </div>
-              ),
-              title: 'Bibtex editor',
+                `,
+              },
             },
             {
               element: '#bn-editor-clipboard',
-              intro: 'Finally, you can copy the normalized references to clipboard',
-              title: 'Download or copy',
+              popover: {
+                title: 'Download or copy',
+                description: 'Finally, you can copy the normalized references to clipboard',
+              },
             },
             {
               element: '#bn-editor-download',
-              intro: '... or download directly <br> ✌(-‿-)✌',
-              title: 'Download or copy',
+              popover: {
+                title: 'Download or copy',
+                description: '... or download directly <br> ✌(-‿-)✌',
+              },
             },
           ]}
           onBeforeChange={(nextIndex) => {
@@ -404,7 +415,9 @@ export default function SettingComponent() {
                     c instanceof BlockNode && c.block instanceof EntryNode ? c.block : null
                   )
                   .filter((c) => c !== null)
-                  .forEach((entry) => updateEntry(entry));
+                  .forEach((entry) => {
+                    updateEntry(entry);
+                  });
 
                 for (const diagnostic of lint(ast, config.entries).filter(
                   (d) => d.type === 'MISSING_FIELD'
@@ -413,12 +426,10 @@ export default function SettingComponent() {
                   const entryNode = node.block as unknown as EntryNode;
 
                   const data = config.entries.find((e) => e.entry === node.command.toLowerCase());
-                  const cache = findEntry(
-                    entryNode.key,
-                    toString(
-                      entryNode.fields.find((f) => f.name.trim().toLowerCase() === 'title').value
-                    )
+                  const titleField = entryNode.fields.find(
+                    (f) => f.name.trim().toLowerCase() === 'title'
                   );
+                  const cache = findEntry(entryNode.key, titleField && normalize(titleField.value));
 
                   if (!data || !cache) continue;
 
@@ -442,19 +453,20 @@ export default function SettingComponent() {
                     changes: {
                       from: 0,
                       to: ref.current.view.state.doc.length,
-                      insert: toString(ast, config),
+                      insert: normalize(ast, config),
                     },
                   } as TransactionSpec),
                 ]);
 
                 Object.entries(countBy(lint(ast, config.entries), 'severity')).forEach(
-                  ([label, value]) =>
+                  ([label, value]) => {
                     gtag.event({
                       action: 'normalize',
                       category: 'editor',
                       label,
                       value: Number(value).toString(),
-                    })
+                    });
+                  }
                 );
 
                 updateToast({

@@ -1,15 +1,15 @@
 /**
  * @author Hudson Silva Borges
  */
+
+import type { Action, Diagnostic } from '@codemirror/lint';
 import { capitalize, flatten, intersection } from 'lodash';
 
-import { Action, Diagnostic } from '@codemirror/lint';
-
-import { BibtexEntryConfig } from '../../providers/ConfigProvider';
-import { BibtexFieldType } from './definitions';
+import type { BibtexEntryConfig } from '../../providers/ConfigProvider';
+import type { BibtexFieldType } from './definitions';
 import * as BibtexEntries from './entries';
 import * as BibtexFields from './fields';
-import { BlockNode, EntryNode, FieldNode, Node, RootNode } from './parser';
+import { BlockNode, EntryNode, FieldNode, type Node, RootNode } from './parser';
 
 const Actions = {
   TO_LOWER_CASE: {
@@ -62,7 +62,7 @@ export default function lint(node: Node, config?: BibtexEntryConfig[]): Array<Ex
 
   (function validate(node: Node): void {
     const additionalEntries = ['string', 'comment', 'preamble'];
-    if (node instanceof RootNode) return node.children.forEach(validate);
+    if (node instanceof RootNode) node.children.forEach(validate);
     else if (node instanceof BlockNode) {
       const pos = { from: node.init, to: node.init + node.command.trim().length + 1 };
 
@@ -118,7 +118,7 @@ export default function lint(node: Node, config?: BibtexEntryConfig[]): Array<Ex
         }
       }
 
-      return validate(node.block);
+      validate(node.block);
     } else if (node instanceof EntryNode) {
       if ((node.key || '').trim() === '') {
         diagnostic.push({
@@ -142,7 +142,7 @@ export default function lint(node: Node, config?: BibtexEntryConfig[]): Array<Ex
         });
       }
 
-      return node.fields.forEach(validate);
+      node.fields.forEach(validate);
     } else if (node instanceof FieldNode) {
       const data: BibtexEntryConfig | undefined = config.find(
         (ec) => ec.entry === node.parent.parent.command.trim().toLowerCase()
@@ -213,7 +213,7 @@ export default function lint(node: Node, config?: BibtexEntryConfig[]): Array<Ex
         }
       }
 
-      return node.value.concat.forEach(validate);
+      node.value.concat.forEach(validate);
     }
   })(node);
 

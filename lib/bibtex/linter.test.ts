@@ -1,0 +1,117 @@
+import { describe, expect, test } from 'vitest';
+
+import { DEFAULT, MINIMAL } from '../../providers/ConfigProfiles';
+import lint from './linter';
+import { generateAST } from './parser';
+
+/** [type, severity, highlighted text, position] of each diagnostic */
+const run = (input: string, config = DEFAULT.entries) =>
+  lint(generateAST(input), config).map((d) => [
+    d.type,
+    d.severity,
+    input.slice(d.from, d.to),
+    d.from,
+  ]);
+
+const MISC = 'author={a}, title={t}, year=2020';
+
+describe('diagnostics', () => {
+  test.each([
+    ['clean article', `@article{k, journal={j}, pages={1--2}, volume=1, ${MISC}}`, []],
+    ['clean misc', `@misc{k, ${MISC}}`, []],
+    ['non-entry blocks', 'text\n@string{a="b"}\n@comment{c}\n@preamble{"p"}', []],
+    ['NO_KEY', `@misc{, ${MISC}}`, [['NO_KEY', 'error', '', 6]]],
+    ['NOT_LOWER_CASE entry', `@Misc{k, ${MISC}}`, [['NOT_LOWER_CASE', 'warning', '@Misc', 0]]],
+    [
+      'NOT_LOWER_CASE field',
+      '@misc{k, Author={a}, title={t}, year=2020}',
+      [['NOT_LOWER_CASE', 'warning', 'Author', 9]],
+    ],
+    [
+      'DUPLICATED_KEY',
+      `@misc{k, ${MISC}}\n@misc{k, ${MISC}}`,
+      [['DUPLICATED_KEY', 'error', 'k', 49]],
+    ],
+    [
+      // Bug: the range ignores the whitespace before the key.
+      'DUPLICATED_KEY after whitespace',
+      `@misc{kk, ${MISC}}\n@misc{ kk, ${MISC}}`,
+      [['DUPLICATED_KEY', 'error', ' k', 50]],
+    ],
+    [
+      'DUPLICATED_FIELD, ignoring case',
+      `@misc{k, ${MISC}, YEAR=2021}`,
+      [
+        ['DUPLICATED_FIELD', 'error', 'year', 32],
+        ['NOT_LOWER_CASE', 'warning', 'YEAR', 43],
+        ['DUPLICATED_FIELD', 'error', 'YEAR', 43],
+      ],
+    ],
+    [
+      'UNKNOWN_ENTRY, without checking required fields',
+      '@online{k, title={t}}',
+      [['UNKNOWN_ENTRY', 'error', '@online', 0]],
+    ],
+    ['UNKNOWN_FIELD', `@misc{k, ${MISC}, doi={d}}`, [['UNKNOWN_FIELD', 'error', 'doi', 43]]],
+    ['NOT_REQUIRED', `@misc{k, ${MISC}, note={n}}`, [['NOT_REQUIRED', 'info', 'note', 43]]],
+    [
+      'VALIDATION_ERROR',
+      '@misc{k, author={a}, title={t}, year={20}}',
+      [['VALIDATION_ERROR', 'error', 'year', 32]],
+    ],
+    ['MISSING_FIELD', '@misc{k, author={a}, year=2020}', [['MISSING_FIELD', 'error', '@misc', 0]]],
+  ])('%s', (_, input, expected) => {
+    expect(run(input)).toEqual(expected);
+  });
+
+  test('messages and actions', () => {
+    const [missing, unknown] = lint(
+      generateAST('@misc{k, author={a}, year=2020, doi={d}}'),
+      DEFAULT.entries
+    );
+    expect(missing.message).toBe('Entry missing required field(s) "title"');
+    expect(missing.actions).toBeUndefined();
+    expect(unknown.message).toBe('Unknown bibtex field');
+    expect(unknown.actions.map((a) => a.name)).toEqual(['remove']);
+  });
+});
+
+describe('"a or b" required fields', () => {
+  const book = (field: string) => `@book{k, ${field}title={t}, publisher={p}, year=2020}`;
+
+  test.each(['author={x}, ', 'editor={x}, ', 'author={x}, editor={y}, '])('%s is enough', (f) => {
+    expect(run(book(f), MINIMAL.entries)).toEqual([]);
+  });
+
+  test('none given is reported once', () => {
+    expect(lint(generateAST(book('')), MINIMAL.entries).map((d) => d.message)).toEqual([
+      'Entry missing required field(s) "author" or "editor"',
+    ]);
+  });
+});
+
+describe('validators', () => {
+  test.each([
+    ['year', '2020', true],
+    ['year', '20', false],
+    ['month', 'jan', true],
+    ['month', 'January', false],
+    ['volume', '12', true],
+    ['volume', '12a', false],
+    ['chapter', '3', true],
+    ['chapter', 'III', false],
+    ['pages', '1', true],
+    ['pages', '1-2', true],
+    ['pages', '1--2', true],
+    ['pages', '43+', true],
+    // Bug: the description of the field lists this form as valid.
+    ['pages', '7,41,73-97', false],
+  ])('%s = {%s} valid: %s', (field, value, valid) => {
+    const types = run(`@misc{k, ${field}={${value}}}`).map(([type]) => type);
+    expect(types.includes('VALIDATION_ERROR')).toBe(!valid);
+  });
+});
+
+test('config is needed when there is a known entry, although it is typed as optional', () => {
+  expect(() => lint(generateAST('@misc{k}'))).toThrow(TypeError);
+});

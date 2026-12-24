@@ -1,10 +1,10 @@
 /**
  * @author Hudson Silva Borges
  */
-import { RefAttributes } from 'react';
 
 import * as ReactSwitch from '@radix-ui/react-switch';
 import { styled } from '@stitches/react';
+import type { RefAttributes } from 'react';
 
 const StyledSwitch = styled(ReactSwitch.Root, {
   all: 'unset',

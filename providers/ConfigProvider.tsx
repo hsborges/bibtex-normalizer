@@ -4,7 +4,7 @@
 import { createContext, useEffect, useState } from 'react';
 import regexParser from 'regex-parser';
 
-import { BibtexEntryType, BibtexFieldType } from '../lib/bibtex/definitions';
+import type { BibtexEntryType, BibtexFieldType } from '../lib/bibtex/definitions';
 import * as ConfigProfiles from './ConfigProfiles';
 
 export type BibtexEntryConfig = {
@@ -51,7 +51,7 @@ export const ConfigProvider = ({ children }) => {
     () =>
       localStorage.setItem(
         'BN_NORMALIZER_CONFIG',
-        JSON.stringify(config, (key, value) =>
+        JSON.stringify(config, (_key, value) =>
           value instanceof RegExp ? { $regexp: value.toString() } : value
         )
       ),
@@ -62,9 +62,7 @@ export const ConfigProvider = ({ children }) => {
     const lsConfig = localStorage.getItem('BN_NORMALIZER_CONFIG');
     if (lsConfig) {
       setConfig(
-        JSON.parse(lsConfig, (key, value) =>
-          value['$regexp'] ? regexParser(value['$regexp']) : value
-        )
+        JSON.parse(lsConfig, (_key, value) => (value.$regexp ? regexParser(value.$regexp) : value))
       );
     }
   }, []);

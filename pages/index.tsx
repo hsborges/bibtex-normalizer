@@ -2,7 +2,7 @@
  * @author Hudson Silva Borges
  */
 import { useRouter } from 'next/router';
-import { HTMLProps, useContext, useRef } from 'react';
+import { type DragEventHandler, type HTMLProps, useContext, useRef } from 'react';
 import { IoArrowForwardOutline, IoCheckmarkSharp, IoCloudUploadOutline } from 'react-icons/io5';
 
 import Button from '../components/button';
@@ -50,14 +50,12 @@ const PanelTitle = styled('h1', {
 });
 
 const FeatureItem = styled(
-  function (props: HTMLProps<HTMLSpanElement>) {
-    return (
-      <span {...props}>
-        <IoCheckmarkSharp />
-        {props.children}
-      </span>
-    );
-  },
+  (props: HTMLProps<HTMLSpanElement>) => (
+    <span {...props}>
+      <IoCheckmarkSharp />
+      {props.children}
+    </span>
+  ),
   {
     display: 'flex',
     alignItems: 'center',
@@ -100,8 +98,8 @@ const PannelSubmitDropArea = styled('div', {
 const OpenFileButton = styled(Button, {});
 
 export default function Home() {
-  const inputRef = useRef<HTMLInputElement>();
-  const dragRef = useRef<HTMLDivElement>();
+  const inputRef = useRef<HTMLInputElement>(null);
+  const dragRef = useRef<HTMLDivElement>(null);
 
   const router = useRouter();
 
@@ -113,10 +111,10 @@ export default function Home() {
   };
 
   const composer =
-    (func1: (...args: any[]) => any, func2: (...args: any[]) => any) =>
-    (...params: any[]) => {
-      func1(...params);
-      func2(...params);
+    (func1: DragEventHandler, func2: DragEventHandler): DragEventHandler =>
+    (event) => {
+      func1(event);
+      func2(event);
     };
 
   const fileHandler = (file: File) => {
@@ -180,7 +178,7 @@ export default function Home() {
           onDragEnter={composer(disable, () => dragRef.current.classList.add('hover'))}
           onDragLeave={composer(disable, () => dragRef.current.classList.remove('hover'))}
           onDragOver={disable}
-          onDrop={composer(disable, (event: any) => {
+          onDrop={composer(disable, (event) => {
             gtag.event({ action: 'file_drop', category: 'index' });
             if (event.dataTransfer.files && event.dataTransfer.files.length > 0)
               fileHandler(event.dataTransfer.files[0]);

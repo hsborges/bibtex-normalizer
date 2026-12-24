@@ -1,0 +1,135 @@
+import { describe, expect, test } from 'vitest';
+
+import { BibTeXSyntaxError, type BlockNode, type EntryNode, generateAST } from './parser';
+
+const blocks = (input: string) =>
+  generateAST(input).children.filter((c): c is BlockNode => c.type === 'block');
+
+const entry = (input: string) => blocks(input)[0].block as EntryNode;
+
+const concat = (value: string) =>
+  entry(`@misc{k, a = ${value}}`).fields[0].value.concat.map((c) => [c.type, c.value]);
+
+describe('values', () => {
+  test.each([
+    ['braced', '{x {Y} z}', [['braced', 'x {Y} z']]],
+    ['quoted', '"x y"', [['quoted', 'x y']]],
+    ['quoted with a braced quote', '"x {"} y"', [['quoted', 'x {"} y']]],
+    ['literal', '12', [['literal', '12']]],
+    ['empty', '{}', [['braced', '']]],
+    [
+      'concatenated',
+      'jan # "y"#{z}',
+      [
+        ['literal', 'jan'],
+        ['quoted', 'y'],
+        ['braced', 'z'],
+      ],
+    ],
+  ])('%s', (_, value, expected) => {
+    expect(concat(value)).toEqual(expected);
+  });
+
+  test('ConcatNode.toString joins the parts and trims the ends', () => {
+    expect(entry('@misc{k, a = { x } # "y "}').fields[0].value.toString()).toBe('x y');
+  });
+});
+
+describe('blocks', () => {
+  test.each([
+    ['string', '@string{a = "x"}'],
+    ['comment', '@comment{a {b}\nc}'],
+    ['preamble', '@preamble{"p"}'],
+    ['string', '@string(a = "x")'],
+  ])('@%s keeps its raw text: %j', (type, input) => {
+    expect(blocks(input)[0].block).toMatchObject({ type, raw: input });
+  });
+
+  test('raw text gets a lower-cased command while the block keeps the original case', () => {
+    const [block] = blocks('@String {a = "x"}');
+    expect(block.command).toBe('String');
+    expect(block.block).toMatchObject({ raw: '@string{a = "x"}' });
+  });
+
+  test('multiple entries and the surrounding text', () => {
+    const { children } = generateAST('pre\n@misc{a}\n\n@book(b)\npost me@b.c');
+    expect(
+      children.map((c) =>
+        c.type === 'text' ? c.text : [c.init, c.command, (c.block as EntryNode).key]
+      )
+    ).toEqual(['pre\n', [4, 'misc', 'a'], '\n\n', [14, 'book', 'b'], '\npost me@b.c']);
+  });
+
+  test.each(['@(#) x', '@foo=1', 'plain text'])('%j is only text', (input) => {
+    expect(generateAST(input).children).toMatchObject([{ type: 'text', text: input }]);
+  });
+
+  test('empty input has no children', () => {
+    expect(generateAST('').children).toEqual([]);
+  });
+});
+
+describe('entries', () => {
+  test('positions of blocks, entries and fields', () => {
+    const input = 'x\n@article{key,\n  author = {a}, year=2020,\n}';
+    const [block] = blocks(input);
+    const node = block.block as EntryNode;
+    expect([block.init, node.init, node.key]).toEqual([2, input.indexOf('key'), 'key']);
+    expect(node.fields.map((f) => [f.name, f.init])).toEqual([
+      ['author', input.indexOf('author')],
+      ['year', input.indexOf('year')],
+    ]);
+  });
+
+  test('missing key: the first field starts after the "=" instead of at its name', () => {
+    // Bug: field.init should be 6, the linter underlines the wrong text.
+    const node = entry('@misc{note = {a}}');
+    expect(node.key).toBeUndefined();
+    expect(node.fields).toMatchObject([{ name: 'note', init: 12 }]);
+  });
+
+  test('whitespace inside a key is dropped', () => {
+    expect(entry('@misc{ a b }')).toMatchObject({ key: 'ab', init: 6 });
+  });
+
+  test('a field without value is kept with an empty concat', () => {
+    const [field] = entry('@misc{k, a}').fields;
+    expect([field.name, field.value.concat]).toEqual(['a', []]);
+  });
+
+  test('unterminated input is accepted', () => {
+    expect(entry('@misc{k, a = {x').fields[0].value.toString()).toBe('x');
+  });
+
+  test('parenthesised entry swallows ")" into a trailing literal', () => {
+    // Bug: the literal state only ends on "}", so the entry is never closed.
+    expect(entry('@misc(k, year = 2020)').fields[0].value.toString()).toBe('2020)');
+  });
+});
+
+describe('BibTeXSyntaxError', () => {
+  test.each([
+    ['@misc{={x}}', 'entry', '=', 1, 7],
+    ['@misc{{', 'entry', '{', 1, 7],
+    ['@misc{k, a[=1}', 'field', '[', 1, 11],
+    ['@misc{k, a=}', 'concat', '}', 1, 12],
+    ['@misc{k, a={x} y}', 'concat', 'y', 1, 16],
+    // Bug: columns are one too high after the first line (the real column is 6).
+    ['@misc{k,\n a="x}"}', 'quoted', '}', 2, 7],
+  ])('%j', (input, type, char, line, column) => {
+    let error: BibTeXSyntaxError;
+    try {
+      generateAST(input);
+    } catch (e) {
+      error = e;
+    }
+    expect(error).toBeInstanceOf(BibTeXSyntaxError);
+    expect(error).toMatchObject({ name: 'Syntax Error', char, line, column, node: { type } });
+  });
+
+  test('message shows the surrounding input', () => {
+    expect(() => generateAST('@misc{k, a=}')).toThrow(
+      'Line 1:12: Syntax Error in concat\n@misc{k, a=>>}<<'
+    );
+  });
+});

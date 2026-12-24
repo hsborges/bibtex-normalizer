@@ -3,12 +3,19 @@
  */
 export class RootNode {
   type = 'root' as const;
-  constructor(public init: number, public children: (TextNode | BlockNode)[] = []) {}
+  constructor(
+    public init: number,
+    public children: (TextNode | BlockNode)[] = []
+  ) {}
 }
 
 export class TextNode {
   type = 'text' as const;
-  constructor(public init: number, public parent: RootNode, public text: string) {
+  constructor(
+    public init: number,
+    public parent: RootNode,
+    public text: string
+  ) {
     parent.children.push(this);
   }
 }
@@ -17,7 +24,10 @@ export class BlockNode {
   type = 'block' as const;
   public command: string = '';
   public block?: CommentNode | PreambleNode | StringNode | EntryNode;
-  constructor(public init: number, public parent: RootNode) {
+  constructor(
+    public init: number,
+    public parent: RootNode
+  ) {
     parent.children.push(this);
   }
 }
@@ -65,7 +75,10 @@ export class EntryNode {
   type = 'entry' as const;
   key?: string;
   fields: FieldNode[];
-  constructor(public init: number, public parent: BlockNode) {
+  constructor(
+    public init: number,
+    public parent: BlockNode
+  ) {
     parent.block = this;
     this.fields = [];
   }
@@ -75,7 +88,11 @@ export class FieldNode {
   type = 'field' as const;
   /** Each value is concatenated */
   value: ConcatNode;
-  constructor(public init: number, public parent: EntryNode, public name: string = '') {
+  constructor(
+    public init: number,
+    public parent: EntryNode,
+    public name: string = ''
+  ) {
     this.value = new ConcatNode(init, this);
   }
 }
@@ -84,7 +101,10 @@ export class ConcatNode {
   type = 'concat' as const;
   concat: (LiteralNode | BracedNode | QuotedNode)[];
   canConsumeValue: boolean = true;
-  constructor(public init: number, public parent: FieldNode) {
+  constructor(
+    public init: number,
+    public parent: FieldNode
+  ) {
     this.concat = [];
   }
 
@@ -98,7 +118,11 @@ export class ConcatNode {
 
 export class LiteralNode {
   type = 'literal' as const;
-  constructor(public init: number, public parent: ConcatNode, public value: string) {
+  constructor(
+    public init: number,
+    public parent: ConcatNode,
+    public value: string
+  ) {
     parent.concat.push(this);
   }
 }
@@ -108,7 +132,10 @@ class BracedNode {
   value: string = '';
   /** Used to count opening and closing braces */
   depth: number = 0;
-  constructor(public init: number, public parent: ConcatNode) {
+  constructor(
+    public init: number,
+    public parent: ConcatNode
+  ) {
     parent.concat.push(this);
   }
 }
@@ -118,7 +145,10 @@ class QuotedNode {
   value: string = '';
   /** Used to count opening and closing braces */
   depth: number = 0;
-  constructor(public init: number, public parent: ConcatNode) {
+  constructor(
+    public init: number,
+    public parent: ConcatNode
+  ) {
     parent.concat.push(this);
   }
 }
@@ -176,11 +206,11 @@ export function generateAST(input: string): RootNode {
           // everything prior to this was a comment
           const prevNode = node.parent.children[node.parent.children.length - 2];
           if (prevNode?.type === 'text') {
-            prevNode.text += '@' + node.command;
+            prevNode.text += `@${node.command}`;
           } else {
             // insert text node 1 from the end
             node.parent.children.pop();
-            new TextNode(i, node.parent, '@' + node.command);
+            new TextNode(i, node.parent, `@${node.command}`);
             node.parent.children.push(node);
           }
           node.command = '';
@@ -190,13 +220,13 @@ export function generateAST(input: string): RootNode {
             // A block without a command is invalid. It's sometimes used in comments though, e.g. @(#)
             // replace the block node
             node.parent.children.pop();
-            node = new TextNode(i, node.parent, '@' + node.command + char);
+            node = new TextNode(i, node.parent, `@${node.command}${char}`);
           } else {
             node.command = commandTrimmed;
             const command: string = node.command.toLowerCase();
 
             const [braces, parens] = char === '{' ? [1, 0] : [0, 1];
-            const raw = '@' + command + char;
+            const raw = `@${command}${char}`;
             switch (command) {
               case 'string':
                 node = new StringNode(i, node, raw, braces, parens);
@@ -212,10 +242,10 @@ export function generateAST(input: string): RootNode {
                 break;
             }
           }
-        } else if (char.match(/[=#,})\[\]]/)) {
+        } else if (char.match(/[=#,})[\]]/)) {
           // replace the block node
           node.parent.children.pop();
-          node = new TextNode(i, node.parent, '@' + node.command + char);
+          node = new TextNode(i, node.parent, `@${node.command}${char}`);
         } else {
           node.command += char;
         }
@@ -256,7 +286,7 @@ export function generateAST(input: string): RootNode {
           node = field.value;
         } else if (isWhitespace(char)) {
           //TODO
-        } else if (char.match(/[=#,{}()\[\]]/)) {
+        } else if (char.match(/[=#,{}()[\]]/)) {
           throw new BibTeXSyntaxError(input, node, i, line, column);
         } else {
           node.key = (node.key ?? '') + char;
@@ -274,7 +304,7 @@ export function generateAST(input: string): RootNode {
         } else if (char === ',') {
           node.name = node.name.trim();
           node = new FieldNode(i + 1, node.parent);
-        } else if (/[=,{}()\[\]]/.test(char)) {
+        } else if (/[=,{}()[\]]/.test(char)) {
           throw new BibTeXSyntaxError(input, node, i, line, column);
         } else if (!node.name) {
           if (!isWhitespace(char)) {
@@ -293,7 +323,7 @@ export function generateAST(input: string): RootNode {
         if (isWhitespace(char)) {
           break; // noop
         } else if (node.canConsumeValue) {
-          if (/[#=,}()\[\]]/.test(char)) {
+          if (/[#=,}()[\]]/.test(char)) {
             throw new BibTeXSyntaxError(input, node, i, line, column);
           } else {
             node.canConsumeValue = false;

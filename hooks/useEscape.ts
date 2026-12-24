@@ -1,6 +1,6 @@
-import React, { useEffect } from 'react';
+import { useEffect } from 'react';
 
-const useEscape = (onEscape: () => any) => {
+const useEscape = (onEscape: () => void) => {
   useEffect(() => {
     const handleEsc = (event) => {
       if (event.keyCode === 27) onEscape();
