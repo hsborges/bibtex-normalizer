@@ -2,6 +2,17 @@
 
 All notable changes to this project will be documented in this file. See [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) for commit guidelines.
 
+## [3.7.0](https://github.com/hsborges/bibtex-normalizer/compare/v3.6.0...v3.7.0) (2026-12-24)
+
+### Features
+
+* show the number of entries with problems ([50ee6b1](https://github.com/hsborges/bibtex-normalizer/commit/50ee6b16082176d8f3402865b4ddf41807d5c60a))
+* warn about arXiv preprints instead of reporting missing fields as errors ([6e49918](https://github.com/hsborges/bibtex-normalizer/commit/6e49918a76acc5d2328111cacf9377c0e74a44da))
+
+### Bug Fixes
+
+* use the same rule for arXiv preprints in the linter and the web search ([21b935f](https://github.com/hsborges/bibtex-normalizer/commit/21b935f1b4c6c31792bc5f9acc0c37434b331880))
+
 ## [3.6.0](https://github.com/hsborges/bibtex-normalizer/compare/v3.5.0...v3.6.0) (2026-12-24)
 
 ### Features
