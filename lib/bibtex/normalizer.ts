@@ -19,6 +19,7 @@ import {
   StringNode,
   TextNode,
 } from './parser';
+import { formatDoi, formatPages, monthMacro } from './values';
 
 function padEndBibtexField(field: string): string {
   return field.padEnd(12, ' ');
@@ -106,29 +107,37 @@ export default function normalize(node: Node, config?: BibtexNormalizerConfig): 
     const fieldName = node.parent.name.trim().toLowerCase();
     let fieldValue = part.value.trim();
 
-    if (
-      (['month', 'year', 'volume', 'number'].includes(fieldName) && /^\d+$/.test(fieldValue)) ||
-      (fieldName === 'month' &&
-        /^(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)$/i.test(fieldValue))
-    ) {
+    // Longer names without delimiters, such as sept, may be defined by @string, even in another file.
+    if (fieldName === 'month' && (part.type !== 'literal' || /^(\d+|.{3})$/.test(fieldValue))) {
+      const month = monthMacro(fieldValue);
+      if (month) return month;
+    }
+
+    if (['month', 'year', 'volume', 'number'].includes(fieldName) && /^\d+$/.test(fieldValue)) {
       return fieldValue;
     }
 
     if (part.type === 'literal') {
-      // Macro names cannot start with a digit, so 12 and 1--10 are values, not @string references.
-      const isMacro = !/^\d[^{"#]*$/.test(fieldValue);
-      if (isMacro || !config?.normalizer.useBraces) return fieldValue;
+      // BibTeX reads only numbers and macro names, which cannot start with a digit.
+      const isMacro = /^(?!\d)[^"%'(=]+$/.test(fieldValue);
+      const isNumber = /^\d+$/.test(fieldValue);
+      // Delimiters would not be balanced around an open brace.
+      if (isMacro || fieldValue.includes('{') || (isNumber && !config?.normalizer.useBraces))
+        return fieldValue;
     }
 
     if (fieldName === 'title' && config?.normalizer.preserveNames.enabled) {
       fieldValue = protectNames(fieldValue, config.normalizer.preserveNames.names);
     }
 
-    if (fieldName === 'author' && config?.normalizer.autoFormatFields) {
+    if (['author', 'editor'].includes(fieldName) && config?.normalizer.autoFormatFields) {
       fieldValue = formatNames(fieldValue);
     }
 
-    return part.type === 'braced' || config?.normalizer.useBraces
+    if (fieldName === 'pages') fieldValue = formatPages(fieldValue);
+    if (fieldName === 'doi') fieldValue = formatDoi(fieldValue);
+
+    return part.type !== 'quoted' || config?.normalizer.useBraces
       ? `{ ${fieldValue} }`
       : `"${fieldValue}"`;
   }

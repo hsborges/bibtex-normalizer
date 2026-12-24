@@ -88,6 +88,10 @@ describe('options', () => {
     ['useBraces on, number', 'note=12', { useBraces: true }, '{ 12 }'],
     ['useBraces on, value without delimiters', 'pages=1--10', { useBraces: true }, '{ 1--10 }'],
     ['useBraces off, number', 'note=12', { useBraces: false }, '12'],
+    ['useBraces off, value without delimiters', 'pages=1-10', { useBraces: false }, '{ 1--10 }'],
+    ['useBraces off, quote in a value', 'note=5"', { useBraces: false }, '{ 5" }'],
+    ['useBraces off, not a macro name', "note=o'neil", { useBraces: false }, "{ o'neil }"],
+    ['useBraces off, quoted pages', 'pages="1-10"', { useBraces: false }, '"1--10"'],
     [
       'autoFormatFields on',
       'author={B, A and C  D}',
@@ -95,6 +99,9 @@ describe('options', () => {
       '{ B, A and D, C }',
     ],
     ['autoFormatFields off', 'author={B, A}', { autoFormatFields: false }, '{ B, A }'],
+    ['autoFormatFields on, editor', 'editor={A B and C D}', {}, '{ B, A and D, C }'],
+    ['autoFormatFields off, editor', 'editor={A B}', { autoFormatFields: false }, '{ A B }'],
+    ['autoFormatFields off, pages', 'pages={1-2}', { autoFormatFields: false }, '{ 1--2 }'],
     ['preserveNames on', 'title={On GITHUB}', {}, '{ On {GitHub} }'],
     ['preserveNames on, already braced', 'title={On {GitHub}}', {}, '{ On {GitHub} }'],
     ['preserveNames on, other field', 'note={On GITHUB}', {}, '{ On GITHUB }'],
@@ -181,7 +188,7 @@ describe('options', () => {
   });
 });
 
-test.each(['month', 'year', 'volume', 'number'])('%s loses the delimiters of a number', (name) => {
+test.each(['year', 'volume', 'number'])('%s loses the delimiters of a number', (name) => {
   expect(value(`${name}={ 1 }`)).toBe('1');
   expect(value(`${name}="1"`, { useBraces: false })).toBe('1');
   expect(value(`${name}={}`)).toBe('{  }');
@@ -190,15 +197,51 @@ test.each(['month', 'year', 'volume', 'number'])('%s loses the delimiters of a n
 });
 
 test.each([
-  ['month={Jan}', 'Jan'],
-  ['month={January}', '{ January }'],
+  ['month={Jan}', 'jan'],
+  ['month={January}', 'jan'],
+  ['month="Sept."', 'sep'],
+  ['month={may}', 'may'],
+  ['month=DEC', 'dec'],
+  ['month=1', 'jan'],
+  ['month=0001', 'jan'],
+  ['month={ 09 }', 'sep'],
+  ['month={12}', 'dec'],
+  ['month={13}', '13'],
+  ['month={}', '{  }'],
+  ['month={Janeiro}', '{ Janeiro }'],
+  ['month={1 May}', '{ 1 May }'],
+  ['month={Jan/Feb}', '{ Jan/Feb }'],
   ['month=foo', 'foo'],
+  ['month=sept', 'sept'],
+  ['month=January', 'January'],
+  ['pages={1-10}', '{ 1--10 }'],
+  ['pages={1 – 10}', '{ 1--10 }'],
+  ['pages={1—10}', '{ 1--10 }'],
+  ['pages={1--10}', '{ 1--10 }'],
+  ['pages={7, 41+, 73 - 97}', '{ 7, 41+, 73--97 }'],
+  ['pages={e12-e15}', '{ e12--e15 }'],
+  ['pages={12B–14B}', '{ 12B--14B }'],
+  ['pages={23:1–23:25}', '{ 23:1--23:25 }'],
+  ['pages={A-1}', '{ A-1 }'],
+  ['pages={1-2-3}', '{ 1-2-3 }'],
+  ['pages={1-10 and A-1}', '{ 1-10 and A-1 }'],
+  ['pages=first', 'first'],
+  ['note={1-10}', '{ 1-10 }'],
+  ['doi={https://doi.org/10.1000/xyz}', '{ 10.1000/xyz }'],
+  ['doi={http://dx.doi.org/10.1000/xyz}', '{ 10.1000/xyz }'],
+  ['doi={DOI: 10.1000/xyz}', '{ 10.1000/xyz }'],
+  ['doi={doi:https://doi.org/10.1000/xyz}', '{ 10.1000/xyz }'],
+  ['doi={10.1000/doi:10.1000/xyz}', '{ 10.1000/doi:10.1000/xyz }'],
+  ['doi={https://doi.org/abc}', '{ https://doi.org/abc }'],
+  ['doi={https://example.org/10.1000/xyz}', '{ https://example.org/10.1000/xyz }'],
+  ['url={https://doi.org/10.1000/xyz}', '{ https://doi.org/10.1000/xyz }'],
   ['year={in press}', '{ in press }'],
   ['year={jan}', '{ jan }'],
   ['volume={abs/1706.03762}', '{ abs/1706.03762 }'],
   ['number=3-4', '{ 3-4 }'],
 ])('%s becomes %s', (field, expected) => {
   expect(value(field)).toBe(expected);
+  expect(value(`${field.split('=')[0]}=${expected}`)).toBe(expected);
 });
 
 test('a missing key is left empty', () => {
@@ -235,6 +278,8 @@ describe('concatenation', () => {
   test.each([
     ['parts are joined without padding', 'note="a" # { b}', {}, '{a} # { b}'],
     ['quotes are kept with useBraces off', 'note="a "#{b}', { useBraces: false }, '"a " # {b}'],
+    ['pages are not formatted', 'pages="1-" # last', {}, '{1-} # last'],
+    ['DOIs are not formatted', 'doi="doi:10.1000/" # x', {}, '{doi:10.1000/} # x'],
     ['literals stay bare', 'month="1~" # jan # 2', {}, '{1~} # jan # 2'],
     ['names are not formatted', 'author="B, A and " # knuth', {}, '{B, A and } # knuth'],
     ['titles are not formatted', 'title="on github  " # x', {}, '{on github  } # x'],
@@ -269,6 +314,13 @@ test.each([
   const output = `@misc {k,\n  note         = ${expected}\n}`;
   expect(run(input)).toBe(output);
   expect(run(output)).toBe(output);
+});
+
+test('a long run of spaces in the pages does not take long', () => {
+  const pages = `1${' '.repeat(100_000)}, 2`;
+  const start = performance.now();
+  expect(value(`pages={${pages}}`)).toBe(`{ ${pages} }`);
+  expect(performance.now() - start).toBeLessThan(1000);
 });
 
 test('a number used as title is protected on the first run', () => {
