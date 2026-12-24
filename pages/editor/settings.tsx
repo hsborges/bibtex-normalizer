@@ -16,7 +16,6 @@ import { IoCloseCircle } from 'react-icons/io5';
 import Button from '../../components/button';
 import Checkbox from '../../components/checkbox';
 import Switch from '../../components/switch';
-import useEscape from '../../hooks/useEscape';
 import type {
   BibtexEntryDefinition,
   BibtexEntryType,
@@ -30,46 +29,46 @@ import ConfigContext, {
 } from '../../providers/ConfigProvider';
 import { styled } from '../../stitches.config';
 
-const Grid = styled('div', {
-  display: 'flex',
+const Dialog = styled('dialog', {
+  width: '100%',
+  height: '100%',
+  maxWidth: '100%',
+  maxHeight: '100%',
+  border: 'none',
+  color: 'inherit',
+  backgroundColor: 'rgba(255, 255, 255, 0.75)',
+  backdropFilter: 'blur(2px)',
+  padding: '4.5em 0 1em',
+
+  // Only when open, or it would override the browser's rule that hides a closed dialog.
+  '&[open]': { display: 'flex' },
   flexFlow: 'column',
   // Safe: when the panels do not fit, the top must stay reachable by scrolling.
   justifyContent: 'safe center',
   alignItems: 'center',
   rowGap: 25,
-  padding: '4.5em 0 1em',
   overflowY: 'auto',
 
   '& > *': { width: '60%' },
 
-  '&.hidden': {
-    width: 0,
-    height: 0,
-    padding: 0,
-    visibility: 'hidden',
-    overflow: 'hidden',
-  },
-
   '@md': { '& > *': { width: '95%' } },
 });
 
-const CloseButton = styled(
-  (props: HTMLProps<HTMLSpanElement>) => (
-    <span {...props}>
-      <IoCloseCircle />
-    </span>
-  ),
-  {
-    position: 'absolute',
-    display: 'flex',
-    cursor: 'pointer',
-    right: '50%',
-    bottom: '100%',
-    transform: 'translateX(50%)',
-    color: '$teal9',
-    fontSize: '3.5em',
-  }
-);
+const CloseButton = styled('button', {
+  position: 'absolute',
+  display: 'flex',
+  padding: 0,
+  border: 'none',
+  borderRadius: '100%',
+  backgroundColor: 'transparent',
+  cursor: 'pointer',
+  right: '50%',
+  bottom: '100%',
+  transform: 'translateX(50%)',
+  color: '$teal9',
+  fontSize: '3.5em',
+  '&:focus-visible': { outline: '2px solid $teal11', outlineOffset: -2 },
+});
 
 const SettingsRoot = styled('div', {
   display: 'flex',
@@ -559,38 +558,42 @@ const NormalizerSettings = styled(
   }
 );
 
-export default styled(function SettingComponent(
-  props: HTMLAttributes<HTMLDivElement> & { onClose: () => void }
-) {
-  const { onClose, ...divProps } = props;
+export default function SettingComponent({
+  open,
+  onClose,
+}: {
+  open: boolean;
+  onClose: () => void;
+}) {
   const { config, updateEntryConfig, updateNormalizerConfig } = useContext(ConfigContext);
 
-  useEscape(onClose);
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    if (open) dialogRef.current.showModal();
+    else dialogRef.current.close();
+  }, [open]);
 
   return (
-    <Grid
-      {...divProps}
-      className={`${divProps.className} ${divProps.hidden ? 'hidden' : ''}`}
+    <Dialog
+      ref={dialogRef}
+      aria-label="Settings"
+      onClose={onClose}
       onClick={(event) => {
-        event.stopPropagation();
-        onClose();
+        if (event.target === event.currentTarget) onClose();
       }}
     >
       <NormalizerSettings
         config={config?.normalizer}
         onConfigUpdate={(data) => updateNormalizerConfig(data)}
-        onClick={(event) => event.stopPropagation()}
       >
-        <CloseButton onClick={onClose} />
+        <CloseButton type="button" aria-label="Close settings" onClick={onClose}>
+          <IoCloseCircle />
+        </CloseButton>
       </NormalizerSettings>
-      <EntriesSettings
-        config={config.entries}
-        onConfigUpdate={(data) => updateEntryConfig(data)}
-        onClick={(event) => event.stopPropagation()}
-      />
-    </Grid>
+      <EntriesSettings config={config.entries} onConfigUpdate={(data) => updateEntryConfig(data)} />
+    </Dialog>
   );
-}, {});
+}
 
 export function getStaticProps() {
   return { notFound: true };
