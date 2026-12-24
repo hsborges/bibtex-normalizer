@@ -38,7 +38,7 @@ const StyledViewport = styled(ToastPrimitive.Viewport, {
   outline: 'none',
 
   // On phones the editor buttons are at the bottom.
-  '@sm': { top: 0, bottom: 'auto' },
+  '@sm': { top: 0, bottom: 'auto', padding: 10 },
 });
 
 const StyledToast = styled(ToastPrimitive.Root, {
@@ -86,6 +86,7 @@ const StyledDescription = styled(ToastPrimitive.Description, {
   color: '$gray11',
   fontSize: '0.9em',
   lineHeight: 1.3,
+  whiteSpace: 'pre-line', // Messages choose their own line breaks.
 });
 
 const StyledAction = styled(ToastPrimitive.Action, {
