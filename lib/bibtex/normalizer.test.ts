@@ -107,10 +107,24 @@ describe('options', () => {
   });
 });
 
-test.each(['month', 'year', 'volume', 'number'])('%s is always literal unless empty', (name) => {
+test.each(['month', 'year', 'volume', 'number'])('%s loses the delimiters of a number', (name) => {
   expect(value(`${name}={ 1 }`)).toBe('1');
   expect(value(`${name}="1"`, { useBraces: false })).toBe('1');
   expect(value(`${name}={}`)).toBe('{  }');
+  expect(value(`${name}={1 a}`)).toBe('{ 1 a }');
+  expect(value(`${name}="1-2"`, { useBraces: false })).toBe('"1-2"');
+});
+
+test.each([
+  ['month={Jan}', 'Jan'],
+  ['month={January}', '{ January }'],
+  ['month=foo', 'foo'],
+  ['year={in press}', '{ in press }'],
+  ['year={jan}', '{ jan }'],
+  ['volume={abs/1706.03762}', '{ abs/1706.03762 }'],
+  ['number=3-4', '{ 3-4 }'],
+])('%s becomes %s', (field, expected) => {
+  expect(value(field)).toBe(expected);
 });
 
 test('unknown entries keep the field order', () => {
@@ -142,8 +156,6 @@ describe('concatenation', () => {
 
 describe('current behaviour that looks wrong', () => {
   test.each([
-    // Bug: a multi-word value without delimiters is not valid BibTeX.
-    ['multi-word literal', 'month={1 January}', '1 January'],
     // Bug: a "Last, Jr., First" name changes again on the second run.
     ['name with suffix', 'author={Smith, Jr., John}', '{ John Smith, Jr. }'],
     // Bug: splits inside a braced name, leaving unbalanced braces.

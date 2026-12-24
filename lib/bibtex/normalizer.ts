@@ -86,7 +86,11 @@ export default function normalize(node: Node, config?: BibtexNormalizerConfig): 
     const fieldName = node.parent.name.trim().toLowerCase();
     let fieldValue = part.value.trim();
 
-    if (['month', 'year', 'volume', 'number'].includes(fieldName) && fieldValue !== '') {
+    if (
+      (['month', 'year', 'volume', 'number'].includes(fieldName) && /^\d+$/.test(fieldValue)) ||
+      (fieldName === 'month' &&
+        /^(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)$/i.test(fieldValue))
+    ) {
       return fieldValue;
     }
 
