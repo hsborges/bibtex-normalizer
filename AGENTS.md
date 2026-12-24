@@ -23,12 +23,12 @@ Data flow, wired together in `pages/editor/index.tsx`:
 
 1. `generateAST(text)` in `lib/bibtex/parser.ts` returns a `RootNode`, or throws `BibTeXSyntaxError` on some malformed input.
 2. `lint(ast, config.entries)` in `lib/bibtex/linter.ts` returns CodeMirror diagnostics. It runs as the editor's linter extension.
-3. The Normalize button fills missing required fields from the session cache, then `normalize(ast, config)` in `lib/bibtex/normalizer.ts` returns the new text, which replaces the editor content.
+3. The Normalize button restores missing or empty required fields from the entry cache (`lib/entry-cache.ts`), then `normalize(ast, config)` in `lib/bibtex/normalizer.ts` returns the new text, which replaces the editor content. Author names and preserved names are handled in `lib/bibtex/names.ts`.
 
 State lives in two React contexts, mounted in `pages/_app.tsx`:
 
-- `providers/ConfigProvider.tsx`: normalizer options and per-entry rules, in localStorage under `BN_NORMALIZER_CONFIG`.
-- `providers/SessionProvider.tsx`: the editor text (memory only) and a sessionStorage cache of entries seen on Normalize. Each cache key is the bare citation key, with no prefix; entries sharing a key are told apart by title similarity.
+- `providers/ConfigProvider.tsx`: normalizer options and per-entry rules. `ConfigStorage.ts` saves them in localStorage under `BN_NORMALIZER_CONFIG_V2`, leaving out entries equal to `DEFAULT` so that they follow future defaults.
+- `providers/SessionProvider.tsx`: the editor text, saved in sessionStorage under `BN_EDITOR_CONTENT` when the page is hidden, and access to the entry cache. The cache holds the entries seen on Normalize under `BN_ENTRY:<citation key>`; entries sharing a key are told apart by title or, without one, by their other fields.
 
 `lib/bibtex/entries.ts` and `fields.ts` are the source of truth for known types, required and optional fields, and validators. `providers/ConfigProfiles.tsx` builds the config from them: `MINIMAL` uses the definitions as they are, and `DEFAULT` (the one in use) adds more required fields for some entries.
 
@@ -51,16 +51,11 @@ State lives in two React contexts, mounted in `pages/_app.tsx`:
 - The base path is `/bibtex-normalizer` in production and empty in dev. Next adds it to its own links and routes, but plain `src` and `href` values need the `basePath` prefix, as in `pages/about.tsx`. A missing prefix only shows up in the production build.
 - `next.config.js` is imported by `pages/_app.tsx` and `pages/about.tsx`, so it is bundled for the browser. Keep Node-only code and secrets out of it.
 - `pages/editor/settings.tsx` is a component, not a page. Its `getStaticProps` returns `notFound` so that no route is exported; keep that function.
+- `normalize()` must be idempotent, and its output must parse back. Values it cannot safely rewrite (`#` concatenations, `@string` references, non-numeric months or volumes) keep their form.
+- Stored data is read in effects, never during the first render, which must match the prerendered HTML. Reads and writes must tolerate missing, corrupt, full or blocked storage.
 - `normalize()` sorts `EntryNode.fields` in place, and the Normalize handler adds fields to the same AST. Parse again if you need the original order.
 - `lint()` types its config as optional but throws without it when the input has a known entry type.
-- The tests in `lib/bibtex` pin current behaviour, including known bugs (marked `// Bug:`). A failing test may mean you fixed one: if that was the intent, update the test in the same commit; if not, revert the change.
 - The tour in `pages/editor/index.tsx` finds elements by their `bn-editor-*` ids and runs actions by step index. Update both when you rename an id or reorder steps. It runs once per browser; delete `BN_TOUR_EDITOR` from localStorage to see it again.
-
-Known bugs outside the tests; do not mistake them for regressions:
-
-- Saved settings are lost on reload. In `ConfigProvider`, the effect that saves runs before the one that loads, so the defaults overwrite the stored config.
-- Before fixing that, handle old data: the stored config has no version, `RegExp` values are serialised as `{ "$regexp": "/.../" }`, and the reviver throws on `null`, which is what a cleared validator is saved as.
-- `settings.tsx` sorts the shared `optionalFields` arrays in place while rendering, so field order in the browser can differ from the order in the tests.
 
 ## Definition of done
 
