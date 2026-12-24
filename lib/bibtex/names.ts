@@ -1,0 +1,48 @@
+/** Same text with every braced group, braces included, replaced by "\0" characters */
+function maskBraces(text: string): string {
+  let depth = 0;
+  return text.replace(/./gs, (char) => {
+    if (char === '{') depth++;
+    const masked = depth > 0 ? '\0' : char;
+    if (char === '}') depth--;
+    return masked;
+  });
+}
+
+function splitOutsideBraces(text: string, separator: RegExp): string[] {
+  const parts: string[] = [];
+  let start = 0;
+  for (const match of maskBraces(text).matchAll(separator)) {
+    parts.push(text.slice(start, match.index));
+    start = match.index + match[0].length;
+  }
+  return [...parts, text.slice(start)];
+}
+
+/** BibTeX reads the case from the first letter, skipping groups but not accents such as {\'E} */
+function startsLowercase(word: string): boolean {
+  const accent = word.match(/^\{?\\([a-z]+|.)[\s{\\]*(\p{L}?)/iu);
+  return /^\P{L}*\p{Ll}/u.test(accent ? accent[2] || accent[1] : maskBraces(word));
+}
+
+function formatName(name: string): string {
+  const parts = splitOutsideBraces(name, /,/g).map((part) => part.trim());
+  if (parts.length > 1) return parts.join(', ').trim();
+  if (/[ ~](jr|sr|ii|iii|iv|et al)\.?$/i.test(name)) return name;
+
+  // "~" also separates words, except in the accent "\~".
+  const words = [...maskBraces(name).matchAll(/(\\~|[^ ~])+/g)];
+  const last =
+    words.find(({ index, 0: { length } }) => startsLowercase(name.slice(index, index + length))) ??
+    words.at(-1);
+  if (!last || last === words[0]) return name;
+
+  return `${name.slice(last.index)}, ${name.slice(0, last.index).replace(/[ ~]+$/, '')}`;
+}
+
+/** Writes each name as "von Last, First" */
+export function formatNames(names: string): string {
+  return splitOutsideBraces(names.replace(/\s+/g, ' ').trim(), / and /gi)
+    .map((name) => formatName(name.trim()))
+    .join(' and ');
+}

@@ -28,7 +28,7 @@ const ARTICLE = `@Article{Smith2020,
 }`;
 
 const NORMALIZED_ARTICLE = `@article {Smith2020,
-  author       = { John Smith and Jane Doe },
+  author       = { Smith, John and Doe, Jane },
   title        = { Mining {GitHub} repositories },
   journal      = { J. Softw. },
   year         = 2020,
@@ -77,7 +77,7 @@ describe('options', () => {
       'autoFormatFields on',
       'author={B, A and C  D}',
       { autoFormatFields: true },
-      '{ A B and C D }',
+      '{ B, A and D, C }',
     ],
     ['autoFormatFields off', 'author={B, A}', { autoFormatFields: false }, '{ B, A }'],
     ['preserveNames on', 'title={On GITHUB}', {}, '{ On {GitHub} }'],
@@ -156,12 +156,6 @@ describe('concatenation', () => {
 
 describe('current behaviour that looks wrong', () => {
   test.each([
-    // Bug: a "Last, Jr., First" name changes again on the second run.
-    ['name with suffix', 'author={Smith, Jr., John}', '{ John Smith, Jr. }'],
-    // Bug: splits inside a braced name, leaving unbalanced braces.
-    ['braced author with comma', 'author={{Company, Inc.}}', '{ Inc.} {Company }'],
-    // Bug: "." does not match line breaks, so last and first name are not swapped.
-    ['author split over lines', 'author={Smith,\n John}', '{ Smith John }'],
     // Bug: any braces around the name count as if they protected it.
     ['name between braced words', 'title={{A} GitHub {B}}', '{ {A} GitHub {B} }'],
   ])('%s', (_, field, expected) => {

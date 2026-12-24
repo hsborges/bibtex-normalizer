@@ -6,6 +6,7 @@ import { flatten } from 'lodash';
 import type { BibtexNormalizerConfig } from '../../providers/ConfigProvider';
 import type { BibtexEntryType, BibtexFieldType } from './definitions';
 import * as BibtexEntries from './entries';
+import { formatNames } from './names';
 import {
   BlockNode,
   CommentNode,
@@ -112,15 +113,7 @@ export default function normalize(node: Node, config?: BibtexNormalizerConfig): 
     }
 
     if (fieldName === 'author' && config?.normalizer.autoFormatFields) {
-      fieldValue = fieldValue
-        .split(/\sand\s/i)
-        .map((author) =>
-          author
-            .replace(/(.*),(.*)/, '$2 $1')
-            .replaceAll(/\s+/g, ' ')
-            .trim()
-        )
-        .join(' and ');
+      fieldValue = formatNames(fieldValue);
     }
 
     return part.type === 'braced' || config?.normalizer.useBraces
