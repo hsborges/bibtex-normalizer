@@ -6,7 +6,7 @@ import { StreamLanguage } from '@codemirror/language';
 import { simpleMode } from '@codemirror/legacy-modes/mode/simple-mode';
 import { type Diagnostic, linter, lintGutter, openLintPanel } from '@codemirror/lint';
 import CodeMirror, { EditorView, type ReactCodeMirrorRef } from '@uiw/react-codemirror';
-import { compact, countBy, groupBy, isEqual, sumBy } from 'lodash';
+import { compact, countBy, isEqual, sumBy } from 'lodash';
 import Head from 'next/head';
 import { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -42,7 +42,13 @@ import {
   syntaxErrorMessage,
   syntaxErrorTitle,
 } from '../../lib/syntax-error';
-import { fetchWorks, findFields, listEntries, lookupUrl, type Work } from '../../lib/web-lookup';
+import {
+  findAllFields,
+  listEntries,
+  lookupUrls,
+  searchWorks,
+  type Work,
+} from '../../lib/web-lookup';
 import ConfigContext from '../../providers/ConfigProvider';
 import SessionContext from '../../providers/SessionProvider';
 import { styled } from '../../stitches.config';
@@ -51,9 +57,10 @@ import Settings from './settings';
 const plural = (count: number, one: string, many = `${one}s`) =>
   `${count} ${count === 1 ? one : many}`;
 
-const LOOKUP_ACCEPTED_KEY = 'BN_LOOKUP_ACCEPTED';
+// Change it when the question names other sources, so that people are asked again.
+const LOOKUP_ACCEPTED_KEY = 'BN_LOOKUP_ACCEPTED_V2';
 
-/** Asks once per browser before any reference is sent to Crossref */
+/** Asks once per browser before any reference is sent to the sources */
 function acceptLookup(): boolean {
   try {
     if (localStorage.getItem(LOOKUP_ACCEPTED_KEY)) return true;
@@ -62,7 +69,7 @@ function acceptLookup(): boolean {
   }
 
   const accepted = window.confirm(
-    'This searches Crossref (api.crossref.org) for the entries with missing fields. It sends their DOI or, without one, their title and authors.\n\nContinue?'
+    'This searches the web for the entries with missing fields, in this order, until each one is complete:\n\n1. doi.org, which forwards the DOI to the agency that registered it, such as DataCite\n2. Crossref (api.crossref.org)\n3. OpenAlex (api.openalex.org)\n\nIt sends their DOI or, without one, their title and authors.\n\nContinue?'
   );
 
   try {
@@ -301,15 +308,20 @@ export default function SettingComponent() {
       const missingBefore = missing().length;
       const cached = findEntry(entry);
       if (cached) restoreFields(entry, requiredFields, cached, resolveField);
-      const url = lookupUrl(entry, resolveField);
+      const urls = lookupUrls(entry, resolveField);
+      const find = () => findAllFields(entry, urls, works.current, resolveField);
       return {
         entry,
-        url,
+        urls,
         missing,
+        find,
+        /** Missing fields that no answer has so far */
+        notFound: () => {
+          const fields = find() ?? {};
+          return missing().filter((names) => !names.some((name) => fields[name]));
+        },
         /** Number of fields missing in the editor, where the ones from the cache are not yet */
         missingBefore,
-        /** Fields on Crossref, if it was searched and has the entry */
-        find: () => findFields(entry, works.current.get(url) ?? [], resolveField),
         restore: (fields: Record<string, string>) =>
           restoreFields(entry, requiredFields, fields, resolveField),
       };
@@ -356,7 +368,7 @@ export default function SettingComponent() {
   useEffect(() => () => lookup.current?.abort(), []);
 
   /** Adds what the search found to the text, which may have changed since it started */
-  const addFoundFields = (failed: boolean) => {
+  const addFoundFields = (failedSources: string[]) => {
     const loaded = loadEntries('Fields not added');
     if (!loaded) return;
 
@@ -365,14 +377,16 @@ export default function SettingComponent() {
     const skipped: EntryNode[] = [];
     const unmatched: EntryNode[] = [];
     const partial: EntryNode[] = [];
-    for (const { entry, url, missing, missingBefore, find, restore } of loaded.entries) {
+    const unfinished: EntryNode[] = [];
+    for (const { entry, urls, missing, missingBefore, find, restore } of loaded.entries) {
       if (missing().length) {
         const fields = find();
-        if (!works.current.has(url)) skipped.push(entry);
-        else if (!fields) unmatched.push(entry);
-        else {
-          restore(fields);
-          if (missing().length) partial.push(entry);
+        const answers = urls.filter((url) => works.current.has(url)).length;
+        if (fields) restore(fields);
+        if (!answers) skipped.push(entry);
+        else if (missing().length) {
+          if (answers < urls.length) unfinished.push(entry);
+          else (fields ? partial : unmatched).push(entry);
         }
       }
       const count = missingBefore - missing().length;
@@ -389,14 +403,15 @@ export default function SettingComponent() {
 
     updateToast({
       opened: true,
-      failed,
-      title: failed ? 'Crossref did not answer' : 'Searched',
+      failed: failedSources.length > 0,
+      title: failedSources.length ? `No answer from ${failedSources.join(', ')}` : 'Searched',
       description: compact([
         added
           ? `${plural(added, 'field')} added to ${plural(changed, 'entry', 'entries')}`
           : 'No fields added',
-        listEntries('Fields not on Crossref', partial),
+        listEntries('Fields not found', partial),
         listEntries('No match', unmatched),
+        listEntries('Not searched everywhere', unfinished),
         listEntries('Not searched', skipped),
       ]).join('\n'),
       duration: 15000,
@@ -422,38 +437,21 @@ export default function SettingComponent() {
       return;
     }
 
-    const pending = Object.entries(
-      groupBy(
-        incomplete.filter(({ url, missing }) => missing().length && url && !works.current.has(url)),
-        'url'
-      )
+    const pending = incomplete.filter(
+      ({ urls, notFound }) => notFound().length && urls.some((url) => !works.current.has(url))
     );
     if (pending.length && !acceptLookup()) return;
 
-    const countFound = (items: typeof incomplete) =>
-      sumBy(items, ({ find, missing }) => {
-        const fields = find() ?? {};
-        return missing().filter((names) => names.some((name) => fields[name])).length;
-      });
-
     lookup.current = new AbortController();
     const { signal } = lookup.current;
-    let failed = false;
-    let found =
-      countFound(incomplete) + sumBy(incomplete, (e) => e.missingBefore - e.missing().length);
-    for (const [done, [url, items]] of pending.entries()) {
-      setSearch({ done, total: pending.length, key: items[0].entry.key, found });
-      try {
-        // Crossref allows one search per second, and one request at a time.
-        if (done) await new Promise((resolve) => setTimeout(resolve, 1000));
-        signal.throwIfAborted();
-        works.current.set(url, await fetchWorks(url, signal));
-      } catch {
-        failed = true;
-        break;
-      }
-      found += countFound(items);
-    }
+    const failed = await searchWorks(pending, works.current, signal, ({ entry }, done) =>
+      setSearch({
+        done,
+        total: pending.length,
+        key: entry.key,
+        found: sumBy(incomplete, (e) => e.missingBefore - e.notFound().length),
+      })
+    );
     setSearch(undefined);
     if (!signal.aborted) latestAddFoundFields.current(failed);
   };
@@ -623,7 +621,7 @@ export default function SettingComponent() {
               size="normal"
               color="normal"
               bordered
-              title="Search Crossref for the missing required fields"
+              title="Search doi.org, Crossref and OpenAlex for the missing required fields"
               disabled={!!search}
               onClick={findMissingFields}
             >
@@ -778,7 +776,7 @@ export default function SettingComponent() {
             onEscapeKeyDown={(event) => event.preventDefault()}
             duration={Infinity}
           >
-            <Toast.Title css={{ color: '$teal11' }}>Searching Crossref</Toast.Title>
+            <Toast.Title css={{ color: '$teal11' }}>Searching the web</Toast.Title>
             <Toast.Description css={{ minWidth: 0, overflowWrap: 'anywhere' }}>
               <Toast.Progress
                 aria-label="Entries searched"

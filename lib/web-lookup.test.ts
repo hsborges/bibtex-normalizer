@@ -4,7 +4,15 @@ import { DEFAULT } from '../providers/ConfigProfiles';
 import { createFieldResolver } from './bibtex/crossref';
 import normalize from './bibtex/normalizer';
 import { type BlockNode, type EntryNode, generateAST } from './bibtex/parser';
-import { fetchWorks, findFields, listEntries, lookupUrl, type Work } from './web-lookup';
+import {
+  fetchWorks,
+  findAllFields,
+  findFields,
+  listEntries,
+  lookupUrls,
+  searchWorks,
+  type Work,
+} from './web-lookup';
 
 const parse = (input: string) => (generateAST(input).children[0] as BlockNode).block as EntryNode;
 
@@ -24,28 +32,43 @@ const article: Work = {
 
 const TITLE = 'title={How do developers promote {Open Source} projects?}';
 
-describe('lookupUrl', () => {
+const SELECT = 'select=doi,display_name,publication_year,authorships,biblio,primary_location';
+
+describe('lookupUrls', () => {
   test.each([
     'doi={10.1109/MC.2018.2888770}',
     'doi={https://doi.org/10.1109/MC.2018.2888770}',
     'url={https://doi.org/10.1109/MC.2018.2888770}',
   ])('uses the DOI in %s', (field) => {
-    expect(lookupUrl(parse(`@misc{k, ${field}}`))).toBe(
-      'https://api.crossref.org/works/10.1109%2FMC.2018.2888770'
-    );
+    expect(lookupUrls(parse(`@misc{k, ${field}}`))).toEqual([
+      'https://doi.org/10.1109%2FMC.2018.2888770',
+      'https://api.crossref.org/works/10.1109%2FMC.2018.2888770',
+      `https://api.openalex.org/works/doi:10.1109%2FMC.2018.2888770?${SELECT}`,
+    ]);
   });
 
   test('stays the same after the entry is normalized', () => {
     const ast = generateAST('@article{k, title="On GitHub", author={Ana Li and Bo de Souza}}');
-    const before = lookupUrl((ast.children[0] as BlockNode).block as EntryNode);
-    expect(lookupUrl(parse(normalize(ast, DEFAULT)))).toBe(before);
+    const before = lookupUrls((ast.children[0] as BlockNode).block as EntryNode);
+    expect(lookupUrls(parse(normalize(ast, DEFAULT)))).toEqual(before);
   });
 
   test('searches by title and author, without LaTeX commands', () => {
-    const url = new URL(
-      lookupUrl(parse(`@article{k, title={{Git} \\& Caf{\\'e}}, author={Fran\\c{c}a, A}}`))
-    );
-    expect(url.searchParams.get('query.bibliographic')).toBe('Git & Cafe Franca, A');
+    const [crossref, openAlex, ...others] = lookupUrls(
+      parse(`@article{k, title={{Git} \\& Caf{\\'e}}, author={Fran\\c{c}a, A}}`)
+    ).map((url) => new URL(url));
+    expect(crossref.host).toBe('api.crossref.org');
+    expect(crossref.searchParams.get('query.bibliographic')).toBe('Git & Cafe Franca, A');
+    expect(openAlex.host).toBe('api.openalex.org');
+    expect(openAlex.searchParams.get('filter')).toBe('title.search:git cafe');
+    expect(others).toEqual([]);
+  });
+
+  test('does not search OpenAlex for the DOI of an arXiv preprint', () => {
+    expect(lookupUrls(parse('@misc{k, doi={10.48550/arXiv.1706.03762}}'))).toEqual([
+      'https://doi.org/10.48550%2FarXiv.1706.03762',
+      'https://api.crossref.org/works/10.48550%2FarXiv.1706.03762',
+    ]);
   });
 
   test.each([
@@ -59,7 +82,7 @@ describe('lookupUrl', () => {
     '@article{k, title={T}, author={A}, eprint={1706.03762}, archivePrefix={arXiv}}',
     '@article{k, title={T}, author={A}, eprint={1706.03762}, eprinttype={arXiv}}',
   ])('does not search %s', (input) => {
-    expect(lookupUrl(parse(input))).toBeUndefined();
+    expect(lookupUrls(parse(input))).toEqual([]);
   });
 });
 
@@ -112,7 +135,7 @@ describe('findFields', () => {
     );
     const entry = (ast.children[0] as BlockNode).block as EntryNode;
     const work = { ...article, type: 'proceedings-article' };
-    expect(lookupUrl(entry, createFieldResolver(ast))).toBeDefined();
+    expect(lookupUrls(entry, createFieldResolver(ast))).toHaveLength(2);
     expect(findFields(entry, [work], createFieldResolver(ast))).toBeUndefined();
   });
 
@@ -161,7 +184,7 @@ describe('fetchWorks', () => {
 
   const answer = (status: number, body?: unknown) =>
     vi.stubGlobal('fetch', async () => new Response(JSON.stringify(body), { status }));
-  const run = () => fetchWorks('https://example.com', new AbortController().signal);
+  const run = () => fetchWorks('https://api.crossref.org/works/x', new AbortController().signal);
 
   test('reads one work or a list', async () => {
     answer(200, { message: article });
@@ -175,5 +198,196 @@ describe('fetchWorks', () => {
     expect(await run()).toEqual([]);
     answer(429);
     await expect(run()).rejects.toThrow('429');
+  });
+});
+
+describe('searchWorks', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+
+  /** Searches with the answers, by host, and returns the fields and the hosts that were asked */
+  async function search(
+    inputs: string[],
+    answers: Record<string, unknown>,
+    needed: string[],
+    signal = new AbortController().signal
+  ) {
+    vi.useFakeTimers();
+    const asked: string[] = [];
+    vi.stubGlobal('fetch', async (url: string) => {
+      const { host } = new URL(url);
+      asked.push(host);
+      const body = answers[host];
+      const status = typeof body === 'number' ? body : 200;
+      return new Response(JSON.stringify(body), { status });
+    });
+
+    const works = new Map<string, Work[]>();
+    const items = inputs.map((input) => {
+      const entry = parse(input);
+      const urls = lookupUrls(entry);
+      const fields = () => findAllFields(entry, urls, works);
+      return { urls, fields, notFound: () => needed.filter((name) => !fields()?.[name]) };
+    });
+    const promise = searchWorks(items, works, signal, () => {});
+    await vi.runAllTimersAsync();
+    return { failed: await promise, asked, fields: items.map((item) => item.fields()) };
+  }
+
+  const DOI = '@inproceedings{k, doi={10.1007/978-3-319-24574-4_28}}';
+  const DOI_ORG = 'doi.org';
+  const CROSSREF = 'api.crossref.org';
+  const OPENALEX = 'api.openalex.org';
+
+  const uNet = {
+    [DOI_ORG]: {
+      type: 'book-chapter',
+      title: 'U-Net',
+      'container-title': 'Lecture Notes in Computer Science',
+      page: '234-241',
+      issued: { 'date-parts': [[2015]] },
+    },
+    [CROSSREF]: {
+      message: {
+        type: 'book-chapter',
+        title: ['U-Net (Crossref)'],
+        'container-title': ['Lecture Notes in Computer Science', 'MICCAI 2015'],
+      },
+    },
+  };
+
+  const neurips = {
+    doi: 'https://doi.org/10.48550/arxiv.1706.03762',
+    display_name: 'Attention Is All You Need',
+    publication_year: 2017,
+    authorships: [{ author: { display_name: 'Ashish Vaswani' } }],
+    biblio: { volume: '30', issue: null, first_page: '5998', last_page: '6008' },
+    primary_location: {
+      doi: null,
+      raw_type: 'info:eu-repo/semantics/conferenceObject',
+      raw_source_name: 'Advances in Neural Information Processing Systems 30',
+      source: { display_name: 'neural information processing systems', type: 'conference' },
+    },
+  };
+  const ATTENTION = 'title={Attention is All you Need}';
+
+  test('stops at the first source that completes the entry', async () => {
+    const { asked, failed } = await search([DOI], uNet, ['title', 'year', 'pages']);
+    expect(asked).toEqual([DOI_ORG]);
+    expect(failed).toEqual([]);
+  });
+
+  test('takes the title of the book from Crossref, not the series from doi.org', async () => {
+    const { asked, fields } = await search([DOI], uNet, ['title', 'booktitle']);
+    expect(asked).toEqual([DOI_ORG, CROSSREF]);
+    expect(fields).toEqual([
+      {
+        title: '{U-Net}',
+        booktitle: '{MICCAI 2015}',
+        series: '{Lecture Notes in Computer Science}',
+        year: '{2015}',
+        pages: '{234--241}',
+      },
+    ]);
+  });
+
+  test('goes on when a source fails, and tells which one did', async () => {
+    const answers = { ...uNet, [DOI_ORG]: 500, [OPENALEX]: 429 };
+    const { asked, failed, fields } = await search([DOI], answers, ['booktitle', 'volume']);
+    expect(asked).toEqual([DOI_ORG, CROSSREF, OPENALEX]);
+    expect(failed).toEqual(['doi.org', 'OpenAlex']);
+    expect(fields[0].booktitle).toBe('{MICCAI 2015}');
+  });
+
+  test('gives up on a source after three failures', async () => {
+    const inputs = [1, 2, 3, 4].map((n) => `@misc{k, doi={10.1000/${n}}}`);
+    const answers = { [DOI_ORG]: 404, [CROSSREF]: 404, [OPENALEX]: 429 };
+    const { asked } = await search(inputs, answers, ['title']);
+    expect(asked.filter((host) => host === OPENALEX)).toHaveLength(3);
+    expect(asked.filter((host) => host === CROSSREF)).toHaveLength(4);
+  });
+
+  test('asks once for entries that share an address, even if it fails', async () => {
+    const answers = { ...uNet, [DOI_ORG]: 500, [OPENALEX]: 404 };
+    const { asked } = await search([DOI, DOI], answers, ['volume']);
+    expect(asked).toEqual([DOI_ORG, CROSSREF, OPENALEX]);
+  });
+
+  test('asks nothing after it is cancelled', async () => {
+    expect((await search([DOI], uNet, ['title'], AbortSignal.abort())).asked).toEqual([]);
+  });
+
+  test('reads the records of other agencies', async () => {
+    const record = {
+      type: 'article-journal',
+      title: 'T',
+      'container-title': 'J',
+      author: [{ literal: 'The Team' }, { family: 'Li', given: 'Ana' }],
+      issued: { 'date-parts': [[2020, 3]] },
+    };
+    const { fields } = await search(['@misc{k, doi={10.5281/x}}'], { [DOI_ORG]: record }, [
+      'title',
+    ]);
+    expect(fields).toEqual([
+      {
+        title: '{T}',
+        journal: '{J}',
+        author: '{{The Team} and Li, Ana}',
+        year: '{2020}',
+        month: '{mar}',
+      },
+    ]);
+  });
+
+  test('finds by title on OpenAlex, without the authors and the year of the preprint', async () => {
+    const answers = { [CROSSREF]: { message: { items: [] } }, [OPENALEX]: { results: [neurips] } };
+    const input = `@inproceedings{k, ${ATTENTION}, author={Vaswani, Ashish and others}}`;
+    const { asked, fields } = await search([input], answers, ['booktitle']);
+    expect(asked).toEqual([CROSSREF, OPENALEX]);
+    expect(fields).toEqual([
+      {
+        title: '{Attention Is All You Need}',
+        booktitle: '{Advances in Neural Information Processing Systems 30}',
+        volume: '{30}',
+        pages: '{5998--6008}',
+      },
+    ]);
+  });
+
+  test.each([
+    ['title', '@inproceedings{k, title={Attention is not explanation}, year=2017}'],
+    ['year', `@inproceedings{k, ${ATTENTION}, year=2023}`],
+    ['author', `@inproceedings{k, ${ATTENTION}, author={Ashish Li}}`],
+    ['type', `@article{k, ${ATTENTION}, year=2017}`],
+  ])('rejects a work of OpenAlex with another %s', async (_field, input) => {
+    const answers = { [CROSSREF]: 404, [OPENALEX]: { results: [neurips] } };
+    const { asked, fields } = await search([input], answers, ['booktitle']);
+    expect(asked).toEqual([CROSSREF, OPENALEX]);
+    expect(fields).toEqual([undefined]);
+  });
+
+  test.each([
+    [
+      '10.1000/JOURNAL',
+      { title: '{T}', journal: '{J}', year: '{2020}', volume: '{7}', pages: '{14}' },
+    ],
+    ['10.1101/preprint', undefined],
+  ])('takes the version of %s from OpenAlex', async (doi, expected) => {
+    const work = {
+      doi: 'https://doi.org/10.1000/journal',
+      display_name: 'T',
+      publication_year: 2020,
+      biblio: { volume: '7', first_page: '14', last_page: '14' },
+      primary_location: {
+        doi: 'https://doi.org/10.1000/journal',
+        raw_type: 'journal-article',
+        source: { display_name: 'J', type: 'journal' },
+      },
+    };
+    const answers = { [DOI_ORG]: 404, [CROSSREF]: 404, [OPENALEX]: work };
+    const { fields } = await search([`@article{k, doi={${doi}}}`], answers, ['volume']);
+    expect(fields).toEqual([expected]);
   });
 });
