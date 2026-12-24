@@ -35,6 +35,9 @@ const StyledViewport = styled(ToastPrimitive.Viewport, {
   listStyle: 'none',
   zIndex: 2147483647,
   outline: 'none',
+
+  // On phones the editor buttons are at the bottom.
+  '@media (max-width: 640px)': { top: 0, bottom: 'auto' },
 });
 
 const StyledToast = styled(ToastPrimitive.Root, {
@@ -44,8 +47,8 @@ const StyledToast = styled(ToastPrimitive.Root, {
   boxShadow: 'hsl(206 22% 7% / 35%) 0px 10px 38px -10px, hsl(206 22% 7% / 20%) 0px 10px 20px -15px',
   padding: 15,
   display: 'grid',
-  gridTemplateAreas: '"title action" "description action"',
-  gridTemplateColumns: 'auto max-content',
+  gridTemplateAreas: '"title action close" "description action close"',
+  gridTemplateColumns: '1fr auto auto',
   columnGap: 15,
   alignItems: 'center',
 
@@ -88,6 +91,10 @@ const StyledAction = styled(ToastPrimitive.Action, {
   gridArea: 'action',
 });
 
+const StyledClose = styled(ToastPrimitive.Close, {
+  gridArea: 'close',
+});
+
 // Exports
 export const Provider = ToastPrimitive.Provider;
 export const Viewport = StyledViewport;
@@ -95,4 +102,4 @@ export const Root = StyledToast;
 export const Title = StyledTitle;
 export const Description = StyledDescription;
 export const Action = StyledAction;
-export const Close = ToastPrimitive.Close;
+export const Close = StyledClose;
