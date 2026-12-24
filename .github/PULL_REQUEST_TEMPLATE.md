@@ -1,6 +1,6 @@
 <!-- The title follows Conventional Commits, such as "fix: accept keys with spaces". -->
 
-Closes #
+<!-- If this closes an issue, replace this line with "Closes #" and its number. -->
 
 ## What changed
 
