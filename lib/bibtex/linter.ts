@@ -6,14 +6,14 @@ import type { Action, Diagnostic } from '@codemirror/lint';
 import { capitalize } from 'lodash';
 
 import type { BibtexEntryConfig } from '../../providers/ConfigProvider';
-import { createFieldResolver, type FieldResolver } from './crossref';
+import { createFieldResolver } from './crossref';
 import type { BibtexFieldType } from './definitions';
 import * as BibtexEntries from './entries';
 import * as BibtexFields from './fields';
 import { isKeptField } from './kept-fields';
 import { hasBadSeparators } from './names';
 import { BlockNode, EntryNode, FieldNode, type Node, RootNode } from './parser';
-import { ARXIV } from './values';
+import { isPreprint } from './preprint';
 
 /** Range of the field at `from` and the comma before it, or null when its value is never closed */
 function fieldRange(text: string, from: number): { from: number; to: number } | null {
@@ -88,14 +88,6 @@ const PUBLICATION_FIELDS = [
   'publisher',
 ];
 
-/** Whether the entry is from arXiv, and not a published work that also tells its identifier there */
-function isPreprint(entry: EntryNode, resolveField: FieldResolver): boolean {
-  const textOf = (name: string) => resolveField(entry, name)?.replace(/[{}]/g, '').trim();
-  const venue = textOf('journal') || textOf('journaltitle') || textOf('booktitle');
-  const sources = venue ? [venue] : ['archiveprefix', 'eprinttype', 'doi'].map(textOf);
-  return sources.some((source) => ARXIV.test(source ?? ''));
-}
-
 /** Number of entries that the problems are in, as one entry may have several */
 export const countEntries = (problems: ExtendedDiagnostic[]) =>
   new Set(
@@ -147,7 +139,7 @@ export default function lint(node: Node, config?: BibtexEntryConfig[]): Array<Ex
             (ec) => ec.entry === node.command.trim().toLowerCase()
           );
 
-          const preprint = isPreprint(entry, resolveField);
+          const preprint = isPreprint(entry, resolveField, data);
           const unpublished: string[] = [];
 
           for (const requiredField of data?.requiredFields ?? []) {

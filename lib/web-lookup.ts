@@ -8,7 +8,8 @@ import { createFieldResolver, type FieldResolver, fieldValue } from './bibtex/cr
 import type { BibtexEntryType, BibtexFieldType } from './bibtex/definitions';
 import { formatNames } from './bibtex/names';
 import { BlockNode, EntryNode, type RootNode } from './bibtex/parser';
-import { ARXIV, DOI, MONTHS, writeDashes } from './bibtex/values';
+import { isPreprint } from './bibtex/preprint';
+import { DOI, MONTHS, plain, writeDashes } from './bibtex/values';
 import { missingFields, restoreFields, similarity } from './entry-cache';
 
 const DOI_ORG = 'https://doi.org';
@@ -91,18 +92,6 @@ const withoutHtml = (text = '') =>
     .replace(/&gt;/g, '>')
     .replace(/&amp;/g, '&');
 
-/** Text of a BibTeX value without commands, braces and accents */
-const plain = (value = '') =>
-  value
-    .replace(/\\[a-z]+\s*(?=\{)/gi, '')
-    .replace(/\\['"`^~=.]/g, '')
-    .replace(/[\\{}]/g, '')
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .normalize('NFC')
-    .replace(/\s+/g, ' ')
-    .trim();
-
 function doiOf(entry: EntryNode): string | undefined {
   const url = fieldValue(entry, 'url');
   const source = fieldValue(entry, 'doi') || (/\bdoi\.org\//i.test(url) ? url : '');
@@ -110,7 +99,11 @@ function doiOf(entry: EntryNode): string | undefined {
 }
 
 /** Addresses that search the entry, in order, or none when it has too little to go by */
-export function lookupUrls(entry: EntryNode, resolveField: FieldResolver = fieldValue): string[] {
+export function lookupUrls(
+  entry: EntryNode,
+  resolveField: FieldResolver = fieldValue,
+  rules?: BibtexEntryConfig
+): string[] {
   const select = 'select=doi,display_name,publication_year,authorships,biblio,primary_location';
   const doi = doiOf(entry);
   if (doi) {
@@ -120,20 +113,14 @@ export function lookupUrls(entry: EntryNode, resolveField: FieldResolver = field
     return /^10\.48550\//.test(doi) ? urls : [...urls, `${OPENALEX}/doi:${id}?${select}`];
   }
 
-  const [title, ...archive] = [
-    'title',
-    'journal',
-    'journaltitle',
-    'archiveprefix',
-    'eprinttype',
-  ].map((name) => plain(fieldValue(entry, name)));
+  const title = plain(fieldValue(entry, 'title'));
   // Formatted, so that normalizing the entry does not change the address.
   const author = plain(formatNames(fieldValue(entry, 'author') ?? ''));
   // A title alone is not enough to tell works apart.
   if (!title || !(author || resolveField(entry, 'year'))) return [];
   if (!WORK_TYPES[entry.parent.command.trim().toLowerCase()]) return [];
   // Crossref has no preprints from arXiv, only the later version, and OpenAlex merges both.
-  if (archive.some((name) => ARXIV.test(name))) return [];
+  if (isPreprint(entry, resolveField, rules)) return [];
 
   const query = `${title} ${author.slice(0, 100)}`.trim();
   // Only words, as punctuation is part of the syntax of the filter.
@@ -426,7 +413,7 @@ export function lookupEntries(
     const missingBefore = missing().length;
     const cached = findCached(entry);
     if (cached) restoreFields(entry, requiredFields, cached, resolveField);
-    const urls = lookupUrls(entry, resolveField);
+    const urls = lookupUrls(entry, resolveField, rules);
     const find = () => findAllFields(entry, urls, works, resolveField);
     return {
       entry,

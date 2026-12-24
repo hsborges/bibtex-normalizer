@@ -83,8 +83,14 @@ describe('lookupUrls', () => {
     '@article{k, title={T}, author={A}, journaltitle={arXiv preprint arXiv:1706.03762}}',
     '@article{k, title={T}, author={A}, eprint={1706.03762}, archivePrefix={arXiv}}',
     '@article{k, title={T}, author={A}, eprint={1706.03762}, eprinttype={arXiv}}',
+    '@inproceedings{k, title={T}, author={A}, booktitle={arXiv preprint arXiv:1706.03762}}',
   ])('does not search %s', (input) => {
     expect(lookupUrls(parse(input))).toEqual([]);
+  });
+
+  test('searches a published work that is also on arXiv', () => {
+    const input = '@article{k, title={T}, author={A}, journal={Computer}, archiveprefix={arXiv}}';
+    expect(lookupUrls(parse(input))).toHaveLength(2);
   });
 });
 
