@@ -2,6 +2,26 @@
 
 All notable changes to this project will be documented in this file. See [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) for commit guidelines.
 
+## [3.1.0](https://github.com/hsborges/bibtex-normalizer/compare/v3.0.0...v3.1.0) (2026-12-24)
+
+### Features
+
+* improve the editor workflow ([f1aa972](https://github.com/hsborges/bibtex-normalizer/commit/f1aa972489d4b82b02b674084140a3c621b6b1bb))
+* let the editor reach the footer ([d3edcbb](https://github.com/hsborges/bibtex-normalizer/commit/d3edcbb729561e47d596fcbb3c2d5adb345af2f1))
+* match the About page to the home page ([8a5ee05](https://github.com/hsborges/bibtex-normalizer/commit/8a5ee05c3b04126a9a37d7f795bb0e2d4a05be34))
+* size the logo per page ([440a6d2](https://github.com/hsborges/bibtex-normalizer/commit/440a6d271e29d37bcb0f307eae49f1997dca2171))
+* tidy up the home page, settings and wording ([8b8909d](https://github.com/hsborges/bibtex-normalizer/commit/8b8909d0d895fe4da6825c76d7667213f1b892db))
+
+### Bug Fixes
+
+* adjust controls and layouts to the larger text ([29c4cee](https://github.com/hsborges/bibtex-normalizer/commit/29c4ceee3100f24334d7b3eb702e7d02bccc746b))
+* choose the line breaks of the editor messages ([a8823f1](https://github.com/hsborges/bibtex-normalizer/commit/a8823f15ca716c206797fabf579eda29e4d863ca))
+* improve text size and contrast ([3a97fc9](https://github.com/hsborges/bibtex-normalizer/commit/3a97fc9ae2a7df1abeef9e2276303e083ae4db6c))
+* keep the copied text while the clipboard is pending ([4cea9b3](https://github.com/hsborges/bibtex-normalizer/commit/4cea9b3890eceb07ad6d5d5e8b676e6e695eecab))
+* make the editor controls work as they look ([ff4b94f](https://github.com/hsborges/bibtex-normalizer/commit/ff4b94ff4875f810e794167d6b0711ee5387ab30))
+* read files the same way on the home page and align wrapped features ([c2780b0](https://github.com/hsborges/bibtex-normalizer/commit/c2780b009ebb205481f22b831ff58b3f2bcbf28f))
+* report unreadable files and keep the issue bar on one line ([505085f](https://github.com/hsborges/bibtex-normalizer/commit/505085fe1706b9f54995ea222a95738a2b827fd6))
+
 ## [3.0.0](https://github.com/hsborges/bibtex-normalizer/compare/v2.4.1...v3.0.0) (2026-12-24)
 
 ### ⚠ BREAKING CHANGES
