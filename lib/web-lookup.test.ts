@@ -199,6 +199,18 @@ describe('fetchWorks', () => {
     answer(429);
     await expect(run()).rejects.toThrow('429');
   });
+
+  test('asks only doi.org for CSL JSON', async () => {
+    const fetch = vi.fn(async (_url: string, _init: RequestInit) => new Response('{}'));
+    vi.stubGlobal('fetch', fetch);
+    const { signal } = new AbortController();
+    await fetchWorks('https://doi.org/10.1000%2Fx', signal);
+    await fetchWorks('https://api.openalex.org/works/doi:10.1000%2Fx', signal);
+    expect(fetch.mock.calls.map(([, { headers }]) => headers)).toEqual([
+      { Accept: 'application/vnd.citationstyles.csl+json' },
+      {},
+    ]);
+  });
 });
 
 describe('searchWorks', () => {
@@ -389,5 +401,75 @@ describe('searchWorks', () => {
     const answers = { [DOI_ORG]: 404, [CROSSREF]: 404, [OPENALEX]: work };
     const { fields } = await search([`@article{k, doi={${doi}}}`], answers, ['volume']);
     expect(fields).toEqual([expected]);
+  });
+
+  test('leaves out the volume and pages of a copy in a repository', async () => {
+    const doi = 'https://doi.org/10.1101/x';
+    const source = { display_name: 'bioRxiv', type: 'repository' };
+    const work = { ...neurips, doi, primary_location: { doi, source } };
+    const answers = { [DOI_ORG]: 404, [CROSSREF]: 404, [OPENALEX]: work };
+    const { fields } = await search(['@article{k, doi={10.1101/x}}'], answers, ['volume']);
+    expect(fields).toEqual([{ title: '{Attention Is All You Need}', year: '{2017}' }]);
+  });
+
+  test.each([
+    ['title', { display_name: null }],
+    ['author', { authorships: [{ author: { display_name: null } }] }],
+  ])('skips a work of OpenAlex without %s', async (_field, nulls) => {
+    const results = [{ ...neurips, ...nulls }, neurips];
+    const answers = { [CROSSREF]: 404, [OPENALEX]: { results } };
+    const input = `@inproceedings{k, ${ATTENTION}, author={Vaswani, Ashish}, year=2017}`;
+    const { failed, fields } = await search([input], answers, ['volume']);
+    expect(failed).toEqual([]);
+    expect(fields[0].volume).toBe('{30}');
+  });
+
+  test.each([
+    [
+      'numbers',
+      { volume: 12, issue: 3, page: 45, 'edition-number': 2 },
+      { volume: '{12}', number: '{3}', pages: '{45}', edition: '{2}' },
+    ],
+    ['a subtitle', { subtitle: 'A Subtitle' }, { title: '{Main: A Subtitle}' }],
+    ['a list of titles', { title: ['Main'], subtitle: [] }, {}],
+    [
+      'dates as text',
+      { issued: { 'date-parts': [['2020', '3']] } },
+      { year: '{2020}', month: '{mar}' },
+    ],
+    [
+      'names',
+      {
+        author: [
+          { literal: null, family: 'Li', given: 'Ana', suffix: null },
+          { literal: 'The Team', family: null, name: null },
+          { literal: 7, family: '' },
+          null,
+        ],
+      },
+      { author: '{Li, Ana and {The Team} and {7}}' },
+    ],
+    ['nulls', { author: null, volume: null, page: null, institution: null, issued: null }, {}],
+  ])('reads %s in a record of doi.org', async (_what, values, expected) => {
+    const record = { type: 'book', title: 'Main', ...values };
+    const input = '@misc{k, doi={10.5281/x}}';
+    const { failed, fields } = await search([input], { [DOI_ORG]: record }, ['title']);
+    expect(failed).toEqual([]);
+    expect(fields).toEqual([{ title: '{Main}', ...expected }]);
+  });
+
+  test('goes on when a record cannot be read', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const bad = { type: 'proceedings-article', title: [5] };
+    const answers = {
+      [CROSSREF]: { message: { items: [bad] } },
+      [OPENALEX]: { results: [neurips] },
+    };
+    const { fields } = await search([`@inproceedings{k, ${ATTENTION}, year=2017}`], answers, [
+      'volume',
+    ]);
+    expect(fields[0].volume).toBe('{30}');
+    expect(error).toHaveBeenCalled();
+    error.mockRestore();
   });
 });

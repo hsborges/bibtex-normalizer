@@ -444,15 +444,19 @@ export default function SettingComponent() {
 
     lookup.current = new AbortController();
     const { signal } = lookup.current;
-    const failed = await searchWorks(pending, works.current, signal, ({ entry }, done) =>
-      setSearch({
-        done,
-        total: pending.length,
-        key: entry.key,
-        found: sumBy(incomplete, (e) => e.missingBefore - e.notFound().length),
-      })
-    );
-    setSearch(undefined);
+    let failed: string[];
+    try {
+      failed = await searchWorks(pending, works.current, signal, ({ entry }, done) =>
+        setSearch({
+          done,
+          total: pending.length,
+          key: entry.key,
+          found: sumBy(incomplete, (e) => e.missingBefore - e.notFound().length),
+        })
+      );
+    } finally {
+      setSearch(undefined);
+    }
     if (!signal.aborted) latestAddFoundFields.current(failed);
   };
 

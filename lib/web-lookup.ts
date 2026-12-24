@@ -37,26 +37,29 @@ export type Work = {
   match?: { doi?: string; year?: number; firstAuthor?: string };
 };
 
-/** A record of doi.org, in CSL JSON, whose fields depend on the agency of the DOI */
-type CslRecord = Omit<Work, 'title' | 'container-title' | 'author' | 'editor'> & {
-  title?: string;
-  'container-title'?: string;
-  author?: (Person & { literal?: string })[];
-  editor?: (Person & { literal?: string })[];
+type CslPerson = Partial<Record<keyof Person | 'literal', unknown>>;
+
+/** A record of doi.org, in CSL JSON. Each agency fills it in its own way. */
+type CslRecord = Record<string, unknown> & {
+  author?: CslPerson[];
+  editor?: CslPerson[];
+  institution?: { name?: unknown }[];
+  published?: PartialDate;
+  'published-print'?: PartialDate;
   issued?: PartialDate;
 };
 
 type OpenAlexWork = {
-  doi?: string;
-  display_name?: string;
+  doi?: unknown;
+  display_name?: unknown;
   publication_year?: number;
-  authorships?: { author?: { display_name?: string } }[];
-  biblio?: { volume?: string; issue?: string; first_page?: string; last_page?: string };
+  authorships?: { author?: { display_name?: unknown } }[];
+  biblio?: Partial<Record<'volume' | 'issue' | 'first_page' | 'last_page', unknown>>;
   primary_location?: {
-    doi?: string;
-    raw_type?: string;
-    raw_source_name?: string;
-    source?: { display_name?: string; type?: string };
+    doi?: unknown;
+    raw_type?: unknown;
+    raw_source_name?: unknown;
+    source?: { display_name?: unknown; type?: string };
   };
 };
 
@@ -142,25 +145,48 @@ export function lookupUrls(entry: EntryNode, resolveField: FieldResolver = field
 export const sourceOf = (url: string) =>
   url.startsWith(DOI_ORG) ? 'doi.org' : url.startsWith(CROSSREF) ? 'Crossref' : 'OpenAlex';
 
+/** Text of a value, or of the first one in a list, that may also be a number or null */
+function textOf(value: unknown): string | undefined {
+  const first = Array.isArray(value) ? value[0] : value;
+  return typeof first === 'number' ? `${first}` : (typeof first === 'string' && first) || undefined;
+}
+
+/** List of a text, as in the records of Crossref */
+const listOf = (value: unknown) => [textOf(value)].filter((text) => text !== undefined);
+
 function fromCsl(record: CslRecord): Work {
-  const toPeople = (people: CslRecord['author']) =>
-    people?.map(({ literal, ...person }) => ({ name: literal, ...person }));
-  const isArticle = ['journal-article', 'article-journal'].includes(record.type);
+  const toPeople = (people: CslPerson[]) =>
+    people?.map((person) => ({
+      family: textOf(person?.family),
+      given: textOf(person?.given),
+      suffix: textOf(person?.suffix),
+      name: textOf(person?.literal) ?? textOf(person?.name),
+    }));
+  const isArticle = ['journal-article', 'article-journal'].includes(textOf(record.type));
   return {
-    ...record,
-    type: isArticle ? 'journal-article' : record.type,
-    title: [record.title],
+    type: isArticle ? 'journal-article' : textOf(record.type),
+    title: listOf(record.title),
+    subtitle: listOf(record.subtitle),
     author: toPeople(record.author),
     editor: toPeople(record.editor),
     // For parts of books, the only container may be the series or the book.
-    'container-title': isArticle && record['container-title'] ? [record['container-title']] : [],
-    published: record.published ?? record.issued,
+    'container-title': isArticle ? listOf(record['container-title']) : [],
+    volume: textOf(record.volume),
+    issue: textOf(record.issue),
+    page: textOf(record.page),
+    'article-number': textOf(record['article-number']),
+    'edition-number': textOf(record['edition-number']),
+    publisher: textOf(record.publisher),
+    'publisher-location': textOf(record['publisher-location']),
+    institution: [{ name: textOf(record.institution?.[0]?.name) }],
+    published: record['published-print'] ?? record.published ?? record.issued,
   };
 }
 
 function fromOpenAlex(record: OpenAlexWork): Work {
   const { primary_location: location } = record;
-  const { source, raw_type: rawType } = location ?? {};
+  const source = location?.source;
+  const rawType = textOf(location?.raw_type);
   // The copy in a repository may come with the volume and pages of another version.
   const biblio = source?.type === 'repository' ? undefined : record.biblio;
   const type = Object.values(WORK_TYPES).flat().includes(rawType)
@@ -171,24 +197,23 @@ function fromOpenAlex(record: OpenAlexWork): Work {
     type === 'journal-article'
       ? source?.type === 'journal' && source.display_name
       : source?.type === 'conference' && location.raw_source_name;
-  const [first, last] = [biblio?.first_page, biblio?.last_page];
+  const [first, last] = [textOf(biblio?.first_page), textOf(biblio?.last_page)];
+  const [doi, mainDoi] = [textOf(record.doi), textOf(location?.doi)];
+  const year = record.publication_year ?? undefined;
   return {
     type,
-    title: [record.display_name],
-    'container-title': container ? [container] : [],
-    volume: biblio?.volume,
-    issue: biblio?.issue,
+    title: listOf(record.display_name),
+    'container-title': listOf(container),
+    volume: textOf(biblio?.volume),
+    issue: textOf(biblio?.issue),
     // Article numbers come as a range of one page.
     page: first && last && (first !== last || first === '1') ? `${first}-${last}` : first,
     // With another DOI, versions were merged and the year may be the one of the preprint.
-    published:
-      record.publication_year && record.doi === location?.doi
-        ? { 'date-parts': [[record.publication_year]] }
-        : undefined,
+    published: year && doi === mainDoi ? { 'date-parts': [[year]] } : undefined,
     match: {
-      doi: location?.doi?.replace('https://doi.org/', '').toLowerCase(),
-      year: record.publication_year,
-      firstAuthor: record.authorships?.[0]?.author?.display_name,
+      doi: mainDoi?.replace('https://doi.org/', '').toLowerCase(),
+      year,
+      firstAuthor: textOf(record.authorships?.[0]?.author?.display_name),
     },
   };
 }
@@ -330,7 +355,15 @@ export function findAllFields(
   works: Map<string, Work[]>,
   resolveField?: FieldResolver
 ): Record<string, string> | undefined {
-  const found = urls.flatMap((url) => findFields(entry, works.get(url) ?? [], resolveField) ?? []);
+  const found = urls.flatMap((url) => {
+    try {
+      return findFields(entry, works.get(url) ?? [], resolveField) ?? [];
+    } catch (error) {
+      // One bad record must not lose the fields of the others.
+      console.error(error);
+      return [];
+    }
+  });
   return found.length ? Object.assign({}, ...found.reverse()) : undefined;
 }
 
