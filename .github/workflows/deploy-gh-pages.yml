@@ -7,49 +7,35 @@ on:
   workflow_dispatch:
 
 jobs:
-  check-secret:
-    runs-on: ubuntu-latest
-    environment: github-pages
-    steps:
-      - id: key
-        name: Validating key existence
-        env:
-          GA_TRACKING_ID: ${{ secrets.GA_TRACKING_ID }}
-        run: |
-          if [ "$GA_TRACKING_ID" == "" ]; then
-            echo ::set-output name=defined::false
-          else
-            echo ::set-output name=defined::true
-          fi
-      - name: Analytics key check
-        if: steps.key.outputs.defined == 'false'
-        uses: actions/github-script@v3
-        with:
-          script: |
-            core.setFailed('GA_TRACKING_ID is empty!')
-
   build-and-deploy:
     runs-on: ubuntu-latest
     environment: github-pages
-    needs: [check-secret]
+    permissions:
+      contents: write
+    env:
+      HUSKY: 0
     steps:
-      - uses: actions/checkout@v3
-      - name: Use Node.js 16
-        uses: actions/setup-node@v3
-        with:
-          node-version: 16
-          cache: 'npm'
-      - name: Install dependencies
+      - name: Analytics key check
+        env:
+          GA_TRACKING_ID: ${{ secrets.GA_TRACKING_ID }}
         run: |
-          npm install --force
-          npm run prepare
+          if [ -z "$GA_TRACKING_ID" ]; then
+            echo "::error::GA_TRACKING_ID is empty!"
+            exit 1
+          fi
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
       - name: Build and export static files
         env:
           GA_TRACKING_ID: ${{ secrets.GA_TRACKING_ID }}
           NEXT_PUBLIC_GA_ID: ${{ secrets.GA_TRACKING_ID }}
         run: npm run build
       - name: Deploy to gh-pages
-        uses: peaceiris/actions-gh-pages@v3
+        uses: peaceiris/actions-gh-pages@v4
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
-          publish_dir: ./bibtex-normalizer
+          publish_dir: ./out
