@@ -73,8 +73,8 @@ describe('diagnostics', () => {
     );
     expect(missing.message).toBe('Entry missing required field(s) "title"');
     expect(missing.actions).toBeUndefined();
-    expect(unknown.message).toBe('Unknown bibtex field');
-    expect(unknown.actions.map((a) => a.name)).toEqual(['remove']);
+    expect(unknown.message).toBe('Unknown BibTeX field');
+    expect(unknown.actions.map((a) => a.name)).toEqual(['Remove']);
   });
 });
 

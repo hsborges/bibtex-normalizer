@@ -407,7 +407,6 @@ const EntriesSettings = styled(
           marginRight: 10,
           display: 'flex',
           alignItems: 'center',
-          justifyContent: 'flex-end',
         },
         '& > div': {
           minWidth: 0,
@@ -544,8 +543,7 @@ const NormalizerSettings = styled(
 
           verticalAlign: 'middle',
           '&:nth-child(1)': {
-            textAlign: 'right',
-            width: '12em',
+            width: '16em',
             '@sm': { width: '8em' },
           },
           '&:nth-child(2)': {

@@ -277,7 +277,7 @@ export default function SettingComponent() {
   return (
     <>
       <Head>
-        <title>Bibtex Normalizer - Editor</title>
+        <title>BibTeX Normalizer - Editor</title>
       </Head>
       <Settings open={showSettings} onClose={() => setShowSettings(false)} />
       <Toast.Provider swipeDirection="right">
@@ -287,7 +287,7 @@ export default function SettingComponent() {
             {
               element: '#bn-editor-codemirror',
               popover: {
-                title: 'Bibtex editor',
+                title: 'BibTeX editor',
                 description: 'You can start by copying your references to this editor.',
               },
             },
@@ -316,19 +316,19 @@ export default function SettingComponent() {
             {
               element: '#bn-editor-codemirror',
               popover: {
-                title: 'Bibtex editor',
+                title: 'BibTeX editor',
                 description: `
                   <div style="margin-bottom: 25px">
                     Several issues can be fixed and other ones may need your help. Here, we
-                    performed a:
+                    performed:
                   </div>
                   <ul style="text-align: start; margin-bottom: 25px">
-                    <li>Code Identation</li>
+                    <li>Code indentation</li>
                     <li>Fields normalization</li>
                     <li>Fields sorting</li>
                     <li>Preserved proper names</li>
                   </ul>
-                  <div>You can use your own settings acessing the menu</div>
+                  <div>You can use your own settings by accessing the menu</div>
                 `,
               },
             },
@@ -376,7 +376,7 @@ export default function SettingComponent() {
               ref={ref}
               height="100%"
               basicSetup
-              placeholder={`// Paste your bibtex content and click on "Normalize"`}
+              placeholder={`// Paste your BibTeX content and click on "Normalize"`}
               value={content || ''}
               extensions={extensions}
               onChange={updateContent}
