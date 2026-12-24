@@ -6,7 +6,7 @@ import { StreamLanguage } from '@codemirror/language';
 import { simpleMode } from '@codemirror/legacy-modes/mode/simple-mode';
 import { type Diagnostic, linter, lintGutter, openLintPanel } from '@codemirror/lint';
 import CodeMirror, { EditorView, type ReactCodeMirrorRef } from '@uiw/react-codemirror';
-import { compact, countBy, isEqual, sumBy } from 'lodash';
+import { countBy, isEqual, sumBy } from 'lodash';
 import Head from 'next/head';
 import { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -25,7 +25,6 @@ import FileButton from '../../components/file-button';
 import LookupDialog, { isLookupAccepted } from '../../components/lookup-dialog';
 import * as Toast from '../../components/toast';
 import TourComponent from '../../components/tour';
-import { createFieldResolver } from '../../lib/bibtex/crossref';
 import lint from '../../lib/bibtex/linter';
 import normalize from '../../lib/bibtex/normalizer';
 import {
@@ -35,7 +34,6 @@ import {
   generateAST,
   type RootNode,
 } from '../../lib/bibtex/parser';
-import { missingFields, restoreFields } from '../../lib/entry-cache';
 import { downloadName } from '../../lib/file-name';
 import * as gtag from '../../lib/gtag';
 import {
@@ -44,9 +42,9 @@ import {
   syntaxErrorTitle,
 } from '../../lib/syntax-error';
 import {
-  findAllFields,
-  listEntries,
-  lookupUrls,
+  addFoundFields,
+  lookupEntries,
+  plural,
   searchWorks,
   type Work,
 } from '../../lib/web-lookup';
@@ -54,9 +52,6 @@ import ConfigContext from '../../providers/ConfigProvider';
 import SessionContext from '../../providers/SessionProvider';
 import { styled } from '../../stitches.config';
 import Settings from './settings';
-
-const plural = (count: number, one: string, many = `${one}s`) =>
-  `${count} ${count === 1 ? one : many}`;
 
 const Grid = styled('div', {
   height: '100%',
@@ -275,36 +270,7 @@ export default function SettingComponent() {
 
     blocks.forEach(updateEntry);
 
-    const resolveField = createFieldResolver(ast);
-    const entries = blocks.flatMap((entry) => {
-      const rules = config.entries.find(
-        (e) => e.entry === entry.parent.command.trim().toLowerCase()
-      );
-      if (!rules?.normalize) return [];
-      const { requiredFields } = rules;
-      const missing = () => missingFields(entry, requiredFields, resolveField);
-      const missingBefore = missing().length;
-      const cached = findEntry(entry);
-      if (cached) restoreFields(entry, requiredFields, cached, resolveField);
-      const urls = lookupUrls(entry, resolveField);
-      const find = () => findAllFields(entry, urls, works.current, resolveField);
-      return {
-        entry,
-        urls,
-        missing,
-        find,
-        /** Missing fields that no answer has so far */
-        notFound: () => {
-          const fields = find() ?? {};
-          return missing().filter((names) => !names.some((name) => fields[name]));
-        },
-        /** Number of fields missing in the editor, where the ones from the cache are not yet */
-        missingBefore,
-        restore: (fields: Record<string, string>) =>
-          restoreFields(entry, requiredFields, fields, resolveField),
-      };
-    });
-
+    const entries = lookupEntries(ast, config.entries, works.current, findEntry);
     return { ast, entries };
   };
 
@@ -346,31 +312,11 @@ export default function SettingComponent() {
   useEffect(() => () => lookup.current?.abort(), []);
 
   /** Adds what the search found to the text, which may have changed since it started */
-  const addFoundFields = (failedSources: string[]) => {
+  const showFoundFields = (failedSources: string[]) => {
     const loaded = loadEntries('Fields not added');
     if (!loaded) return;
 
-    let added = 0;
-    let changed = 0;
-    const skipped: EntryNode[] = [];
-    const unmatched: EntryNode[] = [];
-    const partial: EntryNode[] = [];
-    const unfinished: EntryNode[] = [];
-    for (const { entry, urls, missing, missingBefore, find, restore } of loaded.entries) {
-      if (missing().length) {
-        const fields = find();
-        const answers = urls.filter((url) => works.current.has(url)).length;
-        if (fields) restore(fields);
-        if (!answers) skipped.push(entry);
-        else if (missing().length) {
-          if (answers < urls.length) unfinished.push(entry);
-          else (fields ? partial : unmatched).push(entry);
-        }
-      }
-      const count = missingBefore - missing().length;
-      added += count;
-      if (count) changed++;
-    }
+    const { added, summary } = addFoundFields(loaded.entries, works.current);
 
     gtag.event({
       action: 'find_missing',
@@ -383,24 +329,16 @@ export default function SettingComponent() {
       opened: true,
       failed: failedSources.length > 0,
       title: failedSources.length ? `No answer from ${failedSources.join(', ')}` : 'Searched',
-      description: compact([
-        added
-          ? `${plural(added, 'field')} added to ${plural(changed, 'entry', 'entries')}`
-          : 'No fields added',
-        listEntries('Fields not found', partial),
-        listEntries('No match', unmatched),
-        listEntries('Not searched everywhere', unfinished),
-        listEntries('Not searched', skipped),
-      ]).join('\n'),
+      description: summary.join('\n'),
       duration: 15000,
       undo: added ? replaceContent(normalize(loaded.ast, config)) : undefined,
     });
   };
 
   // The settings and the file may change during a search, which only sees the ones it started with.
-  const latestAddFoundFields = useRef(addFoundFields);
+  const latestShowFoundFields = useRef(showFoundFields);
   useEffect(() => {
-    latestAddFoundFields.current = addFoundFields;
+    latestShowFoundFields.current = showFoundFields;
   });
 
   const lookupDialogRef = useRef<HTMLDialogElement>(null);
@@ -440,7 +378,7 @@ export default function SettingComponent() {
     } finally {
       setSearch(undefined);
     }
-    if (!signal.aborted) latestAddFoundFields.current(failed);
+    if (!signal.aborted) latestShowFoundFields.current(failed);
   };
 
   const [resultsSummary, setResultsSummary] = useState<{

@@ -5,10 +5,12 @@ import { createFieldResolver } from './bibtex/crossref';
 import normalize from './bibtex/normalizer';
 import { type BlockNode, type EntryNode, generateAST } from './bibtex/parser';
 import {
+  addFoundFields,
   fetchWorks,
   findAllFields,
   findFields,
   listEntries,
+  lookupEntries,
   lookupUrls,
   searchWorks,
   type Work,
@@ -471,5 +473,46 @@ describe('searchWorks', () => {
     expect(fields[0].volume).toBe('{30}');
     expect(error).toHaveBeenCalled();
     error.mockRestore();
+  });
+});
+
+describe('addFoundFields', () => {
+  const load = (input: string, works: Map<string, Work[]>, cached?: Record<string, string>) =>
+    lookupEntries(generateAST(input), DEFAULT.entries, works, () => cached);
+
+  /** Answers of the first sources of the only entry */
+  const answer = (input: string, ...answers: Work[][]) => {
+    const works = new Map<string, Work[]>();
+    const [{ urls }] = load(input, works);
+    answers.forEach((found, index) => {
+      works.set(urls[index], found);
+    });
+    return works;
+  };
+
+  const ENTRY = `@article{k, ${TITLE}, author={Hudson Silva Borges and Marco Tulio Valente}}`;
+  const { volume, ...withoutVolume } = article;
+
+  test.each<[string, Work[][], number, string[]]>([
+    ['complete', [[article]], 4, ['4 fields added to 1 entry']],
+    ['partial', [[withoutVolume], []], 3, ['3 fields added to 1 entry', 'Fields not found: k']],
+    ['unmatched', [[], []], 0, ['No fields added', 'No match: k']],
+    ['unfinished', [[]], 0, ['No fields added', 'Not searched everywhere: k']],
+    ['skipped', [], 0, ['No fields added', 'Not searched: k']],
+  ])('tells that an entry is %s', (_, answers, added, summary) => {
+    const works = answer(ENTRY, ...answers);
+    expect(addFoundFields(load(ENTRY, works), works)).toEqual({ added, summary });
+  });
+
+  test('counts the fields from the cache, which need no search', () => {
+    const works = new Map<string, Work[]>();
+    const input = '@misc{k, title={X}, author={Lima, Ana}, howpublished={Y}}';
+    const entries = load(input, works, { year: '{2020}' });
+    expect(entries[0].missingBefore).toBe(1);
+    expect(entries[0].notFound()).toEqual([]);
+    expect(addFoundFields(entries, works)).toEqual({
+      added: 1,
+      summary: ['1 field added to 1 entry'],
+    });
   });
 });
