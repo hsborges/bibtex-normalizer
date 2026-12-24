@@ -299,8 +299,8 @@ export function generateAST(input: string): RootNode {
           if (!node.key) node.init = i + 1;
         } else if (
           char === '{' ||
-          (char === '(' && node.close === ')') ||
-          // After a space the key is over, and this may be the next entry if the closing brace is missing.
+          // After an "@" or a space, this may be the next entry if the closing brace is missing.
+          (char === '(' && (node.close === ')' || node.key?.includes('@'))) ||
           (/[#()[\]]/.test(char) && /\s/.test(input.slice(node.init, i)))
         ) {
           throw new BibTeXSyntaxError(input, node, i, line, column);

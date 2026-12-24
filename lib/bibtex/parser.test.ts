@@ -117,6 +117,7 @@ describe('entries', () => {
     ['@misc{a#b, title={T}}', 'a#b'],
     ['@misc{\n  (a)\n, title={T}}', '(a)'],
     ['@misc(a[1]#b, title={T})', 'a[1]#b'],
+    ['@misc{a(b)@c, title={T}}', 'a(b)@c'],
   ])('parentheses, brackets and "#" are part of the key in %j', (input, key) => {
     const [first, second] = blocks(`${input}\n@misc{j}`);
     expect(first.block).toMatchObject({ key, fields: [{ name: 'title' }] });
@@ -159,6 +160,8 @@ describe('BibTeXSyntaxError', () => {
     ['@misc{a[1]={x}}', 'entry', '=', 1, 11],
     ['@misc{k (x), a={x}}', 'entry', '(', 1, 9],
     ['@misc{k\n@misc(j, a={x})', 'entry', '(', 2, 6],
+    ['@misc{k@misc(j, a={x})', 'entry', '(', 1, 13],
+    ['@misc{k)@misc(j, a={x})', 'entry', '(', 1, 14],
     ['@misc{k, a[=1}', 'field', '[', 1, 11],
     ['@misc{k, a=}', 'concat', '}', 1, 12],
     ['@misc{k, a={x} y}', 'concat', 'y', 1, 16],
