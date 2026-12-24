@@ -9,7 +9,7 @@ A web app that checks BibTeX entries for problems and rewrites them in one consi
 
 <p align="center">
   <a href="https://hsborges.github.io/bibtex-normalizer/editor">
-    <img src="public/images/screenshot.png" alt="The editor with a BibTeX entry, its problems marked in the margin, and the Normalize, Settings, Copy, Download and Clear buttons" width="700" />
+    <img src="public/images/screenshot.png" alt="The editor with a BibTeX entry, its problems marked in the margin, the Normalize, Settings, Open, Copy, Download and Clear buttons, and the issue counts" width="700" />
   </a>
 </p>
 
