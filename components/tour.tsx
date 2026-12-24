@@ -21,13 +21,22 @@ export default function TourComponent(props: {
       onHighlightStarted: (_element, _step, { index }) => beforeChange(index),
       onDestroyed: (_element, _step, { reason }) => {
         // 'api' is our own destroy() on unmount, not the user leaving the tour.
-        if (reason !== 'api') localStorage.setItem(key, '1');
+        if (reason === 'api') return;
+        try {
+          localStorage.setItem(key, '1');
+        } catch {
+          // Storage full or blocked: the tour may run again on the next visit.
+        }
       },
     })
   );
 
   useEffect(() => {
-    if (localStorage.getItem(key) === '1') return;
+    try {
+      if (localStorage.getItem(key) === '1') return;
+    } catch {
+      return; // Storage blocked: without a record, the tour would run on every visit.
+    }
 
     let tour: Driver | undefined;
     const timer = setTimeout(() => {
