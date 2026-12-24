@@ -6,7 +6,7 @@ import { flatten } from 'lodash';
 import type { BibtexNormalizerConfig } from '../../providers/ConfigProvider';
 import type { BibtexEntryType, BibtexFieldType } from './definitions';
 import * as BibtexEntries from './entries';
-import { formatNames } from './names';
+import { formatNames, protectNames } from './names';
 import {
   BlockNode,
   CommentNode,
@@ -102,14 +102,7 @@ export default function normalize(node: Node, config?: BibtexNormalizerConfig): 
     }
 
     if (fieldName === 'title' && config?.normalizer.preserveNames.enabled) {
-      config.normalizer.preserveNames.names.forEach((name) => {
-        if (new RegExp(`{.*${name}.*?}`, 'gi').test(fieldValue)) return;
-
-        fieldValue = ` ${fieldValue} `
-          .replaceAll(new RegExp(`${name}`, 'gi'), `{${name}}`)
-          .replaceAll(/\s+/g, ' ')
-          .trim();
-      });
+      fieldValue = protectNames(fieldValue, config.normalizer.preserveNames.names);
     }
 
     if (fieldName === 'author' && config?.normalizer.autoFormatFields) {

@@ -1,3 +1,5 @@
+import { escapeRegExp } from 'lodash';
+
 /** Same text with every braced group, braces included, replaced by "\0" characters */
 function maskBraces(text: string): string {
   let depth = 0;
@@ -45,4 +47,25 @@ export function formatNames(names: string): string {
   return splitOutsideBraces(names.replace(/\s+/g, ' ').trim(), / and /gi)
     .map((name) => formatName(name.trim()))
     .join(' and ');
+}
+
+/** Wraps the whole-word occurrences of each name in braces, unless they are already inside some */
+export function protectNames(text: string, names: string[]): string {
+  let result = text.replace(/\s+/g, ' ');
+
+  // Longest first, so that "GitHub" does not break "GitHub Copilot" apart.
+  for (const name of names.map((n) => n.trim()).sort((a, b) => b.length - a.length)) {
+    if (!name) continue;
+
+    // Braces do not end a word ("{Git}Hub"), nor do accents ("{\"o}"); "\" starts a command.
+    const letter = String.raw`\p{L}\p{M}\p{N}_`;
+    const word = new RegExp(
+      String.raw`(?<![${letter}\\][{}]*)${escapeRegExp(name)}(?![{}]*[${letter}]|\{\\)`,
+      'giu'
+    );
+    const mask = maskBraces(result);
+    result = result.replace(word, (match, index) => (mask[index] === '\0' ? match : `{${name}}`));
+  }
+
+  return result;
 }

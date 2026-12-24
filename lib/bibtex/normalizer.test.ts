@@ -155,13 +155,6 @@ describe('concatenation', () => {
 });
 
 describe('current behaviour that looks wrong', () => {
-  test.each([
-    // Bug: any braces around the name count as if they protected it.
-    ['name between braced words', 'title={{A} GitHub {B}}', '{ {A} GitHub {B} }'],
-  ])('%s', (_, field, expected) => {
-    expect(value(field)).toBe(expected);
-  });
-
   test('missing key is printed as "undefined"', () => {
     expect(run('@misc{note={n}}')).toBe('@misc {undefined,\n  note         = { n }\n}');
   });
@@ -172,11 +165,5 @@ describe('current behaviour that looks wrong', () => {
     ['command without body', '@misc', TypeError],
   ])('%s throws', (_, input, error) => {
     expect(() => run(input)).toThrow(error);
-  });
-
-  test('preserved names are used as unescaped regular expressions', () => {
-    expect(() => value('title={x}', { preserveNames: { enabled: true, names: ['C++'] } })).toThrow(
-      SyntaxError
-    );
   });
 });

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { formatNames } from './names';
+import { formatNames, protectNames } from './names';
 
 describe('formatNames', () => {
   test.each([
@@ -50,5 +50,26 @@ describe('formatNames', () => {
     'Smith,',
   ])('%j stays as it is', (input) => {
     expect(formatNames(input)).toBe(input);
+  });
+});
+
+describe('protectNames', () => {
+  test.each([
+    ['Go', 'Algorithms in go, Django and Go-like', 'Algorithms in {Go}, Django and {Go}-like'],
+    ['GitHub', '{A} GitHub {B}', '{A} {GitHub} {B}'],
+    ['GitHub', 'GITHUB and  {The GitHub story}', '{GitHub} and {The GitHub story}'],
+    ['GitHub', '{GitHub}', '{GitHub}'],
+    ['C++', 'C++, C++11 and c++', '{C++}, C++11 and {C++}'],
+    ['C|C++|C#', 'C, C# or C++', '{C}, {C#} or {C++}'],
+    ['GitHub|GitHub Copilot', 'GitHub Copilot on GitHub', '{GitHub Copilot} on {GitHub}'],
+    ['Go', 'Gó, éGo, {É}Go and Go{\\"o}', 'Gó, éGo, {É}Go and Go{\\"o}'],
+    ['São', 'são Paulo', '{São} Paulo'],
+    ['LaTeX', 'The \\LaTeX companion to latex', 'The \\LaTeX companion to {LaTeX}'],
+    ['C++|Go', 'C++Go', 'C++{Go}'],
+    ['$&', 'a $& b', 'a {$&} b'],
+    ['| ', 'a b', 'a b'],
+  ])('%s in %j', (names, title, expected) => {
+    expect(protectNames(title, names.split('|'))).toBe(expected);
+    expect(protectNames(expected, names.split('|'))).toBe(expected);
   });
 });
