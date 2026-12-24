@@ -29,7 +29,7 @@ const sourceOf = (field: FieldNode) =>
 const toCachedEntry = (entry: EntryNode): CachedEntry =>
   Object.fromEntries(entry.fields.filter((f) => !isEmpty(f)).map((f) => [nameOf(f), sourceOf(f)]));
 
-function similarity(a: string, b: string): number {
+export function similarity(a: string, b: string): number {
   const simplify = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{M}\p{N}]/gu, '');
   return compareTwoStrings(simplify(a), simplify(b));
 }
@@ -77,17 +77,25 @@ export function updateEntry(entry: EntryNode): void {
   }
 }
 
-/** Adds the required fields known in the cache that the entry neither has nor inherits. */
+/** Required fields that the entry neither has nor inherits, each with its alternatives. */
+export function missingFields(
+  entry: EntryNode,
+  requiredFields: BibtexEntryConfig['requiredFields'],
+  resolveField: FieldResolver
+): string[][] {
+  return requiredFields
+    .map((names) => castArray<string>(names))
+    .filter((names) => !names.some((name) => resolveField(entry, name)));
+}
+
+/** Adds the missing required fields that are known in the cache. */
 export function restoreFields(
   entry: EntryNode,
   requiredFields: BibtexEntryConfig['requiredFields'],
   cached: CachedEntry,
   resolveField: FieldResolver
 ): void {
-  const missing = requiredFields
-    .map((names) => castArray<string>(names))
-    .filter((names) => !names.some((name) => resolveField(entry, name)))
-    .flat();
+  const missing = missingFields(entry, requiredFields, resolveField).flat();
 
   for (const name of missing.filter((name) => cached[name])) {
     let field: FieldNode;

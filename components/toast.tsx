@@ -89,6 +89,31 @@ const StyledDescription = styled(ToastPrimitive.Description, {
   whiteSpace: 'pre-line', // Messages choose their own line breaks.
 });
 
+const pulse = keyframes({
+  '50%': { opacity: 0.5 },
+});
+
+const StyledProgress = styled('progress', {
+  display: 'block',
+  width: '100%',
+  margin: '2px 0 6px',
+  height: 6,
+  border: 'none',
+  borderRadius: 3,
+  overflow: 'hidden',
+  // Browsers draw a dark track by default, which looks full when it is empty.
+  appearance: 'none',
+  backgroundColor: '$gray6',
+  '&::-webkit-progress-bar': { backgroundColor: '$gray6' },
+  '&::-webkit-progress-value': { backgroundColor: '$teal9' },
+  '&::-moz-progress-bar': { backgroundColor: '$teal9' },
+
+  // Shows that a slow step is still running.
+  '@media (prefers-reduced-motion: no-preference)': {
+    animation: `${pulse} 1.5s ease-in-out infinite`,
+  },
+});
+
 const StyledAction = styled(ToastPrimitive.Action, {
   gridArea: 'action',
 });
@@ -103,5 +128,6 @@ export const Viewport = StyledViewport;
 export const Root = StyledToast;
 export const Title = StyledTitle;
 export const Description = StyledDescription;
+export const Progress = StyledProgress;
 export const Action = StyledAction;
 export const Close = StyledClose;

@@ -170,7 +170,9 @@ export default function Home() {
           </FileButton>
           <p>or drop it here</p>
         </DropArea>
-        <PrivacyNote>Your references never leave your browser.</PrivacyNote>
+        <PrivacyNote>
+          Your references stay in your browser, unless you search for missing fields.
+        </PrivacyNote>
       </FileSubmitPanel>
       <MobilePanel>
         <CodeEditorButton

@@ -6,9 +6,9 @@ import { StreamLanguage } from '@codemirror/language';
 import { simpleMode } from '@codemirror/legacy-modes/mode/simple-mode';
 import { type Diagnostic, linter, lintGutter, openLintPanel } from '@codemirror/lint';
 import CodeMirror, { EditorView, type ReactCodeMirrorRef } from '@uiw/react-codemirror';
-import { countBy, isEqual } from 'lodash';
+import { compact, countBy, groupBy, isEqual, sumBy } from 'lodash';
 import Head from 'next/head';
-import { useContext, useMemo, useRef, useState } from 'react';
+import { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import {
   IoBuildSharp,
   IoClose,
@@ -16,6 +16,7 @@ import {
   IoCopyOutline,
   IoFolderOpenOutline,
   IoSaveOutline,
+  IoSearchOutline,
   IoTrashBinOutline,
 } from 'react-icons/io5';
 
@@ -33,7 +34,7 @@ import {
   generateAST,
   type RootNode,
 } from '../../lib/bibtex/parser';
-import { restoreFields } from '../../lib/entry-cache';
+import { missingFields, restoreFields } from '../../lib/entry-cache';
 import { downloadName } from '../../lib/file-name';
 import * as gtag from '../../lib/gtag';
 import {
@@ -41,6 +42,7 @@ import {
   syntaxErrorMessage,
   syntaxErrorTitle,
 } from '../../lib/syntax-error';
+import { fetchWorks, findFields, listEntries, lookupUrl, type Work } from '../../lib/web-lookup';
 import ConfigContext from '../../providers/ConfigProvider';
 import SessionContext from '../../providers/SessionProvider';
 import { styled } from '../../stitches.config';
@@ -48,6 +50,28 @@ import Settings from './settings';
 
 const plural = (count: number, one: string, many = `${one}s`) =>
   `${count} ${count === 1 ? one : many}`;
+
+const LOOKUP_ACCEPTED_KEY = 'BN_LOOKUP_ACCEPTED';
+
+/** Asks once per browser before any reference is sent to Crossref */
+function acceptLookup(): boolean {
+  try {
+    if (localStorage.getItem(LOOKUP_ACCEPTED_KEY)) return true;
+  } catch {
+    // Storage blocked: ask every time.
+  }
+
+  const accepted = window.confirm(
+    'This searches Crossref (api.crossref.org) for the entries with missing fields. It sends their DOI or, without one, their title and authors.\n\nContinue?'
+  );
+
+  try {
+    if (accepted) localStorage.setItem(LOOKUP_ACCEPTED_KEY, 'true');
+  } catch {
+    // Same as above.
+  }
+  return accepted;
+}
 
 const Grid = styled('div', {
   height: '100%',
@@ -220,6 +244,7 @@ export default function SettingComponent() {
     failed?: boolean;
     title?: string;
     description?: string;
+    duration?: number;
     undo?: () => void;
   }>({ opened: false });
 
@@ -238,6 +263,185 @@ export default function SettingComponent() {
     return () => {
       replaceContent(before, fileName);
     };
+  };
+
+  /** Parses the text of the editor and restores the missing fields known in the cache */
+  const loadEntries = (failureTitle: string) => {
+    let ast: RootNode;
+    try {
+      ast = generateAST(ref.current.view.state.doc.toString());
+    } catch (error) {
+      if (!(error instanceof BibTeXSyntaxError)) throw error;
+      updateToast({
+        opened: true,
+        failed: true,
+        title: failureTitle,
+        description: syntaxErrorMessage(error),
+      });
+      return undefined;
+    }
+
+    const blocks = ast.children
+      .map((c) => c instanceof BlockNode && c.block)
+      .filter((block) => block instanceof EntryNode);
+
+    blocks.forEach(updateEntry);
+
+    const resolveField = createFieldResolver(ast);
+    const entries = blocks.flatMap((entry) => {
+      const rules = config.entries.find(
+        (e) => e.entry === entry.parent.command.trim().toLowerCase()
+      );
+      if (!rules?.normalize) return [];
+      const { requiredFields } = rules;
+      const cached = findEntry(entry);
+      if (cached) restoreFields(entry, requiredFields, cached, resolveField);
+      return {
+        entry,
+        missing: () => missingFields(entry, requiredFields, resolveField),
+        restore: (fields: Record<string, string>) =>
+          restoreFields(entry, requiredFields, fields, resolveField),
+      };
+    });
+
+    return { ast, entries };
+  };
+
+  const normalizeContent = () => {
+    if (content.length === 0) return;
+
+    const loaded = loadEntries('Not normalized');
+    if (!loaded) return;
+
+    const text = normalize(loaded.ast, config);
+    const undo = replaceContent(text);
+
+    const problems = countBy(lint(generateAST(text), config.entries), 'severity');
+    Object.entries(problems).forEach(([label, value]) => {
+      gtag.event({
+        action: 'normalize',
+        category: 'editor',
+        label,
+        value: Number(value).toString(),
+      });
+    });
+
+    updateToast({
+      opened: true,
+      title: 'Normalized',
+      description: `${plural(loaded.entries.length, 'entry', 'entries')} normalized\n${plural(problems.error ?? 0, 'error')} left`,
+      undo,
+    });
+  };
+
+  /** Answers by address, kept so that a second search only asks for what is new */
+  const works = useRef(new Map<string, Work[]>());
+  const lookup = useRef<AbortController>(undefined);
+  const [search, setSearch] = useState<{
+    done: number;
+    total: number;
+    key?: string;
+    found: number;
+  }>();
+
+  useEffect(() => () => lookup.current?.abort(), []);
+
+  const findMissingFields = async () => {
+    const incomplete = loadEntries('Not searched')
+      ?.entries.filter(({ missing }) => missing().length)
+      .map((item) => ({ ...item, url: lookupUrl(item.entry) }));
+    if (!incomplete) return;
+    if (!incomplete.length) {
+      updateToast({
+        opened: true,
+        title: 'Nothing to find',
+        description: 'No entry has missing fields',
+      });
+      return;
+    }
+
+    const pending = Object.entries(
+      groupBy(
+        incomplete.filter(({ url }) => url && !works.current.has(url)),
+        'url'
+      )
+    );
+    if (pending.length && !acceptLookup()) return;
+
+    const countFound = (items: typeof incomplete) =>
+      sumBy(items, ({ entry, url, missing }) => {
+        const fields = findFields(entry, works.current.get(url) ?? []) ?? {};
+        return missing().filter((names) => names.some((name) => fields[name])).length;
+      });
+
+    lookup.current = new AbortController();
+    const { signal } = lookup.current;
+    let failed = false;
+    let found = countFound(incomplete);
+    for (const [done, [url, items]] of pending.entries()) {
+      setSearch({ done, total: pending.length, key: items[0].entry.key, found });
+      try {
+        // Crossref allows one search per second, and one request at a time.
+        if (done) await new Promise((resolve) => setTimeout(resolve, 1000));
+        signal.throwIfAborted();
+        works.current.set(url, await fetchWorks(url, signal));
+      } catch {
+        failed = true;
+        break;
+      }
+      found += countFound(items);
+    }
+    setSearch(undefined);
+    if (signal.aborted) return;
+
+    // Read again, because the text may have changed during the search.
+    const loaded = loadEntries('Fields not added');
+    if (!loaded) return;
+
+    let added = 0;
+    let changed = 0;
+    const skipped: EntryNode[] = [];
+    const unmatched: EntryNode[] = [];
+    const partial: EntryNode[] = [];
+    for (const { entry, missing, restore } of loaded.entries) {
+      const before = missing().length;
+      if (!before) continue;
+
+      const answer = works.current.get(lookupUrl(entry));
+      const fields = answer && findFields(entry, answer);
+      if (!answer) skipped.push(entry);
+      else if (!fields) unmatched.push(entry);
+      else {
+        restore(fields);
+        const left = missing().length;
+        added += before - left;
+        if (left < before) changed++;
+        if (left) partial.push(entry);
+      }
+    }
+
+    gtag.event({
+      action: 'find_missing',
+      category: 'editor',
+      label: 'fields',
+      value: added.toString(),
+    });
+
+    updateToast({
+      opened: true,
+      failed,
+      title: failed ? 'Crossref did not answer' : 'Searched',
+      description: compact([
+        added
+          ? `${plural(added, 'field')} added to ${plural(changed, 'entry', 'entries')}`
+          : 'No fields added',
+        listEntries('Fields not on Crossref', partial),
+        listEntries('No match', unmatched),
+        listEntries('Not searched', skipped),
+      ]).join('\n'),
+      duration: 15000,
+      undo: added ? replaceContent(normalize(loaded.ast, config)) : undefined,
+    });
   };
 
   const [resultsSummary, setResultsSummary] = useState<{
@@ -396,63 +600,21 @@ export default function SettingComponent() {
               id="bn-editor-normalize"
               ref={normalizeButtonRef}
               size="normal"
-              onClick={() => {
-                if (content.length === 0) return;
-
-                let ast: RootNode;
-                try {
-                  ast = generateAST(ref.current.view.state.doc.toString());
-                } catch (error) {
-                  if (!(error instanceof BibTeXSyntaxError)) throw error;
-                  updateToast({
-                    opened: true,
-                    failed: true,
-                    title: 'Not normalized',
-                    description: syntaxErrorMessage(error),
-                  });
-                  return;
-                }
-
-                const entries = ast.children
-                  .map((c) => c instanceof BlockNode && c.block)
-                  .filter((block) => block instanceof EntryNode);
-
-                entries.forEach(updateEntry);
-
-                const resolveField = createFieldResolver(ast);
-                let normalized = 0;
-                for (const entry of entries) {
-                  const rules = config.entries.find(
-                    (e) => e.entry === entry.parent.command.trim().toLowerCase()
-                  );
-                  if (!rules?.normalize) continue;
-                  normalized++;
-                  const cached = findEntry(entry);
-                  if (cached) restoreFields(entry, rules.requiredFields, cached, resolveField);
-                }
-
-                const text = normalize(ast, config);
-                const undo = replaceContent(text);
-
-                const problems = countBy(lint(generateAST(text), config.entries), 'severity');
-                Object.entries(problems).forEach(([label, value]) => {
-                  gtag.event({
-                    action: 'normalize',
-                    category: 'editor',
-                    label,
-                    value: Number(value).toString(),
-                  });
-                });
-
-                updateToast({
-                  opened: true,
-                  title: 'Normalized',
-                  description: `${plural(normalized, 'entry', 'entries')} normalized\n${plural(problems.error ?? 0, 'error')} left`,
-                  undo,
-                });
-              }}
+              onClick={normalizeContent}
             >
               <IoBuildSharp style={{ height: '1.25em', width: '1.25em' }} /> <span>Normalize</span>
+            </Button>
+            <Button
+              id="bn-editor-find"
+              size="normal"
+              color="normal"
+              bordered
+              title="Search Crossref for the missing required fields"
+              disabled={!!search}
+              onClick={findMissingFields}
+            >
+              <IoSearchOutline style={{ height: '1.25em', width: '1.25em' }} />{' '}
+              <span>Find missing</span>
             </Button>
             <Button
               id="bn-editor-settings"
@@ -595,10 +757,34 @@ export default function SettingComponent() {
             </Summary>
           </ActionsMenu>
 
+          {/* Apart from the other toast, so that using the editor does not hide the progress. */}
+          <Toast.Root
+            open={!!search}
+            onOpenChange={() => lookup.current.abort()}
+            onEscapeKeyDown={(event) => event.preventDefault()}
+            duration={Infinity}
+          >
+            <Toast.Title css={{ color: '$teal11' }}>Searching Crossref</Toast.Title>
+            <Toast.Description css={{ minWidth: 0, overflowWrap: 'anywhere' }}>
+              <Toast.Progress
+                aria-label="Entries searched"
+                value={search?.done ?? 0}
+                max={search?.total ?? 1}
+              />
+              {search &&
+                `${search.done + 1} of ${search.total}: ${search.key || '(no key)'}\n${plural(search.found, 'field')} found so far`}
+            </Toast.Description>
+            <Toast.Action asChild altText="Cancel the search">
+              <Button color="normal" size="small" bordered>
+                Cancel
+              </Button>
+            </Toast.Action>
+          </Toast.Root>
+
           <Toast.Root
             open={toast.opened}
             onOpenChange={(opened) => setToast({ ...toast, opened })}
-            duration={toast.undo ? 8000 : 3000}
+            duration={toast.duration ?? (toast.undo ? 8000 : 3000)}
           >
             <Toast.Title css={{ color: toast.failed ? '$tomato11' : '$teal11' }}>
               {toast.failed ? '✖' : '✔'} | {toast.title}

@@ -3,13 +3,13 @@
 [![CI](https://github.com/hsborges/bibtex-normalizer/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/hsborges/bibtex-normalizer/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/github/license/hsborges/bibtex-normalizer)](LICENSE)
 
-A web app that checks BibTeX entries for problems and rewrites them in one consistent format. There is nothing to install, and your references never leave the browser. It also runs from the [command line](#command-line).
+A web app that checks BibTeX entries for problems and rewrites them in one consistent format. There is nothing to install, and your references stay in the browser unless you ask to [search for missing fields](#privacy). It also runs from the [command line](#command-line).
 
 **[Open the app](https://hsborges.github.io/bibtex-normalizer)**
 
 <p align="center">
   <a href="https://hsborges.github.io/bibtex-normalizer/editor">
-    <img src="public/images/screenshot.png" alt="The editor with a BibTeX entry, its problems marked in the margin, the Normalize, Settings, Open, Copy, Download and Clear buttons, and the issue counts" width="700" />
+    <img src="public/images/screenshot.png" alt="The editor with a BibTeX entry, its problems marked in the margin, the Normalize, Find missing, Settings, Open, Copy, Download and Clear buttons, and the issue counts" width="700" />
   </a>
 </p>
 
@@ -44,6 +44,7 @@ After:
 ## Features
 
 - **Linting as you type**: reports missing required fields, unknown entry types and fields, duplicated keys and fields, and invalid values.
+- **Missing fields from the web** (only when you ask): searches [Crossref](https://www.crossref.org) for the required fields that an entry does not have.
 - **Consistent formatting**: aligns and sorts fields, puts entry and field names in lowercase and replaces quotes with braces.
 - **Author names**: rewrites them as `Last, First`.
 - **Proper names in titles**: wraps names such as `GitHub` in braces, so that BibTeX styles keep their capitalization. You choose the list of names.
@@ -54,8 +55,9 @@ After:
 
 1. Open the [app](https://hsborges.github.io/bibtex-normalizer) and choose or drop a `.bib` file, or paste your references into the [editor](https://hsborges.github.io/bibtex-normalizer/editor).
 2. Review the problems marked in the editor. Hover over a mark to see its description, or click the issue counts to list them all.
-3. Click **Normalize**, then fix what is left by hand.
-4. **Copy** the result or **Download** it as a `.bib` file, named after the file you opened (`refs.bib` becomes `refs-normalized.bib`).
+3. Click **Normalize**. If required fields are missing, click **Find missing** to search Crossref for them, and check the values it adds.
+4. Fix what is left by hand.
+5. **Copy** the result or **Download** it as a `.bib` file, named after the file you opened (`refs.bib` becomes `refs-normalized.bib`).
 
 Use **Settings** to change the rules. They are saved in your browser.
 
@@ -94,7 +96,9 @@ The download is always the latest version. To keep the results of a CI job stabl
 
 ## Privacy
 
-Files are processed entirely in your browser and are never uploaded. The site uses Google Analytics to record page views and actions, such as a click on Normalize, along with counts and text lengths. It never sends the content of your references.
+Files are processed in your browser and are never uploaded. The one exception is **Find missing**: for each entry with missing required fields, it sends the DOI or, without one, the title and authors to [Crossref](https://www.crossref.org). It runs only when you click it, and asks for your permission the first time. Without a DOI, it does not search arXiv preprints, entry types such as `@misc`, or entries without a title and at least an author or a year.
+
+The site uses Google Analytics to record page views and actions, such as a click on Normalize, along with counts and text lengths. It never receives the content of your references.
 
 ## Development
 
