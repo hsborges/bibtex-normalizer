@@ -36,10 +36,9 @@ describe('diagnostics', () => {
       [['DUPLICATED_KEY', 'error', 'k', 49]],
     ],
     [
-      // Bug: the range ignores the whitespace before the key.
       'DUPLICATED_KEY after whitespace',
       `@misc{kk, ${MISC}}\n@misc{ kk, ${MISC}}`,
-      [['DUPLICATED_KEY', 'error', ' k', 50]],
+      [['DUPLICATED_KEY', 'error', 'kk', 51]],
     ],
     [
       'DUPLICATED_FIELD, ignoring case',

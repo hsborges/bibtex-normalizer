@@ -282,13 +282,13 @@ export function generateAST(input: string): RootNode {
           if (!node.key) {
             throw new BibTeXSyntaxError(input, node, i, line, column);
           }
-          const nameInit = node.init + input.slice(node.init).search(/[^ \t\n\r]/);
-          const field: FieldNode = new FieldNode(nameInit, node, node.key);
+          const field: FieldNode = new FieldNode(node.init, node, node.key);
           node.fields.push(field);
           node.key = undefined;
           node = field.value;
         } else if (isWhitespace(char)) {
-          //TODO
+          // Point at the key (or the first field name), not at the whitespace before it.
+          if (!node.key) node.init = i + 1;
         } else if (char.match(/[=#,{}()[\]]/)) {
           throw new BibTeXSyntaxError(input, node, i, line, column);
         } else {

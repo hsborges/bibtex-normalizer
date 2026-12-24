@@ -104,7 +104,7 @@ describe('entries', () => {
   );
 
   test('whitespace inside a key is dropped', () => {
-    expect(entry('@misc{ a b }')).toMatchObject({ key: 'ab', init: 6 });
+    expect(entry('@misc{ a b }')).toMatchObject({ key: 'ab', init: 7 });
   });
 
   test('a field without value is kept with an empty concat', () => {
