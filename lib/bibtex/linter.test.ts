@@ -46,6 +46,11 @@ describe('diagnostics', () => {
       [['DUPLICATED_KEY', 'error', 'kk', 69]],
     ],
     [
+      'DUPLICATED_KEY, ignoring case',
+      `@misc{Doe2020, ${MISC}}\n@misc{doe2020, ${MISC}}`,
+      [['DUPLICATED_KEY', 'error', 'doe2020', 73]],
+    ],
+    [
       'DUPLICATED_FIELD, ignoring case',
       `@misc{k, ${MISC}, YEAR=2021}`,
       [
@@ -170,6 +175,37 @@ describe('default rules', () => {
 
   test('url is only expected in @misc', () => {
     expect(run('@article{k, url={u}}')).toContainEqual(['NOT_REQUIRED', 'info', 'url', 12]);
+  });
+});
+
+describe('names', () => {
+  const names = (field: string) =>
+    run(`@book{k, title={t}, ${field}}`, MINIMAL.entries).filter(([t]) => t === 'BAD_SEPARATORS');
+
+  test.each([
+    ['author', 'author={J. Smith; K. Doe}'],
+    ['editor', 'editor="Smith, J. and Doe, K., and Roe, R."'],
+    ['Author', 'Author={Smith, J., Doe, K.}'],
+  ])('%s is reported once in %s', (name, field) => {
+    expect(names(field)).toEqual([['BAD_SEPARATORS', 'warning', name, 20]]);
+  });
+
+  test.each([
+    'author={Smith, Jr., John}',
+    'author={{Barnes; Noble, Inc.}}',
+    'author=smith;doe',
+    'author="J. Smith; " # doe',
+    'author={}',
+    'author',
+    'publisher={A; B, C, D, E,}',
+  ])('%s is not reported', (field) => {
+    expect(names(field)).toEqual([]);
+  });
+
+  test('message', () => {
+    expect(
+      lint(generateAST(`@misc{k, ${MISC.replace('{a}', '{a; b}')}}`), DEFAULT.entries)
+    ).toMatchObject([{ message: 'Names should be separated by "and"' }]);
   });
 });
 
