@@ -2,7 +2,8 @@
  * @author Hudson Silva Borges
  */
 import * as ToastPrimitive from '@radix-ui/react-toast';
-import { keyframes, styled } from '@stitches/react';
+
+import { keyframes, styled } from '../stitches.config';
 
 const VIEWPORT_PADDING = 25;
 
@@ -37,7 +38,7 @@ const StyledViewport = styled(ToastPrimitive.Viewport, {
   outline: 'none',
 
   // On phones the editor buttons are at the bottom.
-  '@media (max-width: 640px)': { top: 0, bottom: 'auto' },
+  '@sm': { top: 0, bottom: 'auto' },
 });
 
 const StyledToast = styled(ToastPrimitive.Root, {
