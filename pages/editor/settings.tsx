@@ -427,14 +427,13 @@ const NormalizerSettings = styled(
     const updateConfig = (values: Partial<NormalizerCofig>) =>
       onConfigUpdate({ ...config, ...values });
 
-    const ref = useRef<HTMLTextAreaElement>(null);
+    const names = config?.preserveNames.names;
+    const namesRef = useRef<HTMLTextAreaElement>(null);
+    const typedNames = useRef<string[]>(null);
     useEffect(() => {
-      const timeout = setTimeout(
-        () => (ref.current.value = config?.preserveNames?.names.join(' ')),
-        500
-      );
-      return () => clearTimeout(timeout);
-    }, [config?.preserveNames?.names]);
+      // Rewriting what the user has just typed would drop a trailing space and move the caret.
+      if (names !== typedNames.current) namesRef.current.value = names.join(' ');
+    }, [names]);
 
     return (
       <SettingsRoot {...tableProps}>
@@ -501,13 +500,14 @@ const NormalizerSettings = styled(
                 </td>
                 <td>
                   <textarea
-                    ref={ref}
+                    ref={namesRef}
                     rows={2}
                     disabled={!config?.preserveNames.enabled}
-                    defaultValue={config?.preserveNames.names.join(' ')}
                     onChange={(event) => {
-                      const names = event.target.value.trim().replaceAll(/\s+/g, ' ').split(' ');
-                      updateConfig({ preserveNames: { ...config?.preserveNames, names } });
+                      typedNames.current = event.target.value.split(/\s+/).filter(Boolean);
+                      updateConfig({
+                        preserveNames: { ...config?.preserveNames, names: typedNames.current },
+                      });
                     }}
                   ></textarea>
                 </td>
