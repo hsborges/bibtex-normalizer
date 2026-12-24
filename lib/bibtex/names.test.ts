@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { formatNames, protectNames } from './names';
+import { formatNames, hasBadSeparators, protectNames } from './names';
 
 describe('formatNames', () => {
   test.each([
@@ -53,6 +53,35 @@ describe('formatNames', () => {
     'Smith,',
   ])('%j stays as it is', (input) => {
     expect(formatNames(input)).toBe(input);
+  });
+});
+
+describe('hasBadSeparators', () => {
+  test.each([
+    'J. Smith; K. Doe',
+    'Smith, J.; Doe, K.',
+    'Smith, J. and Doe, K., and Roe, R.',
+    'Smith, J. and Doe, K.,\n and Roe, R.',
+    'Smith, J.,',
+    'Smith, J., Doe, K.',
+    '{Barnes; Noble, Inc.}; K. Doe',
+    'J. Smith &amp; K. Doe; R. Roe',
+  ])('%j has', (names) => {
+    expect(hasBadSeparators(names)).toBe(true);
+  });
+
+  test.each([
+    '',
+    'Plato and others',
+    'John Smith and Doe, Kate',
+    'Smith, Jr., John',
+    'Smith, Jr., John and Doe, Jr., Kate',
+    '{Barnes; Noble, Inc.}',
+    '{A, B, C, D,} and {Company, Inc.,}',
+    String.raw`Tanter, {\'E}ric and Mu\~noz, Juan and {\c{S}}ahin, Ay\c{s}e`,
+    'Smith &amp; Sons and Andr&eacute; Silva and Jos&#233; Reis and Lu&#xED;s Reis',
+  ])('%j does not have', (names) => {
+    expect(hasBadSeparators(names)).toBe(false);
   });
 });
 
