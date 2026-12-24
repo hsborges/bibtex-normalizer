@@ -6,7 +6,6 @@ import { flatten } from 'lodash';
 import type { BibtexNormalizerConfig } from '../../providers/ConfigProvider';
 import type { BibtexEntryType, BibtexFieldType } from './definitions';
 import * as BibtexEntries from './entries';
-import * as BibtexFields from './fields';
 import {
   BlockNode,
   CommentNode,
@@ -20,8 +19,7 @@ import {
 } from './parser';
 
 function padEndBibtexField(field: string): string {
-  const maxTabSize = Math.max(...Object.keys(BibtexFields).map((bf) => bf.length));
-  return field.padEnd(maxTabSize, ' ');
+  return field.padEnd(12, ' ');
 }
 
 function fieldSorter(entry: string, a: string, b: string): number {
