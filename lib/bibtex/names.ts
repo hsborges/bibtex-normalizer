@@ -45,11 +45,26 @@ function formatName(name: string): string {
   return `${name.slice(last.index)}, ${name.slice(0, last.index).replace(/[ ~]+$/, '')}`;
 }
 
+function splitNames(names: string): string[] {
+  return splitOutsideBraces(names.replace(/\s+/g, ' ').trim(), / and /gi).map((name) =>
+    name.trim()
+  );
+}
+
 /** Writes each name as "von Last, First" */
 export function formatNames(names: string): string {
-  return splitOutsideBraces(names.replace(/\s+/g, ' ').trim(), / and /gi)
-    .map((name) => formatName(name.trim()))
-    .join(' and ');
+  return splitNames(names).map(formatName).join(' and ');
+}
+
+/** Tells whether a name has a ";", a comma at the end or more than two commas, outside braces */
+export function hasBadSeparators(names: string): boolean {
+  return splitNames(names).some(
+    (name) =>
+      name.endsWith(',') ||
+      splitOutsideBraces(name, /,/g).length > 3 ||
+      // The ";" of an entity, such as "&amp;", does not separate names.
+      splitOutsideBraces(name, /(?<!&#?\w{2,});/g).length > 1
+  );
 }
 
 /** Wraps the whole-word occurrences of each name in braces, unless they are already inside some */

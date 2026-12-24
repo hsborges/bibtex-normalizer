@@ -11,6 +11,7 @@ import type { BibtexFieldType } from './definitions';
 import * as BibtexEntries from './entries';
 import * as BibtexFields from './fields';
 import { isKeptField } from './kept-fields';
+import { hasBadSeparators } from './names';
 import { BlockNode, EntryNode, FieldNode, type Node, RootNode } from './parser';
 
 /** Range of the field at `from` and the comma before it, or null when its value is never closed */
@@ -68,6 +69,7 @@ type DiagnosticType =
   | 'UNKNOWN_ENTRY'
   | 'UNKNOWN_FIELD'
   | 'NOT_REQUIRED'
+  | 'BAD_SEPARATORS'
   | 'VALIDATION_ERROR'
   | 'MISSING_FIELD';
 
@@ -144,8 +146,8 @@ export default function lint(node: Node, config?: BibtexEntryConfig[]): Array<Ex
           type: 'NO_KEY',
           node,
         });
-      } else if (!keys.has(node.key)) {
-        keys.add(node.key);
+      } else if (!keys.has(node.key.toLowerCase())) {
+        keys.add(node.key.toLowerCase());
       } else {
         diagnostic.push({
           from: node.init,
@@ -209,6 +211,23 @@ export default function lint(node: Node, config?: BibtexEntryConfig[]): Array<Ex
             severity: 'info',
             actions: [Actions.REMOVE_FIELD],
             type: 'NOT_REQUIRED',
+            node,
+          });
+        }
+
+        const [value, ...others] = node.value.concat;
+        if (
+          ['author', 'editor'].includes(normalizedFieldName) &&
+          value &&
+          value.type !== 'literal' &&
+          !others.length &&
+          hasBadSeparators(value.value)
+        ) {
+          diagnostic.push({
+            ...pos,
+            message: 'Names should be separated by "and"',
+            severity: 'warning',
+            type: 'BAD_SEPARATORS',
             node,
           });
         }
