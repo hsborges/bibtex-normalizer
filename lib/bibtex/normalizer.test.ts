@@ -199,6 +199,7 @@ test.each([
 
 test.each([
   ['field without value', '@misc{k, note}', '{  }'],
+  ['unterminated field', '@misc{k, note\n', '{  }'],
   ['unterminated value', '@misc{k, note={a {b', '{ a {b} }'],
   ['unterminated concatenation', '@misc{k, note="a" # "b {c', '{a} # {b {c}}'],
 ])('%s is completed', (_, input, expected) => {

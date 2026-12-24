@@ -82,7 +82,7 @@ export default function normalize(node: Node, config?: BibtexNormalizerConfig): 
       })
       .map(
         (field) =>
-          `${padEndBibtexField(field.name.toLowerCase())} = ${normalize(field.value, config)}`
+          `${padEndBibtexField(field.name.trim().toLowerCase())} = ${normalize(field.value, config)}`
       )
       .join(',\n  ')}\n`;
   } else if (node instanceof ConcatNode) {
