@@ -1,47 +1,111 @@
-# 🕮 Bibtex Normalizer
+# BibTeX Normalizer
 
-Bibtex-normalizer is an open source project to validate and normalize Bibtex entries online. This tool uses a defined standard to organize your references in a single way, making it easier to read.
+[![CI](https://github.com/hsborges/bibtex-normalizer/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/hsborges/bibtex-normalizer/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/github/license/hsborges/bibtex-normalizer)](LICENSE)
+
+A web app that checks BibTeX entries for problems and rewrites them in one consistent format. There is nothing to install, and your references never leave the browser.
+
+**[Open the app](https://hsborges.github.io/bibtex-normalizer)**
 
 <p align="center">
-<img src="public/images/screenshot.png" height="350px" />
+  <a href="https://hsborges.github.io/bibtex-normalizer/editor">
+    <img src="public/images/screenshot.png" alt="The editor with a BibTeX entry, its problems marked in the margin, and the Normalize, Settings, Copy, Download and Clear buttons" width="700" />
+  </a>
 </p>
-<p align="center">
-<a href="https://hsborges.github.io/bibtex-normalizer">https://hsborges.github.io/bibtex-normalizer</a>
-</p>
+
+## Example
+
+Before:
+
+```bibtex
+@Article{borges2019developers,
+  title="How do developers promote open source projects on GitHub?",
+  author={Hudson Silva Borges and Marco Tulio Valente},
+  journal={Computer}, pages={27--33},
+  year={2019},
+  Volume="52", number={8}
+}
+```
+
+After:
+
+```bibtex
+@article {borges2019developers,
+  author       = { Borges, Hudson Silva and Valente, Marco Tulio },
+  title        = { How do developers promote open source projects on {GitHub}? },
+  journal      = { Computer },
+  year         = 2019,
+  volume       = 52,
+  number       = 8,
+  pages        = { 27--33 }
+}
+```
+
+## Features
+
+- **Linting as you type**: reports missing required fields, unknown entry types and fields, duplicated keys and fields, and invalid values.
+- **Consistent formatting**: aligns and sorts fields, puts names in lowercase and replaces quotes with braces.
+- **Author names**: rewrites them as `Last, First`.
+- **Proper names in titles**: wraps names such as `GitHub` in braces, so that BibTeX styles keep their capitalization. You choose the list of names.
+- **Field cleanup** (off by default): removes the fields that are not required for the entry type.
+- **Custom rules**: sets the required fields and the validation patterns of each entry type.
+
+## Usage
+
+1. Open the [app](https://hsborges.github.io/bibtex-normalizer) and choose or drop a `.bib` file, or paste your references into the [editor](https://hsborges.github.io/bibtex-normalizer/editor).
+2. Review the problems marked in the editor. Hover over a mark to see its description.
+3. Click **Normalize**, then fix what is left by hand.
+4. **Copy** the result or **Download** it as a `.bib` file.
+
+Use **Settings** to change the rules. They are saved in your browser.
+
+## Privacy
+
+Files are processed entirely in your browser and are never uploaded. The site uses Google Analytics to record page views and actions, such as a click on Normalize, along with counts and text lengths. It never sends the content of your references.
 
 ## Development
 
-Requires Node.js 24 or later and npm.
+Requires [Node.js](https://nodejs.org) 24 or later and npm.
 
 ```bash
+git clone https://github.com/hsborges/bibtex-normalizer.git
+cd bibtex-normalizer
 npm ci
 npm run dev
 ```
 
 The app runs at http://localhost:3000.
 
-Development follows [GitHub flow](https://docs.github.com/en/get-started/using-github/github-flow): `master` is protected, so create a branch and open a pull request. Before opening a pull request, run the same checks as the CI:
+## Contributing
 
-```bash
-npm run lint
-npm run typecheck
-npm test
-npm run build
-```
+Bug reports, ideas and pull requests are welcome. To report a problem or suggest a feature, [open an issue](https://github.com/hsborges/bibtex-normalizer/issues). For bugs, include the BibTeX entry that causes the problem.
 
-Commit messages follow [Conventional Commits](https://www.conventionalcommits.org). Pushing a tag deploys the site to GitHub Pages.
+To contribute code:
 
-See [AGENTS.md](AGENTS.md) for the workflow, release steps, architecture, conventions and known pitfalls.
+1. Fork the repository and create a branch from `master`.
+2. Make your change, following the [Conventional Commits](https://www.conventionalcommits.org) format in commit messages.
+3. Run the same checks as the CI:
+
+   ```bash
+   npm run lint
+   npm run typecheck
+   npm test
+   npm run build
+   ```
+
+4. Open a pull request against `master`.
+
+See [AGENTS.md](AGENTS.md) for the architecture, conventions, known pitfalls and release steps, and [CHANGELOG.md](CHANGELOG.md) for what changed in each version.
 
 ## Authors
 
-- [@hsborges](https://www.github.com/hsborges)
-- [@paulo-carvalho](https://www.github.com/paulo-carvalho)
+- [Hudson Silva Borges](https://github.com/hsborges)
+- [Paulo Carvalho](https://github.com/paulo-carvalho)
 
-## Feedback
+## Related projects
 
-If you have any feedback, please open an issue on this repository.
+- [BibTeX Tidy](https://github.com/FlamingTempura/bibtex-tidy): another BibTeX formatter that runs in the browser, also available as a command-line tool.
 
-## Related
+## License
 
-BibTeX Tidy - https://github.com/FlamingTempura/bibtex-tidy
+[MIT](LICENSE)
