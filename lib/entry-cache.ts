@@ -4,6 +4,7 @@
 import { castArray, filter, isPlainObject } from 'lodash';
 
 import type { BibtexEntryConfig } from '../providers/ConfigProvider';
+import type { FieldResolver } from './bibtex/crossref';
 import { type BlockNode, type EntryNode, type FieldNode, generateAST } from './bibtex/parser';
 import { compareTwoStrings } from './similarity';
 
@@ -69,16 +70,16 @@ export function updateEntry(entry: EntryNode): void {
   }
 }
 
-/** Adds the required fields that are missing or empty in the entry and known in the cache. */
+/** Adds the required fields known in the cache that the entry neither has nor inherits. */
 export function restoreFields(
   entry: EntryNode,
   requiredFields: BibtexEntryConfig['requiredFields'],
-  cached: CachedEntry
+  cached: CachedEntry,
+  resolveField: FieldResolver
 ): void {
-  const filled = entry.fields.filter((f) => !isEmpty(f)).map(nameOf);
   const missing = requiredFields
     .map((names) => castArray<string>(names))
-    .filter((names) => !names.some((name) => filled.includes(name)))
+    .filter((names) => !names.some((name) => resolveField(entry, name)))
     .flat();
 
   for (const name of missing.filter((name) => cached[name])) {

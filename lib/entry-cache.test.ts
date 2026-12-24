@@ -1,9 +1,15 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
+import { createFieldResolver } from './bibtex/crossref';
 import { type BlockNode, type EntryNode, generateAST } from './bibtex/parser';
 import { findEntry, restoreFields, updateEntry } from './entry-cache';
 
+type Fields = Parameters<typeof restoreFields>[1];
+
 const parse = (input: string) => (generateAST(input).children[0] as BlockNode).block as EntryNode;
+
+const restore = (entry: EntryNode, fields: Fields, cached: Record<string, string>) =>
+  restoreFields(entry, fields, cached, createFieldResolver(entry.parent.parent));
 
 const values = (entry: EntryNode) =>
   entry.fields.map((f) => [f.name, ...f.value.concat.map((c) => [c.type, c.value])]);
@@ -38,7 +44,7 @@ describe('restoreFields', () => {
   ])('restores %s as it was written', (source, expected) => {
     updateEntry(parse(`@misc{k, title={T}, year=${source}}`));
     const entry = parse('@misc{k, title={T}}');
-    restoreFields(entry, ['year'], findEntry(entry));
+    restore(entry, ['year'], findEntry(entry));
 
     expect(values(entry)[1]).toEqual(['year', ...expected]);
     expect(entry.fields[1].parent).toBe(entry);
@@ -47,7 +53,7 @@ describe('restoreFields', () => {
 
   test('replaces an empty field', () => {
     const entry = parse('@misc{k, Title={ }, year=1}');
-    restoreFields(entry, ['title'], { title: '{T}' });
+    restore(entry, ['title'], { title: '{T}' });
     expect(values(entry)).toEqual([
       ['year', ['literal', '1']],
       ['title', ['braced', 'T']],
@@ -57,8 +63,14 @@ describe('restoreFields', () => {
   test('leaves filled, optional and unknown fields alone', () => {
     const entry = parse('@misc{k, editor={E}, note={}}');
     const before = values(entry);
-    restoreFields(entry, [['author', 'editor'], 'year'], { author: '{A}', note: '{N}' });
+    restore(entry, [['author', 'editor'], 'year'], { author: '{A}', note: '{N}' });
     expect(values(entry)).toEqual(before);
+  });
+
+  test('leaves inherited fields to the crossref entry', () => {
+    const entry = parse('@inproceedings{k, title={T}, crossref={p}}\n@proceedings{p, title={P}}');
+    restore(entry, ['booktitle', 'year'], { booktitle: '{Old}', year: '2019' });
+    expect(entry.fields.map((f) => f.name)).toEqual(['title', 'crossref', 'year']);
   });
 });
 

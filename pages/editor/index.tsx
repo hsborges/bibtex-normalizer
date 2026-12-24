@@ -21,6 +21,7 @@ import {
 import Button from '../../components/button';
 import * as Toast from '../../components/toast';
 import TourComponent from '../../components/tour';
+import { createFieldResolver } from '../../lib/bibtex/crossref';
 import lint from '../../lib/bibtex/linter';
 import normalize from '../../lib/bibtex/normalizer';
 import {
@@ -420,12 +421,13 @@ export default function SettingComponent() {
 
                 entries.forEach(updateEntry);
 
+                const resolveField = createFieldResolver(ast);
                 for (const entry of entries) {
                   const rules = config.entries.find(
                     (e) => e.entry === entry.parent.command.trim().toLowerCase()
                   );
-                  const cached = rules && findEntry(entry);
-                  if (cached) restoreFields(entry, rules.requiredFields, cached);
+                  const cached = rules?.normalize && findEntry(entry);
+                  if (cached) restoreFields(entry, rules.requiredFields, cached, resolveField);
                 }
 
                 ref.current.view.update([
