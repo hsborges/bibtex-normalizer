@@ -15,6 +15,7 @@ export default function TourComponent(props: {
     driver({
       steps: props.steps,
       popoverClass: 'bn-tour',
+      showProgress: true,
       prevBtnText: 'Back',
       disableActiveInteraction: true,
       onHighlightStarted: (_element, _step, { index }) => beforeChange(index),

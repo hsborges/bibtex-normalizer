@@ -428,10 +428,7 @@ export default function SettingComponent() {
                   const titleField = entryNode.fields.find(
                     (f) => f.name.trim().toLowerCase() === 'title'
                   );
-                  const cache = findEntry(
-                    entryNode.key,
-                    titleField && toString(titleField.value)
-                  );
+                  const cache = findEntry(entryNode.key, titleField && toString(titleField.value));
 
                   if (!data || !cache) continue;
 
