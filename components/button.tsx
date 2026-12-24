@@ -27,12 +27,6 @@ export default styled('button', {
         backgroundColor: 'transparent !important',
       },
     },
-    disabled: {
-      true: {
-        opacity: 0.5,
-        cursor: 'not-allowed',
-      },
-    },
     color: {
       transparent: {
         backgroundColor: 'transparent',

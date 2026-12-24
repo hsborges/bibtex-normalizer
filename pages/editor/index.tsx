@@ -50,16 +50,6 @@ const Grid = styled('div', {
   '@md': { paddingTop: '1em', paddingBottom: '2em' },
 });
 
-const StyledSettings = styled(Settings, {
-  position: 'absolute',
-  zIndex: 999,
-  top: 0,
-  height: '100%',
-  width: '100%',
-  backgroundColor: 'rgba(255, 255, 255, 0.75)',
-  backdropFilter: 'blur(2px)',
-});
-
 const StyledCodeMirror = styled(CodeMirror, {
   // Out of the flow, so that long content scrolls inside instead of stretching the page.
   position: 'absolute',
@@ -147,7 +137,14 @@ const ActionsMenu = styled('div', {
 
     [`& > ${Button}`]: {
       display: 'inline-flex',
-      '& > span': { display: 'none' },
+      // Hidden from view only: the text is still the name of the button for screen readers.
+      '& > span': {
+        position: 'absolute',
+        width: 1,
+        height: 1,
+        overflow: 'hidden',
+        clipPath: 'inset(50%)',
+      },
     },
 
     [`& > ${Button} + ${Button}`]: {
@@ -285,7 +282,7 @@ export default function SettingComponent() {
       <Head>
         <title>Bibtex Normalizer - Editor</title>
       </Head>
-      <StyledSettings hidden={!showSettings} onClose={() => setShowSettings(false)} />
+      <Settings open={showSettings} onClose={() => setShowSettings(false)} />
       <Toast.Provider swipeDirection="right">
         <TourComponent
           tourName="editor"
@@ -402,7 +399,6 @@ export default function SettingComponent() {
               id="bn-editor-normalize"
               ref={normalizeButtonRef}
               size="normal"
-              disabled={showSettings}
               onClick={() => {
                 if (content.length === 0) return;
 
@@ -470,7 +466,7 @@ export default function SettingComponent() {
               size="normal"
               color="normal"
               bordered
-              onClick={() => setShowSettings(!showSettings)}
+              onClick={() => setShowSettings(true)}
             >
               <IoCogOutline style={{ height: '1.25em', width: '1.25em' }} /> <span>Settings</span>
             </Button>
@@ -479,15 +475,25 @@ export default function SettingComponent() {
               size="normal"
               color="normal"
               bordered
-              disabled={showSettings}
-              onClick={() => {
-                navigator.clipboard.writeText(ref.current.view.state.doc.toJSON().join('\n'));
+              onClick={async () => {
+                const text = ref.current.view.state.doc.toString();
+                try {
+                  await navigator.clipboard.writeText(text);
+                } catch {
+                  updateToast({
+                    opened: true,
+                    failed: true,
+                    title: 'Not copied',
+                    description: 'The browser blocked the clipboard. Select the text and copy it.',
+                  });
+                  return;
+                }
 
                 gtag.event({
                   action: 'copy_to_clipboard',
                   category: 'editor',
                   label: 'length',
-                  value: Number(ref.current.view.state.doc.length).toString(),
+                  value: text.length.toString(),
                 });
 
                 updateToast({
@@ -504,7 +510,6 @@ export default function SettingComponent() {
               size="normal"
               color="normal"
               bordered
-              disabled={showSettings}
               onClick={() => {
                 const element = document.createElement('a');
                 const file = new Blob([ref.current.view.state.doc.toJSON().join('\n')], {
@@ -532,7 +537,6 @@ export default function SettingComponent() {
               size="normal"
               bordered
               color="warning"
-              disabled={showSettings}
               onClick={() => {
                 ref.current.view.update([
                   ref.current.view.state.update({
