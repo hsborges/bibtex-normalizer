@@ -85,9 +85,13 @@ export function lookupUrl(
   const doi = doiOf(entry);
   if (doi) return `${API}/${encodeURIComponent(doi)}`;
 
-  const [title, ...archive] = ['title', 'journal', 'archiveprefix', 'eprinttype'].map((name) =>
-    plain(fieldValue(entry, name))
-  );
+  const [title, ...archive] = [
+    'title',
+    'journal',
+    'journaltitle',
+    'archiveprefix',
+    'eprinttype',
+  ].map((name) => plain(fieldValue(entry, name)));
   // Formatted, so that normalizing the entry does not change the address.
   const author = plain(formatNames(fieldValue(entry, 'author') ?? ''));
   // A title alone is not enough to tell works apart.

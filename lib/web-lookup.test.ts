@@ -54,6 +54,8 @@ describe('lookupUrl', () => {
     '@misc{k, title={T}, author={A}}',
     '@article{k, title={T}, author={A}, journal={arXiv preprint arXiv:1706.03762}}',
     '@article{k, title={T}, author={A}, journal={CoRR}}',
+    '@article{k, title={T}, author={A}, journaltitle={CoRR}}',
+    '@article{k, title={T}, author={A}, journaltitle={arXiv preprint arXiv:1706.03762}}',
     '@article{k, title={T}, author={A}, eprint={1706.03762}, archivePrefix={arXiv}}',
     '@article{k, title={T}, author={A}, eprint={1706.03762}, eprinttype={arXiv}}',
   ])('does not search %s', (input) => {
