@@ -1,10 +1,10 @@
 /**
  * @author Hudson Silva Borges
  */
-import Head from 'next/head';
-import { HTMLAttributes } from 'react';
 
 import * as Avatar from '@radix-ui/react-avatar';
+import Head from 'next/head';
+import type { HTMLAttributes } from 'react';
 
 import { basePath } from '../next.config';
 import { styled } from '../stitches.config';

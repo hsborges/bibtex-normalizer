@@ -1,7 +1,7 @@
-import { BibtexFieldType } from '../lib/bibtex/definitions';
+import type { BibtexFieldType } from '../lib/bibtex/definitions';
 import * as BibtexEntries from '../lib/bibtex/entries';
 import * as BibtexFields from '../lib/bibtex/fields';
-import { BibtexNormalizerConfig } from './ConfigProvider';
+import type { BibtexNormalizerConfig } from './ConfigProvider';
 
 export const MINIMAL: BibtexNormalizerConfig = {
   normalizer: {

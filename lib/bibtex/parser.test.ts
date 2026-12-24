@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { BibTeXSyntaxError, BlockNode, EntryNode, generateAST } from './parser';
+import { BibTeXSyntaxError, type BlockNode, type EntryNode, generateAST } from './parser';
 
 const blocks = (input: string) =>
   generateAST(input).children.filter((c): c is BlockNode => c.type === 'block');

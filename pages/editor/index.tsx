@@ -1,9 +1,14 @@
 /**
  * @author Hudson Silva Borges
  */
+
+import { StreamLanguage } from '@codemirror/language';
+import { simpleMode } from '@codemirror/legacy-modes/mode/simple-mode';
+import { type Diagnostic, linter, lintGutter } from '@codemirror/lint';
+import CodeMirror, { type ReactCodeMirrorRef, type TransactionSpec } from '@uiw/react-codemirror';
 import { countBy, difference, flatten, isEqual, pick } from 'lodash';
 import Head from 'next/head';
-import { HTMLProps, useContext, useEffect, useRef, useState } from 'react';
+import { type HTMLProps, useContext, useEffect, useRef, useState } from 'react';
 import {
   IoBuildSharp,
   IoClose,
@@ -12,11 +17,6 @@ import {
   IoSaveOutline,
   IoTrashBinOutline,
 } from 'react-icons/io5';
-
-import { StreamLanguage } from '@codemirror/language';
-import { simpleMode } from '@codemirror/legacy-modes/mode/simple-mode';
-import { Diagnostic, lintGutter, linter } from '@codemirror/lint';
-import CodeMirror, { ReactCodeMirrorRef, TransactionSpec } from '@uiw/react-codemirror';
 
 import Button from '../../components/button';
 import * as Toast from '../../components/toast';
@@ -29,8 +29,8 @@ import {
   ConcatNode,
   EntryNode,
   FieldNode,
-  LiteralNode,
   generateAST,
+  LiteralNode,
 } from '../../lib/bibtex/parser';
 import * as gtag from '../../lib/gtag';
 import ConfigContext from '../../providers/ConfigProvider';
@@ -69,14 +69,14 @@ const StyledCodeMirror = styled(CodeMirror, {
 });
 
 const CodeMirrorWraper = styled(
-  function (
+  (
     props: HTMLProps<HTMLDivElement> & {
       error?: BibTeXSyntaxError;
       infos?: number;
       warnings?: number;
       errors?: number;
     }
-  ) {
+  ) => {
     const { error, infos = 0, warnings = 0, errors = 0, ...divProps } = props;
     return (
       <div {...divProps} className={`${divProps.className} ${error ? 'has-syntax-error' : ''}`}>

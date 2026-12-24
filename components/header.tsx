@@ -5,7 +5,7 @@
 /* eslint-disable @next/next/no-img-element */
 import Link from 'next/link';
 import { useRouter } from 'next/router';
-import { FunctionComponent, HTMLAttributes } from 'react';
+import type { FunctionComponent, HTMLAttributes } from 'react';
 import { IoBook, IoCodeSlash, IoHomeSharp, IoInformationCircleOutline } from 'react-icons/io5';
 
 import { styled } from './../stitches.config';
@@ -52,7 +52,7 @@ const Menu = styled('div', {
 
 type MenuItemProps = { href: string; title: string; icon: FunctionComponent };
 const MenuItem = styled(
-  function (props: MenuItemProps & HTMLAttributes<HTMLAnchorElement>) {
+  (props: MenuItemProps & HTMLAttributes<HTMLAnchorElement>) => {
     const { icon: Icon, href, ...aProps } = props;
     return (
       <Link {...aProps} href={href} shallow>

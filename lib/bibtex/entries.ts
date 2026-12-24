@@ -1,7 +1,7 @@
 /**
  * @author Hudson Silva Borges
  */
-import { BibtexEntryDefinition } from './definitions';
+import type { BibtexEntryDefinition } from './definitions';
 
 export const Article: BibtexEntryDefinition = {
   name: 'article',

@@ -2,7 +2,7 @@
  * @author Hudson Silva Borges
  */
 import { useRouter } from 'next/router';
-import { HTMLProps, useContext, useRef } from 'react';
+import { type HTMLProps, useContext, useRef } from 'react';
 import { IoArrowForwardOutline, IoCheckmarkSharp, IoCloudUploadOutline } from 'react-icons/io5';
 
 import Button from '../components/button';
@@ -50,14 +50,12 @@ const PanelTitle = styled('h1', {
 });
 
 const FeatureItem = styled(
-  function (props: HTMLProps<HTMLSpanElement>) {
-    return (
-      <span {...props}>
-        <IoCheckmarkSharp />
-        {props.children}
-      </span>
-    );
-  },
+  (props: HTMLProps<HTMLSpanElement>) => (
+    <span {...props}>
+      <IoCheckmarkSharp />
+      {props.children}
+    </span>
+  ),
   {
     display: 'flex',
     alignItems: 'center',

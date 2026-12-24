@@ -3,8 +3,8 @@
  */
 import { flatten } from 'lodash';
 
-import { BibtexNormalizerConfig } from '../../providers/ConfigProvider';
-import { BibtexEntryType, BibtexFieldType } from './definitions';
+import type { BibtexNormalizerConfig } from '../../providers/ConfigProvider';
+import type { BibtexEntryType, BibtexFieldType } from './definitions';
 import * as BibtexEntries from './entries';
 import * as BibtexFields from './fields';
 import {
@@ -12,7 +12,7 @@ import {
   CommentNode,
   ConcatNode,
   EntryNode,
-  Node,
+  type Node,
   PreambleNode,
   RootNode,
   StringNode,
@@ -87,8 +87,8 @@ export default function normalize(node: Node, config?: BibtexNormalizerConfig): 
           fieldValue !== ''
             ? 'literal'
             : config?.normalizer.useBraces
-            ? 'braced'
-            : cv.type;
+              ? 'braced'
+              : cv.type;
 
         if (
           node.parent.name.trim().toLowerCase() === 'title' &&

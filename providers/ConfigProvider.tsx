@@ -4,7 +4,7 @@
 import { createContext, useEffect, useState } from 'react';
 import regexParser from 'regex-parser';
 
-import { BibtexEntryType, BibtexFieldType } from '../lib/bibtex/definitions';
+import type { BibtexEntryType, BibtexFieldType } from '../lib/bibtex/definitions';
 import * as ConfigProfiles from './ConfigProfiles';
 
 export type BibtexEntryConfig = {

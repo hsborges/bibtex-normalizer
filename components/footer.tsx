@@ -32,15 +32,15 @@ export default function FooterComponent() {
   return (
     <StyledFooter>
       Maintained by
-      <a href="https://github.com/hsborges" target="_blank">
+      <a href="https://github.com/hsborges" target="_blank" rel="noopener">
         hsborges
       </a>
       |
-      <a href="https://github.com/hsborges/bibtex-normalizer" target="_blank">
+      <a href="https://github.com/hsborges/bibtex-normalizer" target="_blank" rel="noopener">
         <IoLogoGithub style={{ marginRight: 2 }} /> v{packageJson.version}
       </a>
       |
-      <a href="https://github.com/hsborges/bibtex-normalizer/issues" target="_blank">
+      <a href="https://github.com/hsborges/bibtex-normalizer/issues" target="_blank" rel="noopener">
         <IoBugOutline style={{ marginRight: 2 }} /> Report an issue
       </a>
     </StyledFooter>

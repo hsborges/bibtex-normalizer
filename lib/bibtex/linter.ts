@@ -1,15 +1,15 @@
 /**
  * @author Hudson Silva Borges
  */
+
+import type { Action, Diagnostic } from '@codemirror/lint';
 import { capitalize, flatten, intersection } from 'lodash';
 
-import { Action, Diagnostic } from '@codemirror/lint';
-
-import { BibtexEntryConfig } from '../../providers/ConfigProvider';
-import { BibtexFieldType } from './definitions';
+import type { BibtexEntryConfig } from '../../providers/ConfigProvider';
+import type { BibtexFieldType } from './definitions';
 import * as BibtexEntries from './entries';
 import * as BibtexFields from './fields';
-import { BlockNode, EntryNode, FieldNode, Node, RootNode } from './parser';
+import { BlockNode, EntryNode, FieldNode, type Node, RootNode } from './parser';
 
 const Actions = {
   TO_LOWER_CASE: {

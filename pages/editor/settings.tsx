@@ -3,8 +3,8 @@
  */
 import { capitalize, flatten, isEqual } from 'lodash';
 import {
-  HTMLAttributes,
-  HTMLProps,
+  type HTMLAttributes,
+  type HTMLProps,
   useCallback,
   useContext,
   useEffect,
@@ -18,14 +18,17 @@ import Button from '../../components/button';
 import Checkbox from '../../components/checkbox';
 import Switch from '../../components/switch';
 import useEscape from '../../hooks/useEscape';
-import {
+import type {
   BibtexEntryDefinition,
   BibtexEntryType,
   BibtexFieldType,
 } from '../../lib/bibtex/definitions';
 import * as BibtexEntries from '../../lib/bibtex/entries';
 import { DEFAULT } from '../../providers/ConfigProfiles';
-import ConfigContext, { BibtexEntryConfig, NormalizerCofig } from '../../providers/ConfigProvider';
+import ConfigContext, {
+  type BibtexEntryConfig,
+  type NormalizerCofig,
+} from '../../providers/ConfigProvider';
 import { styled } from '../../stitches.config';
 
 const Grid = styled('div', {
@@ -50,13 +53,11 @@ const Grid = styled('div', {
 });
 
 const CloseButton = styled(
-  function (props: HTMLProps<HTMLSpanElement>) {
-    return (
-      <span {...props}>
-        <IoCloseCircle />
-      </span>
-    );
-  },
+  (props: HTMLProps<HTMLSpanElement>) => (
+    <span {...props}>
+      <IoCloseCircle />
+    </span>
+  ),
   {
     position: 'absolute',
     width: 'min-content',
@@ -80,12 +81,12 @@ const SettingsRoot = styled('div', {
 });
 
 const SettingsTitle = styled(
-  function (
+  (
     props: HTMLProps<HTMLDivElement> & {
       changed?: boolean;
       onRestore?: () => void;
     }
-  ) {
+  ) => {
     const { changed, onRestore, ...divProps } = props;
     return (
       <div {...divProps}>
@@ -134,17 +135,15 @@ const SettingsFootnote = styled('div', {
 });
 
 const BibtexFieldSelect = styled(
-  function ({ entry, ...props }: HTMLProps<HTMLSelectElement> & { entry: BibtexEntryDefinition }) {
-    return (
-      <select {...props}>
-        {[...flatten(entry.requiredFields), ...flatten(entry.optionalFields)].map((bf) => (
-          <option key={bf} value={bf}>
-            {bf}
-          </option>
-        ))}
-      </select>
-    );
-  },
+  ({ entry, ...props }: HTMLProps<HTMLSelectElement> & { entry: BibtexEntryDefinition }) => (
+    <select {...props}>
+      {[...flatten(entry.requiredFields), ...flatten(entry.optionalFields)].map((bf) => (
+        <option key={bf} value={bf}>
+          {bf}
+        </option>
+      ))}
+    </select>
+  ),
   {
     border: '1px solid $teal6',
     backgroundColor: 'White',
@@ -158,11 +157,7 @@ const BibtexFieldSelect = styled(
 );
 
 const RegExpInput = styled(
-  function (props: {
-    disabled: boolean;
-    regexp?: RegExp;
-    onRegExpChange?: (regexp?: RegExp) => any;
-  }) {
+  (props: { disabled: boolean; regexp?: RegExp; onRegExpChange?: (regexp?: RegExp) => any }) => {
     const { disabled, regexp, onRegExpChange, ...otherProps } = props;
 
     const regexRef = useRef<HTMLInputElement>(null);
@@ -245,12 +240,12 @@ const EntrySelectComponent = styled('select', {
 });
 
 const EntriesSettings = styled(
-  function (
+  (
     props: HTMLAttributes<HTMLDivElement> & {
       config?: BibtexEntryConfig[];
       onConfigUpdate?: (data: BibtexEntryConfig) => void;
     }
-  ) {
+  ) => {
     const { config, onConfigUpdate, ...divProps } = props;
 
     const [entry, setEntry] = useState<BibtexEntryDefinition>();
@@ -426,12 +421,12 @@ const EntriesSettings = styled(
 );
 
 const NormalizerSettings = styled(
-  function (
+  (
     props: HTMLAttributes<HTMLDivElement> & {
       config?: NormalizerCofig;
       onConfigUpdate?: (data: NormalizerCofig) => void;
     }
-  ) {
+  ) => {
     const { config, onConfigUpdate, ...tableProps } = props;
 
     const changed = useMemo(() => !isEqual(config, DEFAULT.normalizer), [config]);
@@ -589,8 +584,7 @@ export default styled(function SettingComponent(
       />
     </Grid>
   );
-},
-{});
+}, {});
 
 export function getStaticProps() {
   return { notFound: true };

@@ -4,9 +4,9 @@
 import { maxBy } from 'lodash';
 import { createContext, useState } from 'react';
 
-import { BibtexFieldType } from '../lib/bibtex/definitions';
+import type { BibtexFieldType } from '../lib/bibtex/definitions';
 import normalize from '../lib/bibtex/normalizer';
-import { EntryNode } from '../lib/bibtex/parser';
+import type { EntryNode } from '../lib/bibtex/parser';
 import { compareTwoStrings } from '../lib/similarity';
 
 type EntryNodeRepresentation = Partial<Record<BibtexFieldType, string>>;

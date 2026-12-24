@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 
 import { DEFAULT } from '../../providers/ConfigProfiles';
-import { BibtexNormalizerConfig } from '../../providers/ConfigProvider';
+import type { BibtexNormalizerConfig } from '../../providers/ConfigProvider';
 import normalize from './normalizer';
 import { generateAST } from './parser';
 
