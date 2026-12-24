@@ -476,7 +476,7 @@ export default function SettingComponent() {
                 updateToast({
                   opened: true,
                   title: 'Normalized',
-                  description: `${plural(normalized, 'entry', 'entries')} normalized, ${plural(problems.error ?? 0, 'error')} left`,
+                  description: `${plural(normalized, 'entry', 'entries')} normalized\n${plural(problems.error ?? 0, 'error')} left`,
                   undo,
                 });
               }}
@@ -515,7 +515,7 @@ export default function SettingComponent() {
                 updateToast({
                   opened: true,
                   title: 'Opened',
-                  description: 'The file replaced the content of the editor',
+                  description: 'The file replaced\nthe previous content',
                   undo: replaceContent(text),
                 });
               }}
@@ -537,7 +537,7 @@ export default function SettingComponent() {
                     opened: true,
                     failed: true,
                     title: 'Not copied',
-                    description: 'The browser blocked the clipboard. Select the text and copy it.',
+                    description: 'The browser blocked the clipboard.\nSelect the text and copy it.',
                   });
                   return;
                 }
@@ -629,7 +629,7 @@ export default function SettingComponent() {
               </Toast.Action>
             )}
             <Toast.Close asChild>
-              <Button color="transparent" aria-label="Close">
+              <Button color="transparent" aria-label="Close" css={{ padding: '0.5em' }}>
                 <IoClose />
               </Button>
             </Toast.Close>
