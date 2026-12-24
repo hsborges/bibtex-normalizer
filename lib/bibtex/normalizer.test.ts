@@ -100,12 +100,21 @@ describe('options', () => {
     expect(value(field, options)).toBe(expected);
   });
 
-  test('clearEntries keeps only the required fields, "a or b" ones included', () => {
-    const input = '@inproceedings{k, note={n}, number=1, doi={d}, title={t}}';
+  test('clearEntries keeps only the required fields and the useful ones', () => {
+    const input = '@inproceedings{k, note={n}, number=1, doi={d}, url={u}, title={t}}';
     expect(run(input, { clearEntries: true })).toBe(
-      '@inproceedings {k,\n  title        = { t },\n  number       = 1\n}'
+      '@inproceedings {k,\n  title        = { t },\n  number       = 1,\n  doi          = { d }\n}'
     );
     expect(run(input, { clearEntries: false })).toContain('  note         = { n },\n');
+  });
+
+  test('clearEntries keeps every field of an "a or b" group', () => {
+    const output =
+      '@misc {k,\n  howpublished = { h },\n  eprint       = { e },\n  doi          = { d },\n  url          = { u }\n}';
+    const input = '@misc{k, url={u}, doi={d}, eprint={e}, howpublished={h}}';
+    expect(run(input, { clearEntries: true })).toBe(output);
+    expect(run(output, { clearEntries: true })).toBe(output);
+    expect(run('@manual{k, organization={o}}', { clearEntries: true })).toContain('organization');
   });
 
   test('clearEntries keeps crossref', () => {

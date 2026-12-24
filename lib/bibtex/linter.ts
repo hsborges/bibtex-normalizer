@@ -3,13 +3,14 @@
  */
 
 import type { Action, Diagnostic } from '@codemirror/lint';
-import { capitalize, flatten } from 'lodash';
+import { capitalize } from 'lodash';
 
 import type { BibtexEntryConfig } from '../../providers/ConfigProvider';
 import { createFieldResolver } from './crossref';
 import type { BibtexFieldType } from './definitions';
 import * as BibtexEntries from './entries';
 import * as BibtexFields from './fields';
+import { isKeptField } from './kept-fields';
 import { BlockNode, EntryNode, FieldNode, type Node, RootNode } from './parser';
 
 /** Range of the field at `from` and the comma before it, or null when its value is never closed */
@@ -201,11 +202,7 @@ export default function lint(node: Node, config?: BibtexEntryConfig[]): Array<Ex
           });
         }
 
-        if (
-          data?.normalize &&
-          normalizedFieldName !== 'crossref' &&
-          !flatten(data.requiredFields).includes(normalizedFieldName)
-        ) {
+        if (data?.normalize && !isKeptField(data, normalizedFieldName)) {
           diagnostic.push({
             ...pos,
             message: `Field "${node.name.trim()}" is not mandatory on @${node.parent.parent.command.toLocaleLowerCase()}`,

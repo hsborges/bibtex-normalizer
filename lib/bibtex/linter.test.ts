@@ -16,37 +16,41 @@ const run = (input: string, config = DEFAULT.entries) =>
     d.from,
   ]);
 
-const MISC = 'author={a}, title={t}, year=2020';
+const MISC = 'author={a}, title={t}, year=2020, howpublished={h}';
 
 describe('diagnostics', () => {
   test.each([
-    ['clean article', `@article{k, journal={j}, pages={1--2}, volume=1, ${MISC}}`, []],
+    [
+      'clean article',
+      `@article{k, journal={j}, pages={1--2}, volume=1, author={a}, title={t}, year=2020}`,
+      [],
+    ],
     ['clean misc', `@misc{k, ${MISC}}`, []],
     ['non-entry blocks', 'text\n@string{a="b"}\n@comment{c}\n@preamble{"p"}', []],
     ['NO_KEY', `@misc{, ${MISC}}`, [['NO_KEY', 'error', '', 6]]],
     ['NOT_LOWER_CASE entry', `@Misc{k, ${MISC}}`, [['NOT_LOWER_CASE', 'warning', '@Misc', 0]]],
     [
       'NOT_LOWER_CASE field',
-      '@misc{k, Author={a}, title={t}, year=2020}',
+      '@misc{k, Author={a}, title={t}, year=2020, howpublished={h}}',
       [['NOT_LOWER_CASE', 'warning', 'Author', 9]],
     ],
     [
       'DUPLICATED_KEY',
       `@misc{k, ${MISC}}\n@misc{k, ${MISC}}`,
-      [['DUPLICATED_KEY', 'error', 'k', 49]],
+      [['DUPLICATED_KEY', 'error', 'k', 67]],
     ],
     [
       'DUPLICATED_KEY after whitespace',
       `@misc{kk, ${MISC}}\n@misc{ kk, ${MISC}}`,
-      [['DUPLICATED_KEY', 'error', 'kk', 51]],
+      [['DUPLICATED_KEY', 'error', 'kk', 69]],
     ],
     [
       'DUPLICATED_FIELD, ignoring case',
       `@misc{k, ${MISC}, YEAR=2021}`,
       [
         ['DUPLICATED_FIELD', 'error', 'year', 32],
-        ['NOT_LOWER_CASE', 'warning', 'YEAR', 43],
-        ['DUPLICATED_FIELD', 'error', 'YEAR', 43],
+        ['NOT_LOWER_CASE', 'warning', 'YEAR', 61],
+        ['DUPLICATED_FIELD', 'error', 'YEAR', 61],
       ],
     ],
     [
@@ -54,21 +58,25 @@ describe('diagnostics', () => {
       '@online{k, title={t}}',
       [['UNKNOWN_ENTRY', 'error', '@online', 0]],
     ],
-    ['UNKNOWN_FIELD', `@misc{k, ${MISC}, foo={d}}`, [['UNKNOWN_FIELD', 'error', 'foo', 43]]],
-    ['NOT_REQUIRED', `@misc{k, ${MISC}, note={n}}`, [['NOT_REQUIRED', 'info', 'note', 43]]],
+    ['UNKNOWN_FIELD', `@misc{k, ${MISC}, foo={d}}`, [['UNKNOWN_FIELD', 'error', 'foo', 61]]],
+    ['NOT_REQUIRED', `@misc{k, ${MISC}, note={n}}`, [['NOT_REQUIRED', 'info', 'note', 61]]],
     [
       'VALIDATION_ERROR',
-      '@misc{k, author={a}, title={t}, year={20}}',
+      '@misc{k, author={a}, title={t}, year={20}, howpublished={h}}',
       [['VALIDATION_ERROR', 'error', 'year', 32]],
     ],
-    ['MISSING_FIELD', '@misc{k, author={a}, year=2020}', [['MISSING_FIELD', 'error', '@misc', 0]]],
+    [
+      'MISSING_FIELD',
+      '@misc{k, author={a}, year=2020, howpublished={h}}',
+      [['MISSING_FIELD', 'error', '@misc', 0]],
+    ],
   ])('%s', (_, input, expected) => {
     expect(run(input)).toEqual(expected);
   });
 
   test('messages and actions', () => {
     const [missing, unknown] = lint(
-      generateAST('@misc{k, author={a}, year=2020, foo={d}}'),
+      generateAST('@misc{k, author={a}, year=2020, howpublished={h}, foo={d}}'),
       DEFAULT.entries
     );
     expect(missing.message).toBe('Entry missing required field(s) "title"');
@@ -78,19 +86,57 @@ describe('diagnostics', () => {
   });
 });
 
-test.each([
-  'abstract',
-  'archiveprefix',
-  'doi',
-  'eprint',
-  'isbn',
-  'issn',
-  'keywords',
-  'primaryclass',
-  'url',
-  'urldate',
-])('%s is a known field', (field) => {
-  expect(run(`@misc{k, ${MISC}, ${field}={x}}`)).toEqual([['NOT_REQUIRED', 'info', field, 43]]);
+test.each(['abstract', 'archiveprefix', 'isbn', 'issn', 'keywords', 'primaryclass', 'urldate'])(
+  '%s is a known field',
+  (field) => {
+    expect(run(`@misc{k, ${MISC}, ${field}={x}}`)).toEqual([['NOT_REQUIRED', 'info', field, 61]]);
+  }
+);
+
+describe('default rules', () => {
+  const PAPER = 'author={a}, title={t}, booktitle={b}, year=2020, pages={1--2}';
+  const BOOK = 'author={a}, title={t}, publisher={p}, year=2020';
+
+  test.each([
+    ['inproceedings', PAPER],
+    ['conference', PAPER],
+    ['proceedings', 'title={t}, year=2020'],
+    ['book', BOOK],
+    ['inbook', `${BOOK}, chapter=1`],
+    ['manual', 'title={t}, year=2020, author={a}'],
+    ['manual', 'title={t}, year=2020, organization={o}'],
+    ['misc', 'author={a}, title={t}, year=2020, howpublished={h}'],
+    ['misc', 'author={a}, title={t}, year=2020, eprint={e}'],
+    ['misc', 'author={a}, title={t}, year=2020, doi={d}'],
+    ['misc', 'author={a}, title={t}, year=2020, url={u}'],
+  ])('@%s{%s} is complete', (type, fields) => {
+    expect(run(`@${type}{k, ${fields}}`)).toEqual([]);
+  });
+
+  test.each([
+    ['@misc{k, author={a}, title={t}, year=2020}', '"howpublished" or "eprint" or "doi" or "url"'],
+    ['@manual{k, title={t}, year=2020}', '"author" or "organization"'],
+  ])('%s needs %s', (input, names) => {
+    expect(lint(generateAST(input), DEFAULT.entries).map((d) => d.message)).toEqual([
+      `Entry missing required field(s) ${names}`,
+    ]);
+  });
+
+  test.each([
+    ['article', 'number'],
+    ...['inproceedings', 'conference', 'proceedings'].map((t) => [t, 'volume number series']),
+    ...['book', 'inbook', 'incollection'].map((t) => [t, 'edition volume number series']),
+    ['techreport', 'number'],
+    ...DEFAULT.entries.map(({ entry }) => [entry, 'doi eprint']),
+  ])('@%s may have %s', (type, names) => {
+    const fields = names.split(' ').map((name) => `${name}={1}`);
+    const types = run(`@${type}{k, ${fields}}`).map(([type]) => type);
+    expect(types).not.toContain('NOT_REQUIRED');
+  });
+
+  test('url is only expected in @misc', () => {
+    expect(run('@article{k, url={u}}')).toContainEqual(['NOT_REQUIRED', 'info', 'url', 12]);
+  });
 });
 
 describe('remove action', () => {
@@ -158,7 +204,7 @@ describe('"a or b" required fields', () => {
 
 describe('empty values', () => {
   test.each(['year={}', 'year={  }', 'year=""', 'year'])('%s is a missing field', (year) => {
-    expect(run(`@misc{k, author={a}, title={t}, ${year}}`)).toEqual([
+    expect(run(`@misc{k, author={a}, title={t}, ${year}, howpublished={h}}`)).toEqual([
       ['MISSING_FIELD', 'error', '@misc', 0],
     ]);
   });

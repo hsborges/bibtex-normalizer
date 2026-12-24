@@ -37,43 +37,35 @@ export const DEFAULT: BibtexNormalizerConfig = {
           requiredFields: entry.requiredFields.concat(['pages', 'volume']),
         };
 
-      case 'book':
-      case 'inbook':
-        return {
-          ...entry,
-          requiredFields: entry.requiredFields.concat(['edition']),
-        };
-
       case 'booklet':
-      case 'manual':
         return {
           ...entry,
           requiredFields: entry.requiredFields.concat(['author', 'year']),
         };
 
+      case 'manual':
+        return {
+          ...entry,
+          requiredFields: entry.requiredFields.concat([['author', 'organization'], 'year']),
+        };
+
+      case 'conference':
       case 'incollection':
+      case 'inproceedings':
         return {
           ...entry,
           requiredFields: entry.requiredFields.concat(['pages']),
         };
 
-      case 'conference':
-      case 'inproceedings':
-        return {
-          ...entry,
-          requiredFields: entry.requiredFields.concat([['volume', 'number'], 'pages']),
-        };
-
       case 'misc':
         return {
           ...entry,
-          requiredFields: entry.requiredFields.concat(['year', 'title', 'author']),
-        };
-
-      case 'proceedings':
-        return {
-          ...entry,
-          requiredFields: entry.requiredFields.concat([['volume', 'number']]),
+          requiredFields: entry.requiredFields.concat([
+            'year',
+            'title',
+            'author',
+            ['howpublished', 'eprint', 'doi', 'url'],
+          ]),
         };
 
       case 'unpublished':

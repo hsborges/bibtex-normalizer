@@ -10,7 +10,7 @@ import { loadConfig, saveConfig } from './ConfigStorage';
 export type BibtexEntryConfig = {
   entry: BibtexEntryType;
   normalize: boolean;
-  requiredFields: Array<BibtexFieldType | [BibtexFieldType, BibtexFieldType]>;
+  requiredFields: Array<BibtexFieldType | BibtexFieldType[]>;
   validators: Record<BibtexFieldType, RegExp>;
 };
 

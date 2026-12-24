@@ -5,10 +5,11 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
 import { main } from './main';
 
-const MESSY = '@Misc{k, title={GitHub}, author={Ana Lima},\n year={2020}}\n';
+const MESSY = '@Misc{k, title={GitHub}, author={Ana Lima},\n year={2020}, howpublished={Zenodo}}\n';
 const CLEAN = `@misc {k,
   author       = { Lima, Ana },
   title        = { {GitHub} },
+  howpublished = { Zenodo },
   year         = 2020
 }
 `;
@@ -92,7 +93,7 @@ test('--check fails on errors that normalizing does not fix', () => {
   expect(main(['--check', file])).toBe(1);
   expect(stderr).toBe(
     `${file}:1:1: error: Entry missing required field(s) "year"\n` +
-      `${file}:4:3: error: Unknown BibTeX field\n`
+      `${file}:5:3: error: Unknown BibTeX field\n`
   );
 });
 

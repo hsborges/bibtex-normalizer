@@ -56,8 +56,11 @@ export type BibtexEntryType =
 export type BibtexEntryDefinition = {
   name: BibtexEntryType;
   description?: string;
-  requiredFields: (BibtexFieldType | [BibtexFieldType, BibtexFieldType])[];
-  optionalFields?: (BibtexFieldType | [BibtexFieldType, BibtexFieldType])[];
+  /** In a group, such as ['author', 'editor'], any of the fields is enough */
+  requiredFields: (BibtexFieldType | BibtexFieldType[])[];
+  optionalFields?: (BibtexFieldType | BibtexFieldType[])[];
+  /** Fields that are not asked for, but neither reported nor removed when present */
+  keptFields?: BibtexFieldType[];
 };
 
 export type BibtexFieldDefinition = {

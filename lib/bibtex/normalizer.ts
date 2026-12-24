@@ -6,6 +6,7 @@ import { flatten } from 'lodash';
 import type { BibtexNormalizerConfig } from '../../providers/ConfigProvider';
 import type { BibtexEntryType, BibtexFieldType } from './definitions';
 import * as BibtexEntries from './entries';
+import { isKeptField } from './kept-fields';
 import { formatNames, protectNames } from './names';
 import {
   BlockNode,
@@ -76,10 +77,7 @@ export default function normalize(node: Node, config?: BibtexNormalizerConfig): 
         );
         if (!entryConfig?.normalize) return true;
 
-        // Without crossref, the entry would lose the fields it inherits.
-        return ['crossref', ...flatten(entryConfig.requiredFields)].includes(
-          field.name.trim().toLowerCase()
-        );
+        return isKeptField(entryConfig, field.name.trim().toLowerCase());
       })
       .map(
         (field) =>

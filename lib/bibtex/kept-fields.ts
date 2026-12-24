@@ -1,0 +1,14 @@
+import { capitalize, flatten } from 'lodash';
+
+import type { BibtexEntryConfig } from '../../providers/ConfigProvider';
+import type { BibtexEntryDefinition } from './definitions';
+import * as BibtexEntries from './entries';
+
+// Without crossref, the entry would lose the fields it inherits.
+const KEPT_IN_ALL = ['crossref', 'doi', 'eprint'];
+
+/** Whether the field is required by the rules of its entry, or worth keeping when it is there */
+export function isKeptField(rules: BibtexEntryConfig, name: string): boolean {
+  const { keptFields = [] }: BibtexEntryDefinition = BibtexEntries[capitalize(rules.entry)];
+  return [...KEPT_IN_ALL, ...keptFields, ...flatten(rules.requiredFields)].includes(name);
+}
