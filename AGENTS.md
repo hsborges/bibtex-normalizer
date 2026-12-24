@@ -28,7 +28,7 @@ Data flow, wired together in `pages/editor/index.tsx`:
 State lives in two React contexts, mounted in `pages/_app.tsx`:
 
 - `providers/ConfigProvider.tsx`: normalizer options and per-entry rules. `ConfigStorage.ts` saves them in localStorage under `BN_NORMALIZER_CONFIG_V2`, leaving out entries equal to `DEFAULT` so that they follow future defaults.
-- `providers/SessionProvider.tsx`: the editor text, saved in sessionStorage under `BN_EDITOR_CONTENT` when the page is hidden, and access to the entry cache. The cache holds the entries seen on Normalize under `BN_ENTRY:<citation key>`; entries sharing a key are told apart by title or, without one, by their other fields.
+- `providers/SessionProvider.tsx`: the editor text and the name of the opened file, saved in sessionStorage under `BN_EDITOR_CONTENT` and `BN_EDITOR_FILE_NAME` when the page is hidden, and access to the entry cache. The cache holds the entries seen on Normalize under `BN_ENTRY:<citation key>`; entries sharing a key are told apart by title or, without one, by their other fields.
 
 `lib/bibtex/entries.ts` and `fields.ts` are the source of truth for known types, required and optional fields, and validators. `providers/ConfigProfiles.tsx` builds the config from them: `MINIMAL` uses the definitions as they are, and `DEFAULT` (the one in use) adds more required fields for some entries.
 

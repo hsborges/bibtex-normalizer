@@ -34,6 +34,7 @@ import {
   type RootNode,
 } from '../../lib/bibtex/parser';
 import { restoreFields } from '../../lib/entry-cache';
+import { downloadName } from '../../lib/file-name';
 import * as gtag from '../../lib/gtag';
 import { syntaxErrorDiagnostic, syntaxErrorTitle } from '../../lib/syntax-error';
 import ConfigContext from '../../providers/ConfigProvider';
@@ -202,7 +203,8 @@ const bibtexLanguage = StreamLanguage.define(simpleMode(bibtexSyntaxHighlight));
 
 export default function SettingComponent() {
   const { config } = useContext(ConfigContext);
-  const { content, updateContent, updateEntry, findEntry } = useContext(SessionContext);
+  const { content, updateContent, fileName, updateFileName, updateEntry, findEntry } =
+    useContext(SessionContext);
 
   const ref = useRef<ReactCodeMirrorRef>(null);
   const normalizeButtonRef = useRef<HTMLButtonElement>(null);
@@ -223,12 +225,14 @@ export default function SettingComponent() {
   };
 
   /** Replaces the text of the editor and returns a function that brings the old one back */
-  const replaceContent = (insert: string) => {
+  // shortcut: Ctrl+Z brings back the text but not the file name, keep the name in the editor state if that matters.
+  const replaceContent = (insert: string, newFileName = fileName) => {
     const { view } = ref.current;
     const before = view.state.doc.toString();
     view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert } });
+    updateFileName(newFileName);
     return () => {
-      replaceContent(before);
+      replaceContent(before, fileName);
     };
   };
 
@@ -479,7 +483,7 @@ export default function SettingComponent() {
                   opened: true,
                   title: 'Opened',
                   description: 'The file replaced\nthe previous content',
-                  undo: replaceContent(text),
+                  undo: replaceContent(text, file.name),
                 });
               }}
             >
@@ -533,7 +537,7 @@ export default function SettingComponent() {
                   endings: 'transparent',
                 });
                 element.href = URL.createObjectURL(file);
-                element.download = 'references.bib';
+                element.download = downloadName(fileName);
                 document.body.appendChild(element);
                 element.click();
                 element.remove();
@@ -554,7 +558,7 @@ export default function SettingComponent() {
               bordered
               color="warning"
               onClick={() => {
-                const undo = replaceContent('');
+                const undo = replaceContent('', '');
 
                 gtag.event({
                   action: 'editor_clear',

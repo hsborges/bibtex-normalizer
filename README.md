@@ -55,7 +55,7 @@ After:
 1. Open the [app](https://hsborges.github.io/bibtex-normalizer) and choose or drop a `.bib` file, or paste your references into the [editor](https://hsborges.github.io/bibtex-normalizer/editor).
 2. Review the problems marked in the editor. Hover over a mark to see its description, or click the issue counts to list them all.
 3. Click **Normalize**, then fix what is left by hand.
-4. **Copy** the result or **Download** it as a `.bib` file.
+4. **Copy** the result or **Download** it as a `.bib` file, named after the file you opened (`refs.bib` becomes `refs-normalized.bib`).
 
 Use **Settings** to change the rules. They are saved in your browser.
 
