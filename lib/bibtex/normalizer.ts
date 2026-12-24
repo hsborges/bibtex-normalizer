@@ -119,7 +119,7 @@ export default function normalize(node: Node, config?: BibtexNormalizerConfig): 
     if (part.type === 'literal') {
       // Macro names cannot start with a digit, so 12 and 1--10 are values, not @string references.
       const isMacro = !/^\d[^{"#]*$/.test(fieldValue);
-      return isMacro || !config?.normalizer.useBraces ? fieldValue : `{ ${fieldValue} }`;
+      if (isMacro || !config?.normalizer.useBraces) return fieldValue;
     }
 
     if (fieldName === 'title' && config?.normalizer.preserveNames.enabled) {

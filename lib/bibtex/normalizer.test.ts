@@ -208,3 +208,9 @@ test.each([
   expect(run(input)).toBe(output);
   expect(run(output)).toBe(output);
 });
+
+test('a number used as title is protected on the first run', () => {
+  const options = { preserveNames: { enabled: true, names: ['1984'] } };
+  expect(value('title = 1984', options)).toBe('{ {1984} }');
+  expect(value('title = { {1984} }', options)).toBe('{ {1984} }');
+});
