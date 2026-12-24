@@ -141,6 +141,20 @@ describe('"a or b" required fields', () => {
   });
 });
 
+describe('empty values', () => {
+  test.each(['year={}', 'year={  }', 'year=""', 'year'])('%s is a missing field', (year) => {
+    expect(run(`@misc{k, author={a}, title={t}, ${year}}`)).toEqual([
+      ['MISSING_FIELD', 'error', '@misc', 0],
+    ]);
+  });
+
+  test('do not count for "a or b" fields, unless the other one is filled', () => {
+    const book = (names: string) => `@book{k, ${names}, title={t}, publisher={p}, year=2020}`;
+    expect(run(book('author={}, editor={}'), MINIMAL.entries)).toHaveLength(1);
+    expect(run(book('author={}, editor={e}'), MINIMAL.entries)).toEqual([]);
+  });
+});
+
 describe('validators', () => {
   test.each([
     ['year', '2020', true],

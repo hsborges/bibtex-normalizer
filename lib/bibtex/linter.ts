@@ -3,7 +3,7 @@
  */
 
 import type { Action, Diagnostic } from '@codemirror/lint';
-import { capitalize, flatten, intersection } from 'lodash';
+import { capitalize, flatten } from 'lodash';
 
 import type { BibtexEntryConfig } from '../../providers/ConfigProvider';
 import type { BibtexFieldType } from './definitions';
@@ -33,6 +33,9 @@ function fieldRange(text: string, from: number): { from: number; to: number } | 
     to: from + text.slice(from, end).trimEnd().length,
   };
 }
+
+const fieldValue = (entry: EntryNode, name: string): string | undefined =>
+  entry.fields.find((f) => f.name.trim().toLowerCase() === name)?.value.toString();
 
 const Actions = {
   TO_LOWER_CASE: {
@@ -106,6 +109,7 @@ export default function lint(node: Node, config?: BibtexEntryConfig[]): Array<Ex
         }
 
         if (node.block instanceof EntryNode) {
+          const entry = node.block;
           const data: BibtexEntryConfig | undefined = config.find(
             (ec) => ec.entry === node.command.trim().toLowerCase()
           );
@@ -113,12 +117,7 @@ export default function lint(node: Node, config?: BibtexEntryConfig[]): Array<Ex
           for (const requiredField of data?.requiredFields ?? []) {
             const rfArray = typeof requiredField === 'string' ? [requiredField] : requiredField;
 
-            if (
-              intersection(
-                node.block.fields.map((f) => f.name.trim().toLowerCase()),
-                rfArray
-              ).length === 0
-            ) {
+            if (!rfArray.some((name) => fieldValue(entry, name))) {
               diagnostic.push({
                 ...pos,
                 message: `Entry missing required field(s) ${rfArray
@@ -216,7 +215,8 @@ export default function lint(node: Node, config?: BibtexEntryConfig[]): Array<Ex
 
       if (data?.validators) {
         const validator = data.validators?.[normalizedFieldName];
-        if (validator && !validator.test(node.value.toString())) {
+        const value = node.value.toString();
+        if (value && validator && !validator.test(value)) {
           diagnostic.push({
             from: node.init,
             to: node.init + node.name.length,
