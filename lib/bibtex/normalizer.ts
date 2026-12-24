@@ -108,7 +108,7 @@ export default function normalize(node: Node, config?: BibtexNormalizerConfig): 
     let fieldValue = part.value.trim();
 
     // Longer names without delimiters, such as sept, may be defined by @string, even in another file.
-    if (fieldName === 'month' && (part.type !== 'literal' || fieldValue.length <= 3)) {
+    if (fieldName === 'month' && (part.type !== 'literal' || /^(\d+|.{3})$/.test(fieldValue))) {
       const month = monthMacro(fieldValue);
       if (month) return month;
     }

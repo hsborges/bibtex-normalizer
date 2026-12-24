@@ -46,7 +46,7 @@ After:
 - **Linting as you type**: reports missing required fields, unknown entry types and fields, duplicated keys and fields, and invalid values.
 - **Missing fields from the web** (only when you ask): searches [Crossref](https://www.crossref.org) for the required fields that an entry does not have.
 - **Consistent formatting**: aligns and sorts fields, puts entry and field names in lowercase and replaces quotes with braces.
-- **Author names**: rewrites them as `Last, First`.
+- **Author and editor names**: rewrites them as `Last, First`.
 - **Proper names in titles**: wraps names such as `GitHub` in braces, so that BibTeX styles keep their capitalization. You choose the list of names.
 - **Field cleanup**: removes the fields that are not required for the entry type, such as `abstract`, `keywords` and `file`, but keeps useful ones such as `doi`, `eprint` and the `number` of an article. You can turn it off in **Settings**.
 - **Custom rules**: sets the required fields and the validation patterns of each entry type.

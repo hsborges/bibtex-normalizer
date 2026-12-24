@@ -22,7 +22,8 @@ export function monthMacro(text: string): string | undefined {
   ];
 }
 
-export const writeDashes = (pages: string) => pages.replace(/\s*[-–—]+\s*/g, '--');
+// The lookbehind keeps long runs of spaces from being searched again from each of them.
+export const writeDashes = (pages: string) => pages.replace(/(?:(?<!\s)\s+)?[-–—]+\s*/g, '--');
 
 /** Writes the ranges with "--", unless the dashes may be part of the page numbers, as in A-1 */
 export const formatPages = (pages: string) => (PAGE_LIST.test(pages) ? writeDashes(pages) : pages);

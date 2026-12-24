@@ -181,6 +181,7 @@ test.each([
   ['month={may}', 'may'],
   ['month=DEC', 'dec'],
   ['month=1', 'jan'],
+  ['month=0001', 'jan'],
   ['month={ 09 }', 'sep'],
   ['month={12}', 'dec'],
   ['month={13}', '13'],
@@ -281,6 +282,13 @@ test.each([
   const output = `@misc {k,\n  note         = ${expected}\n}`;
   expect(run(input)).toBe(output);
   expect(run(output)).toBe(output);
+});
+
+test('a long run of spaces in the pages does not take long', () => {
+  const pages = `1${' '.repeat(100_000)}, 2`;
+  const start = performance.now();
+  expect(value(`pages={${pages}}`)).toBe(`{ ${pages} }`);
+  expect(performance.now() - start).toBeLessThan(1000);
 });
 
 test('a number used as title is protected on the first run', () => {
