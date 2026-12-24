@@ -2,6 +2,20 @@
 
 All notable changes to this project will be documented in this file. See [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) for commit guidelines.
 
+## [3.3.0](https://github.com/hsborges/bibtex-normalizer/compare/v3.2.0...v3.3.0) (2026-12-24)
+
+### Features
+
+* find missing fields on Crossref ([58045d1](https://github.com/hsborges/bibtex-normalizer/commit/58045d123ebb6506850ae53a8b9b90ec83c9fd1c))
+* remove unnecessary fields by default ([0bc6167](https://github.com/hsborges/bibtex-normalizer/commit/0bc6167cda0ea08fe17461b0e85dc021c560d70e))
+* require by default only the fields that identify a work ([3ed0fbe](https://github.com/hsborges/bibtex-normalizer/commit/3ed0fbeede770eb3b688acf1fd869c3e3866a646))
+
+### Bug Fixes
+
+* keep the archive of an eprint ([aff384e](https://github.com/hsborges/bibtex-normalizer/commit/aff384e45311cfa70723cc2971c0ac4e3767f82a))
+* match works by whole names and add cached fields on search ([2288ab8](https://github.com/hsborges/bibtex-normalizer/commit/2288ab8e8c6f5ef492b92716f208231e972227d1))
+* wrap long field groups in the settings on small screens ([40fb9f9](https://github.com/hsborges/bibtex-normalizer/commit/40fb9f9a597a3b74c53a9a145e1a5ce499c28fbf))
+
 ## [3.2.0](https://github.com/hsborges/bibtex-normalizer/compare/v3.1.0...v3.2.0) (2026-12-24)
 
 ### Features
