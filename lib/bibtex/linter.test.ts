@@ -155,6 +155,53 @@ describe('empty values', () => {
   });
 });
 
+describe('crossref', () => {
+  const PARENT = '@proceedings{Conf, title={P}, year=2020}';
+  const missing = (input: string) =>
+    lint(generateAST(input), MINIMAL.entries)
+      .filter((d) => d.type === 'MISSING_FIELD')
+      .map((d) => d.message.replace('Entry missing required field(s) ', ''));
+
+  test.each([
+    [
+      'inherits year, and booktitle from title',
+      `@inproceedings{k, author={a}, title={t}, crossref={conf}}\n${PARENT}`,
+      [],
+    ],
+    [
+      'still reports what neither entry has',
+      `@inproceedings{k, title={t}, crossref={Conf}}\n${PARENT}`,
+      ['"author"'],
+    ],
+    [
+      'does not inherit a field that is present but empty',
+      `@inproceedings{k, author={a}, title={t}, year={}, crossref={Conf}}\n${PARENT}`,
+      ['"year"'],
+    ],
+    [
+      'does not inherit empty values',
+      '@inproceedings{k, author={a}, title={t}, crossref={p}}\n@misc{p, title={}, year=2020}',
+      ['"booktitle"'],
+    ],
+    [
+      'uses the first of the entries sharing the key',
+      `@inproceedings{k, author={a}, title={t}, crossref={Conf}}\n${PARENT}\n@misc{Conf}`,
+      [],
+    ],
+    [
+      'unknown parent',
+      '@inproceedings{k, author={a}, title={t}, crossref={x}}',
+      ['"booktitle"', '"year"'],
+    ],
+  ])('%s', (_, input, expected) => {
+    expect(missing(input)).toEqual(expected);
+  });
+
+  test('is never reported as not required', () => {
+    expect(run(`@misc{k, ${MISC}, crossref={x}}`)).toEqual([]);
+  });
+});
+
 describe('validators', () => {
   test.each([
     ['year', '2020', true],

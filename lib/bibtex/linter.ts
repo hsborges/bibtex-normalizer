@@ -78,6 +78,25 @@ export default function lint(node: Node, config?: BibtexEntryConfig[]): Array<Ex
   const keys: Set<string> = new Set();
   const diagnostic: Array<ExtendedDiagnostic> = [];
 
+  const entriesByKey = new Map<string, EntryNode>();
+  for (const child of node instanceof RootNode ? node.children : []) {
+    if (!(child instanceof BlockNode && child.block instanceof EntryNode)) continue;
+    const key = child.block.key?.toLowerCase();
+    if (!entriesByKey.has(key)) entriesByKey.set(key, child.block);
+  }
+
+  /** Value of a field, inherited from the crossref entry when the entry does not have it */
+  const resolveField = (entry: EntryNode, name: string): string | undefined => {
+    const crossref = fieldValue(entry, 'crossref');
+    const parent = crossref && entriesByKey.get(crossref.toLowerCase());
+    if (!parent) return fieldValue(entry, name);
+    return (
+      fieldValue(entry, name) ??
+      fieldValue(parent, name) ??
+      (name === 'booktitle' ? fieldValue(parent, 'title') : undefined)
+    );
+  };
+
   (function validate(node: Node): void {
     const additionalEntries = ['string', 'comment', 'preamble'];
     if (node instanceof RootNode) node.children.forEach(validate);
@@ -117,7 +136,7 @@ export default function lint(node: Node, config?: BibtexEntryConfig[]): Array<Ex
           for (const requiredField of data?.requiredFields ?? []) {
             const rfArray = typeof requiredField === 'string' ? [requiredField] : requiredField;
 
-            if (!rfArray.some((name) => fieldValue(entry, name))) {
+            if (!rfArray.some((name) => resolveField(entry, name))) {
               diagnostic.push({
                 ...pos,
                 message: `Entry missing required field(s) ${rfArray
@@ -201,7 +220,11 @@ export default function lint(node: Node, config?: BibtexEntryConfig[]): Array<Ex
           });
         }
 
-        if (data?.normalize && !flatten(data.requiredFields).includes(normalizedFieldName)) {
+        if (
+          data?.normalize &&
+          normalizedFieldName !== 'crossref' &&
+          !flatten(data.requiredFields).includes(normalizedFieldName)
+        ) {
           diagnostic.push({
             ...pos,
             message: `Field "${node.name.trim()}" is not mandatory on @${node.parent.parent.command.toLocaleLowerCase()}`,
