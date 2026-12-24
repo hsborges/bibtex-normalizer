@@ -36,7 +36,11 @@ import {
 import { restoreFields } from '../../lib/entry-cache';
 import { downloadName } from '../../lib/file-name';
 import * as gtag from '../../lib/gtag';
-import { syntaxErrorDiagnostic, syntaxErrorTitle } from '../../lib/syntax-error';
+import {
+  syntaxErrorDiagnostic,
+  syntaxErrorMessage,
+  syntaxErrorTitle,
+} from '../../lib/syntax-error';
 import ConfigContext from '../../providers/ConfigProvider';
 import SessionContext from '../../providers/SessionProvider';
 import { styled } from '../../stitches.config';
@@ -404,7 +408,7 @@ export default function SettingComponent() {
                     opened: true,
                     failed: true,
                     title: 'Not normalized',
-                    description: syntaxErrorTitle(error),
+                    description: syntaxErrorMessage(error),
                   });
                   return;
                 }

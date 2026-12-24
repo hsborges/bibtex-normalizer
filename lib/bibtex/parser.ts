@@ -282,7 +282,8 @@ export function generateAST(input: string): RootNode {
           node = new FieldNode(i + 1, node);
         } else if (char === '=') {
           // no key, this is a field name
-          if (!node.key) {
+          // With a space inside, it is a key and a field name without the comma between them.
+          if (!node.key || /\s/.test(input.slice(node.init, i).trim())) {
             throw new BibTeXSyntaxError(input, node, i, line, column);
           }
           const field: FieldNode = new FieldNode(node.init, node, node.key);
