@@ -67,6 +67,23 @@ describe('restoreFields', () => {
     expect(values(entry)).toEqual(before);
   });
 
+  test('adds only one of the alternatives', () => {
+    const entry = parse('@misc{k, title={T}}');
+    restore(
+      entry,
+      [
+        ['author', 'editor'],
+        ['volume', 'number'],
+      ],
+      {
+        editor: '{E}',
+        author: '{A}',
+        number: '2',
+      }
+    );
+    expect(entry.fields.map((f) => f.name)).toEqual(['title', 'author', 'number']);
+  });
+
   test('skips cached values that do not parse', () => {
     const entry = parse('@misc{k, title={T}}');
     restore(entry, ['author', 'year'], { author: '}', year: '2020' });

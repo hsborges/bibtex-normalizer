@@ -2,7 +2,7 @@ import { BlockNode, EntryNode, type Node, RootNode } from './parser';
 
 export type FieldResolver = (entry: EntryNode, name: string) => string | undefined;
 
-const fieldValue = (entry: EntryNode, name: string): string | undefined =>
+export const fieldValue = (entry: EntryNode, name: string): string | undefined =>
   entry.fields.find((f) => f.name.trim().toLowerCase() === name)?.value.toString();
 
 /** Finds field values, inherited from the crossref entry when the entry does not have the field */
