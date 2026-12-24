@@ -51,7 +51,7 @@ const PanelTitle = styled('h1', {
   '@sm': { fontSize: '1.75em' },
 });
 
-const FeatureList = styled('ul', { listStyle: 'none', margin: 0, padding: 0 });
+const FeatureList = styled('ul', { listStyle: 'none', margin: 0, padding: 0, textAlign: 'left' });
 
 const FeatureItem = styled(
   (props: LiHTMLAttributes<HTMLLIElement>) => (
@@ -123,8 +123,8 @@ export default function Home() {
       func2(event);
     };
 
-  const openText = (text: string) => {
-    updateContent(text);
+  const openFile = async (file: File) => {
+    updateContent(await file.text());
     router.push({ pathname: '/editor' });
   };
 
@@ -150,19 +150,19 @@ export default function Home() {
               dragRef.current.classList.remove('hover');
           })}
           onDragOver={disable}
-          onDrop={composer(disable, async (event) => {
+          onDrop={composer(disable, (event) => {
             dragRef.current.classList.remove('hover');
             gtag.event({ action: 'file_drop', category: 'index' });
             const [file] = event.dataTransfer.files;
-            if (file) openText(await file.text());
+            if (file) openFile(file);
           })}
         >
           <FileButton
             size="large"
             onClick={() => gtag.event({ action: 'file_button_click', category: 'index' })}
-            onText={(text) => {
+            onFile={(file) => {
               gtag.event({ action: 'file_submission', category: 'index' });
-              openText(text);
+              openFile(file);
             }}
           >
             <IoCloudUploadOutline style={{ marginRight: 5 }} /> Choose a BibTeX file
