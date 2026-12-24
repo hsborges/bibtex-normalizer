@@ -26,6 +26,9 @@ describe('formatNames', () => {
     String.raw`Jan {\v S}{\'\i}p Nov{\'a}k -> Nov{\'a}k, Jan {\v S}{\'\i}p`,
     String.raw`Ole {\o}st Berg -> {\o}st Berg, Ole`,
     String.raw`Ole {\O}st Berg -> Berg, Ole {\O}st`,
+    String.raw`Jan {\O ystein} Berg -> Berg, Jan {\O ystein}`,
+    String.raw`Jan {\AA ke} {\L}ukasz Berg -> Berg, Jan {\AA ke} {\L}ukasz`,
+    String.raw`Jan {\o Ystein} Berg -> {\o Ystein} Berg, Jan`,
     String.raw`Juan Mu\~noz -> Mu\~noz, Juan`,
     'Ann {van} Dyke -> Dyke, Ann {van}',
   ])('accents: %s', (example) => {

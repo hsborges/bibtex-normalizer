@@ -24,7 +24,10 @@ function splitOutsideBraces(text: string, separator: RegExp): string[] {
 /** BibTeX reads the case from the first letter, skipping groups but not accents such as {\'E} */
 function startsLowercase(word: string): boolean {
   const accent = word.match(/^\{?\\([a-z]+|.)[\s{\\]*(\p{L}?)/iu);
-  return /^\P{L}*\p{Ll}/u.test(accent ? accent[2] || accent[1] : maskBraces(word));
+  if (!accent) return /^\P{L}*\p{Ll}/u.test(maskBraces(word));
+  // These commands are letters themselves, as in {\O ystein}; the others change the next letter.
+  const isLetter = /^(aa|AA|ae|AE|oe|OE|ss|[ijlLoO])$/.test(accent[1]);
+  return /^\P{L}*\p{Ll}/u.test(isLetter ? accent[1] : accent[2] || accent[1]);
 }
 
 function formatName(name: string): string {
