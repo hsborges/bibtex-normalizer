@@ -105,11 +105,11 @@ export default function SettingComponent() {
   return (
     <>
       <Head>
-        <title>Bibtex Normalizer - About</title>
+        <title>BibTeX Normalizer - About</title>
       </Head>
       <Grid>
         <div className="section">
-          Bibtex Normalizer is maintained by{' '}
+          BibTeX Normalizer is maintained by{' '}
           <abbr title="Laboratório de Desenvolvimento de Software">LEDES</abbr>, from Federal
           University of Mato Grosso do Sul, and{' '}
           <Link href="http://aserg.labsoft.dcc.ufmg.br/" target="_blank" rel="noreferrer">

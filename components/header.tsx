@@ -77,7 +77,7 @@ export default function HeaderComponemt(props: HTMLAttributes<HTMLDivElement>) {
     <Header {...props}>
       <Logo href="/">
         <IoBook />
-        <span>Bibtex-normalizer</span>
+        <span>BibTeX Normalizer</span>
       </Logo>
       <Menu>
         <MenuItem

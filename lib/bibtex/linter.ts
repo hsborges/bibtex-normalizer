@@ -37,7 +37,7 @@ function fieldRange(text: string, from: number): { from: number; to: number } | 
 
 const Actions = {
   TO_LOWER_CASE: {
-    name: 'toLowerCase',
+    name: 'Make lowercase',
     apply(view, from, to) {
       view.update([
         view.state.update({
@@ -51,7 +51,7 @@ const Actions = {
     },
   } as Action,
   REMOVE_FIELD: {
-    name: 'remove',
+    name: 'Remove',
     apply(view, from) {
       const changes = fieldRange(view.state.doc.toString(), from);
       if (changes) view.update([view.state.update({ changes })]);
@@ -91,7 +91,7 @@ export default function lint(node: Node, config?: BibtexEntryConfig[]): Array<Ex
       ) {
         diagnostic.push({
           ...pos,
-          message: `Unknown bibtex entry type "${node.command.trim()}"`,
+          message: `Unknown BibTeX entry type "${node.command.trim()}"`,
           severity: 'error',
           type: 'UNKNOWN_ENTRY',
           node,
@@ -100,7 +100,7 @@ export default function lint(node: Node, config?: BibtexEntryConfig[]): Array<Ex
         if (node.command.trim() !== node.command.trim().toLowerCase()) {
           diagnostic.push({
             ...pos,
-            message: 'Bibtex entries should be on lowercase letters',
+            message: 'BibTeX entries should be in lowercase letters',
             severity: 'warning',
             actions: [Actions.TO_LOWER_CASE],
             type: 'NOT_LOWER_CASE',
@@ -168,7 +168,7 @@ export default function lint(node: Node, config?: BibtexEntryConfig[]): Array<Ex
       if (!BibtexFields?.[capitalize(normalizedFieldName)]) {
         diagnostic.push({
           ...pos,
-          message: 'Unknown bibtex field',
+          message: 'Unknown BibTeX field',
           severity: 'error',
           type: 'UNKNOWN_FIELD',
           node,
@@ -178,7 +178,7 @@ export default function lint(node: Node, config?: BibtexEntryConfig[]): Array<Ex
         if (node.name.trim() !== normalizedFieldName) {
           diagnostic.push({
             ...pos,
-            message: 'Field names should on lowercase letters',
+            message: 'Field names should be in lowercase letters',
             severity: 'warning',
             actions: [Actions.TO_LOWER_CASE],
             type: 'NOT_LOWER_CASE',

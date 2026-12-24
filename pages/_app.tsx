@@ -45,11 +45,11 @@ export default function App({ Component, pageProps }: AppProps) {
       <Head>
         <link rel="shortcut icon" href={`${basePath}/favicon.ico`} type="image/x-icon" />
 
-        <title>Bibtex Normalizer</title>
-        <meta name="description" content="Normalize your bibtex references!" />
-        <meta property="og:title" content="Bibtex Normalizer" />
+        <title>BibTeX Normalizer</title>
+        <meta name="description" content="Normalize your BibTeX references!" />
+        <meta property="og:title" content="BibTeX Normalizer" />
         <meta property="og:url" content="https://hsborges.github.io/bibtex-normalizer" />
-        <meta property="og:description" content="Normalize your bibtex references!" />
+        <meta property="og:description" content="Normalize your BibTeX references!" />
         <meta
           property="og:image"
           content="https://hsborges.github.io/bibtex-normalizer/images/social_card_image.png"
