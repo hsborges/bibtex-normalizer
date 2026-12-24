@@ -180,8 +180,9 @@ export function generateAST(input: string): RootNode {
     if (char === '\n') {
       line++;
       column = 0;
+    } else {
+      column++;
     }
-    column++;
 
     switch (node.type) {
       case 'root': {

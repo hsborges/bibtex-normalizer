@@ -127,8 +127,8 @@ describe('BibTeXSyntaxError', () => {
     ['@misc{k, a[=1}', 'field', '[', 1, 11],
     ['@misc{k, a=}', 'concat', '}', 1, 12],
     ['@misc{k, a={x} y}', 'concat', 'y', 1, 16],
-    // Bug: columns are one too high after the first line (the real column is 6).
-    ['@misc{k,\n a="x}"}', 'quoted', '}', 2, 7],
+    ['@misc{k,\n a="x}"}', 'quoted', '}', 2, 6],
+    ['@misc{k,\n\n[', 'field', '[', 3, 1],
   ])('%j', (input, type, char, line, column) => {
     let error: BibTeXSyntaxError;
     try {
