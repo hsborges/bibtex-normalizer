@@ -18,7 +18,9 @@ npm ci
 npm run dev
 ```
 
-The app runs at http://localhost:3000. Before opening a pull request, run the same checks as the CI:
+The app runs at http://localhost:3000.
+
+Development follows [GitHub flow](https://docs.github.com/en/get-started/using-github/github-flow): `master` is protected, so create a branch and open a pull request. Before opening a pull request, run the same checks as the CI:
 
 ```bash
 npm run lint
@@ -27,9 +29,9 @@ npm test
 npm run build
 ```
 
-Commit messages follow [Conventional Commits](https://www.conventionalcommits.org). To release, run `npm run release`, which updates the version and the changelog and creates a tag; pushing the tag deploys the site to GitHub Pages.
+Commit messages follow [Conventional Commits](https://www.conventionalcommits.org). Pushing a tag deploys the site to GitHub Pages.
 
-See [AGENTS.md](AGENTS.md) for the architecture, conventions and known pitfalls.
+See [AGENTS.md](AGENTS.md) for the workflow, release steps, architecture, conventions and known pitfalls.
 
 ## Authors
 

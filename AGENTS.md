@@ -36,6 +36,20 @@ State lives in two React contexts, mounted in `pages/_app.tsx`:
 - To add an entry or field type, extend the union in `definitions.ts` and export a constant named like the type with only the first letter in upper case (`Mastersthesis`). The linter and the settings look it up by that name.
 - `optionalFields` also sets the order of fields in the normalized output.
 
+## Workflow
+
+Development follows [GitHub flow](https://docs.github.com/en/get-started/using-github/github-flow). A ruleset protects `master` for everyone, admins included: changes land only through a pull request with the `ci` check passing, and force pushes and deletion are blocked.
+
+1. Update `master` and create a branch from it, named `<type>/<short-description>` with a Conventional Commits type (`fix/crossref-booktitle`). Keep one concern per branch.
+2. Commit on the branch and open a pull request against `master`, with a Conventional Commits title and a description of what changed and why.
+3. Record review findings on the pull request before fixing them, and push the fixes to the same branch.
+4. Once `ci` passes and the review is settled, merge with a merge commit, so that the changelog sees each commit. GitHub then deletes the branch.
+
+`master` must always be releasable. To release:
+
+1. On a `chore/release` branch, run `npm run release`. It bumps the version, updates `CHANGELOG.md` and commits, without creating a tag. Merge it through a pull request like any other change.
+2. After the merge, tag the release commit, not the merge commit: `git tag -a v<version> -m "chore(release): <version>" <release commit>`, then `git push origin v<version>`. Changes merged while the release was open are then left for the next release and its changelog. Pushing any tag deploys to production (`.github/workflows/deploy-gh-pages.yml`), so never tag before the merge.
+
 ## Conventions
 
 - Commit messages follow Conventional Commits. A husky `commit-msg` hook runs commitlint; the changelog is generated from them.
@@ -61,7 +75,7 @@ State lives in two React contexts, mounted in `pages/_app.tsx`:
 
 - `npm run lint`, `npm run typecheck`, `npm test` and `npm run build` all pass.
 - UI changes are checked in a browser.
-- Do not push, tag or run `npm run release` unless asked. The release script bumps the version, updates `CHANGELOG.md`, commits and creates a tag, and pushing any tag deploys to production (`.github/workflows/deploy-gh-pages.yml`).
+- Do not push, merge, tag or run `npm run release` unless asked.
 
 <!-- BEGIN:nextjs-agent-rules -->
 
