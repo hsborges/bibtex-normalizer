@@ -5,7 +5,6 @@ import { capitalize, flatten, isEqual } from 'lodash';
 import {
   type HTMLAttributes,
   type HTMLProps,
-  useCallback,
   useContext,
   useEffect,
   useMemo,
@@ -162,17 +161,24 @@ const RegExpInput = styled(
 
     const regexRef = useRef<HTMLInputElement>(null);
     const flagsRef = useRef<HTMLInputElement>(null);
+    const typedRegExp = useRef<RegExp>(undefined);
 
     useEffect(() => {
+      // Rewriting what the user has just typed would move the caret.
+      if (regexp !== undefined && regexp === typedRegExp.current) return;
       regexRef.current.value = regexp?.source || '';
       flagsRef.current.value = regexp?.flags || '';
     }, [regexp]);
 
-    const callback = useCallback(() => {
-      const value = regexRef.current?.value?.trim();
-      const flags = flagsRef.current?.value?.trim();
-      if (onRegExpChange) onRegExpChange(value ? new RegExp(value, flags) : null);
-    }, [regexRef, flagsRef, onRegExpChange]);
+    const applyTyped = () => {
+      const value = regexRef.current.value.trim();
+      try {
+        typedRegExp.current = value ? new RegExp(value, flagsRef.current.value.trim()) : null;
+      } catch {
+        return; // Still incomplete, such as an open group.
+      }
+      onRegExpChange?.(typedRegExp.current);
+    };
 
     return (
       <span {...otherProps}>
@@ -182,11 +188,7 @@ const RegExpInput = styled(
           disabled={disabled}
           type="text"
           placeholder="regex"
-          onChange={() => {
-            try {
-              callback();
-            } catch {}
-          }}
+          onChange={applyTyped}
         />
         /
         <input
@@ -194,14 +196,7 @@ const RegExpInput = styled(
           disabled={disabled}
           type="text"
           placeholder="flags"
-          onChange={(event) => {
-            const accept = /^[gimuy]$/i;
-            if (!accept.test(event.target?.value)) {
-              try {
-                callback();
-              } catch {}
-            }
-          }}
+          onChange={applyTyped}
         />
       </span>
     );
@@ -360,6 +355,7 @@ const EntriesSettings = styled(
                   />
                   using the pattern
                   <RegExpInput
+                    key={`${entry.name}.${field}`}
                     disabled={!selectedEntry?.normalize}
                     regexp={selectedEntry?.validators?.[field]}
                     onRegExpChange={(regexp) => {
