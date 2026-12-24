@@ -1,6 +1,69 @@
 # Changelog
 
-All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
+All notable changes to this project will be documented in this file. See [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) for commit guidelines.
+
+## [3.0.0](https://github.com/hsborges/bibtex-normalizer/compare/v2.4.1...v3.0.0) (2026-12-24)
+
+### ⚠ BREAKING CHANGES
+
+* upgrade to Next 16, React 19 and TypeScript 7
+
+### build
+
+* upgrade to Next 16, React 19 and TypeScript 7 ([079245e](https://github.com/hsborges/bibtex-normalizer/commit/079245e2262944bd9499aec1590b9bb219949d84))
+
+### Features
+
+* show progress in the editor tour ([a977d80](https://github.com/hsborges/bibtex-normalizer/commit/a977d80ac515c91a624673f56e96c8d1c615c91f))
+
+### Bug Fixes
+
+* accept fields inherited through crossref ([9d0e899](https://github.com/hsborges/bibtex-normalizer/commit/9d0e899043b9505f2be18d76d439ed1d76bcacc8))
+* accept more valid page and month formats ([1bdea79](https://github.com/hsborges/bibtex-normalizer/commit/1bdea798844467c44d299b00393866e2b0baed4d))
+* apply single regular expression flags ([5f1036e](https://github.com/hsborges/bibtex-normalizer/commit/5f1036e7fdc629daea0b6bae764e9a6c1e98db16))
+* clear the flags and the stored value with the validator pattern ([75ad212](https://github.com/hsborges/bibtex-normalizer/commit/75ad21218bc365fa8ca40d2c75d6b41fea29b0c1))
+* close parenthesised entries that end in an unbraced value ([ca7f462](https://github.com/hsborges/bibtex-normalizer/commit/ca7f4626acb6517d81025ac92751285d8c649a92))
+* close unterminated values before caching them ([0b5ed11](https://github.com/hsborges/bibtex-normalizer/commit/0b5ed11da1213a5776ea272c7ab98ab74a6b7757))
+* complete fields without value or closing braces ([47d1859](https://github.com/hsborges/bibtex-normalizer/commit/47d185981c59f87879ebad9fa242d87a790ea577))
+* do not empty unknown entry types when removing fields ([d292478](https://github.com/hsborges/bibtex-normalizer/commit/d292478f16331e8d1ac2886768e95ad3d895c004))
+* do not match cached entries that share only the key ([8ada53d](https://github.com/hsborges/bibtex-normalizer/commit/8ada53da4a49d7594fd15859c7387fcd92ae438b))
+* do not reorder shared field definitions in settings ([f92f705](https://github.com/hsborges/bibtex-normalizer/commit/f92f705fafb64ac78aec13851db021d655208a3a))
+* do not restore inherited fields or fields of disabled entry types ([05eca2d](https://github.com/hsborges/bibtex-normalizer/commit/05eca2dc0ef02ffb76f63b3ab7cd0d71dc509f2b))
+* do not write "undefined" as a missing key ([1f7ee2d](https://github.com/hsborges/bibtex-normalizer/commit/1f7ee2d6adfda65a677aae6474f78944ba7c3c6f))
+* end [@string](https://github.com/string), [@preamble](https://github.com/preamble) and [@comment](https://github.com/comment) blocks at their own delimiter ([4574536](https://github.com/hsborges/bibtex-normalizer/commit/457453620c1daab97a16c2f0d569034595522a37))
+* format author names as "Last, First" ([95b5dfa](https://github.com/hsborges/bibtex-normalizer/commit/95b5dfa30ecc4a50c311cdd8180a0603d653e4ff))
+* handle self references and empty booktitles in crossref ([10dc091](https://github.com/hsborges/bibtex-normalizer/commit/10dc091b28f21c290fba86e8127977c7244f1bd3))
+* ignore corrupt entries in the cache ([232b420](https://github.com/hsborges/bibtex-normalizer/commit/232b4207c73f861acd3a745b5a105461d9ed014e))
+* ignore parentheses inside quotes in [@string](https://github.com/string) and [@preamble](https://github.com/preamble) ([cb144a2](https://github.com/hsborges/bibtex-normalizer/commit/cb144a2ebcf4ad6bbbcde3b380e57e378a7fbb8d))
+* keep "#" concatenations ([44e84b0](https://github.com/hsborges/bibtex-normalizer/commit/44e84b01b5615a61469ac3be0a9a80c9519ce9e4))
+* keep [@string](https://github.com/string) references unbraced ([02577a1](https://github.com/hsborges/bibtex-normalizer/commit/02577a1bfc032c2a87a6eaeab2a728644a040000))
+* keep delimiters on non-numeric month, year, volume and number ([8e40b37](https://github.com/hsborges/bibtex-normalizer/commit/8e40b37ccf0883d48385ed0470d2804085c80880))
+* keep normalizing when the session storage is full ([24db14f](https://github.com/hsborges/bibtex-normalizer/commit/24db14f1ece3aa4a474bb10426ee54586f4851fe))
+* keep settings after a reload ([afad08c](https://github.com/hsborges/bibtex-normalizer/commit/afad08c1c4b203e9c2c0639e69f85082b35f535a))
+* keep spaces while typing preserved names ([83bb6fc](https://github.com/hsborges/bibtex-normalizer/commit/83bb6fc067f6d2fd73cf9a5ed93d84eac726d672))
+* keep the closed settings panel from scrolling the page ([e3dd42e](https://github.com/hsborges/bibtex-normalizer/commit/e3dd42e57ecba792e79e23da63cb5939774ba290))
+* keep the closed settings panel out of the tab order ([6ff4c47](https://github.com/hsborges/bibtex-normalizer/commit/6ff4c470a2776304aec5e71f37063d882863c929))
+* keep the editor text after a reload ([89dba60](https://github.com/hsborges/bibtex-normalizer/commit/89dba600352997bea3add269b5ecc210a0fb8f67))
+* keep the editor working when the tour cannot use storage ([05b575c](https://github.com/hsborges/bibtex-normalizer/commit/05b575c5f0e0fa91e203d20a129f3b4f90d14e98))
+* label settings controls and set the page language ([e041a84](https://github.com/hsborges/bibtex-normalizer/commit/e041a845e7e29dfecc9dd16c792e0f89d03d4b41))
+* locate the first field of entries without a key ([a6dbf3f](https://github.com/hsborges/bibtex-normalizer/commit/a6dbf3fa5e04abb7a417bd16159002fb9bf2592f))
+* match preserved names as whole words ([77de26c](https://github.com/hsborges/bibtex-normalizer/commit/77de26c76b2e2c03224e7959c4d88228152d6076))
+* normalize multi-line and parenthesised blocks ([14c52c5](https://github.com/hsborges/bibtex-normalizer/commit/14c52c5e3205e55229a19bac14e73d55efb16b45))
+* protect names in unbraced numeric titles on the first run ([e36cf9d](https://github.com/hsborges/bibtex-normalizer/commit/e36cf9d082e3b4be7120622fb054ba7cb847f479))
+* read the case of letter commands such as {\O} in author names ([994ac68](https://github.com/hsborges/bibtex-normalizer/commit/994ac686ff419dfba82852b3d14b55da6ecb9628))
+* recognize [@conference](https://github.com/conference) entries ([7ea957f](https://github.com/hsborges/bibtex-normalizer/commit/7ea957f64e2f1b2f854cec9f6351c9793f3474f0))
+* recognize common modern fields ([5ea434a](https://github.com/hsborges/bibtex-normalizer/commit/5ea434a4cd447b400642eaaeeb52ef19e545c388))
+* remove only the selected field in the quick fix ([58df323](https://github.com/hsborges/bibtex-normalizer/commit/58df323f865c3c8f99431d52628ec32a890a088c))
+* report empty required fields as missing ([0b1265e](https://github.com/hsborges/bibtex-normalizer/commit/0b1265ee6d1f608474559cf44796d3864ba76ce1))
+* report the right column in syntax errors ([e8613c8](https://github.com/hsborges/bibtex-normalizer/commit/e8613c8a6166b0070508eb3f26a6553388c04b11))
+* resize the editor with the window ([badf43e](https://github.com/hsborges/bibtex-normalizer/commit/badf43e81cb20c3ad860aa6c2b74f6c4c5740e3e))
+* restore missing fields without double braces ([5bc0824](https://github.com/hsborges/bibtex-normalizer/commit/5bc082409b42d9ffa7053f01a84008174b424607))
+* separate blocks on the same line with a blank line ([e7614b3](https://github.com/hsborges/bibtex-normalizer/commit/e7614b3ca8fce8decb781cae95c6b834acf12fa1))
+* show keyboard focus on switches, checkboxes and settings inputs ([cedb9c6](https://github.com/hsborges/bibtex-normalizer/commit/cedb9c6ee52ffbc37a6be9cf9c03ab52c759c93d))
+* tell the user where a syntax error is ([34fdd6e](https://github.com/hsborges/bibtex-normalizer/commit/34fdd6e25007bbb6bfabae018f1a604bdace88e3))
+* trim the name of an unterminated field ([c50c595](https://github.com/hsborges/bibtex-normalizer/commit/c50c5959a28885ce30c79d4aef6b9792b860705a))
+* underline the whole duplicated key ([ed2ba85](https://github.com/hsborges/bibtex-normalizer/commit/ed2ba857e2622d551cf16501bbffb07c04d36a39))
+* validate consistently with global regular expressions ([e20073f](https://github.com/hsborges/bibtex-normalizer/commit/e20073f802f7d60d0d1d9205417ac1cfa0b7ef6c))
 
 ### [2.4.1](https://github.com/hsborges/bibtex-normalizer/compare/v2.4.0...v2.4.1) (2022-05-12)
 
