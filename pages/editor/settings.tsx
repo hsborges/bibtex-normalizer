@@ -251,8 +251,7 @@ const EntriesSettings = styled(
     const [entry, setEntry] = useState<BibtexEntryDefinition>();
     const [field, setField] = useState<BibtexFieldType>();
 
-    const [selectedEntry, setSelectedEntry] = useState<BibtexEntryConfig>();
-    useEffect(() => setSelectedEntry(config.find((c) => c.entry === entry?.name)), [entry]);
+    const selectedEntry = config.find((c) => c.entry === entry?.name);
 
     const resetComponent = (name: BibtexEntryType = Object.values(BibtexEntries)[0].name) => {
       const entryDefinition = BibtexEntries?.[capitalize(name)];
@@ -260,10 +259,8 @@ const EntriesSettings = styled(
       setField(flatten([...entryDefinition.requiredFields, ...entryDefinition.optionalFields])[0]);
     };
 
-    const updateSelectedEntry = (update: Partial<BibtexEntryConfig>) => {
-      setSelectedEntry({ ...selectedEntry, ...update });
+    const updateSelectedEntry = (update: Partial<BibtexEntryConfig>) =>
       onConfigUpdate({ ...selectedEntry, ...update });
-    };
 
     const changed = useMemo(
       () =>
