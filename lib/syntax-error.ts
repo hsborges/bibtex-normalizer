@@ -8,7 +8,7 @@ import type { BibTeXSyntaxError } from './bibtex/parser';
 export const syntaxErrorTitle = ({ line, column }: BibTeXSyntaxError) =>
   `Syntax error at line ${line}, column ${column}`;
 
-function syntaxErrorCause({ node, char }: BibTeXSyntaxError): string {
+export function syntaxErrorCause({ node, char }: BibTeXSyntaxError): string {
   if (!char) return 'unexpected end of the text';
 
   if (node.type === 'entry' && node.key && char === '=') return 'missing comma after the key';

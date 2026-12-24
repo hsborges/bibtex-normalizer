@@ -1,6 +1,6 @@
 # AGENTS.md
 
-BibTeX Normalizer is a web app that lints and normalizes BibTeX entries in the browser. It is a static site on GitHub Pages: https://hsborges.github.io/bibtex-normalizer.
+BibTeX Normalizer is a web app that lints and normalizes BibTeX entries in the browser. It is a static site on GitHub Pages: https://hsborges.github.io/bibtex-normalizer. The site also serves `cli.mjs`, the same rules as a Node command.
 
 Stack: Next.js 16 (pages router, static export), React 19, TypeScript 7 (non-strict), Stitches, CodeMirror 6, Radix UI, driver.js (guided tour), Biome, Vitest. Node >= 24, npm.
 
@@ -9,7 +9,8 @@ Stack: Next.js 16 (pages router, static export), React 19, TypeScript 7 (non-str
 | Command             | What it does                                                         |
 | ------------------- | -------------------------------------------------------------------- |
 | `npm run dev`       | Dev server at http://localhost:3000 (no base path)                   |
-| `npm run build`     | Static export to `out/`, then `next-sitemap` through `postbuild`     |
+| `npm run build`     | Static export to `out/`, then `next-sitemap` and `build:cli`         |
+| `npm run build:cli` | Bundle `cli/` into `out/cli.mjs`; also runs on `npm ci` (`prepare`)  |
 | `npm run lint`      | Biome lint and format check; warnings fail                           |
 | `npm run format`    | Apply Biome formatting and safe fixes                                |
 | `npm run typecheck` | `next typegen`, then `tsc --noEmit`                                  |
@@ -24,6 +25,10 @@ Data flow, wired together in `pages/editor/index.tsx`:
 1. `generateAST(text)` in `lib/bibtex/parser.ts` returns a `RootNode`, or throws `BibTeXSyntaxError` on some malformed input.
 2. `lint(ast, config.entries)` in `lib/bibtex/linter.ts` returns CodeMirror diagnostics. It runs as the editor's linter extension.
 3. The Normalize button restores missing or empty required fields from the entry cache (`lib/entry-cache.ts`), then `normalize(ast, config)` in `lib/bibtex/normalizer.ts` returns the new text, which replaces the editor content. Author names and preserved names are handled in `lib/bibtex/names.ts`.
+
+`cli/main.ts` runs the same steps on files, always with `DEFAULT` and without the entry cache. `cli/index.ts` is only the entry point of the bundle. Code that the CLI imports must not depend on React or the DOM.
+
+`npx github:hsborges/bibtex-normalizer` builds the bundle through `prepare` and installs only the `files` of `package.json`. Every package is a dev dependency, because the site and the CLI are both bundled: anything in `dependencies` would be installed by each `npx` user.
 
 State lives in two React contexts, mounted in `pages/_app.tsx`:
 

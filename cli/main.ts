@@ -1,0 +1,85 @@
+import { readFileSync, writeFileSync } from 'node:fs';
+import { parseArgs } from 'node:util';
+
+import lint from '../lib/bibtex/linter';
+import normalize from '../lib/bibtex/normalizer';
+import { BibTeXSyntaxError, generateAST } from '../lib/bibtex/parser';
+import { syntaxErrorCause } from '../lib/syntax-error';
+import { DEFAULT } from '../providers/ConfigProfiles';
+
+const USAGE = `Usage: bibtex-normalizer [--check | --write] <file.bib>...
+
+Prints the normalized files, using the default rules of the app.
+
+  --check  List the problems instead, and fail if there are errors or a file is not normalized
+  --write  Save the normalized text in the files instead of printing it
+  --help   Show this message
+`;
+
+function parse(args: string[]) {
+  const { values, positionals } = parseArgs({
+    args,
+    allowPositionals: true,
+    options: {
+      check: { type: 'boolean' },
+      write: { type: 'boolean' },
+      help: { type: 'boolean' },
+    },
+  });
+  if (values.help) return { ...values, files: [] };
+  if (values.check && values.write) throw new Error('Use either --check or --write');
+  if (!positionals.length) throw new Error('No file given');
+  return { ...values, files: positionals };
+}
+
+/** Lists the problems that make `--check` fail, plus the lint warnings */
+function check(file: string, text: string, normalized: string): string[] {
+  const problems = lint(generateAST(text), DEFAULT.entries)
+    .filter(({ severity }) => severity !== 'info')
+    .map(({ from, severity, message }) => {
+      const before = text.slice(0, from).split('\n');
+      return `${file}:${before.length}:${before.at(-1).length + 1}: ${severity}: ${message}`;
+    });
+  // Every lint warning is about something that normalizing fixes, so this also covers them.
+  if (text !== normalized) problems.push(`${file}: error: not normalized, run with --write`);
+  return problems;
+}
+
+/** Runs the command and returns its exit code */
+export function main(args: string[]): number {
+  let options: ReturnType<typeof parse>;
+  try {
+    options = parse(args);
+  } catch (error) {
+    console.error(`${error.message}\n\n${USAGE}`);
+    return 1;
+  }
+
+  if (options.help) process.stdout.write(USAGE);
+
+  let exitCode = 0;
+  for (const file of options.files) {
+    try {
+      // Fatal, or saving a file in another encoding would destroy its accented letters.
+      const text = new TextDecoder('utf-8', { fatal: true })
+        .decode(readFileSync(file))
+        .replace(/\r\n?/g, '\n');
+      const normalized = normalize(generateAST(text), DEFAULT);
+
+      if (options.check) {
+        const problems = check(file, text, normalized);
+        for (const problem of problems) console.error(problem);
+        if (problems.length) exitCode = 1;
+      } else if (!options.write) process.stdout.write(normalized);
+      else if (text !== normalized) writeFileSync(file, normalized);
+    } catch (error) {
+      exitCode = 1;
+      if (error instanceof BibTeXSyntaxError)
+        console.error(
+          `${file}:${error.line}:${error.column}: error: syntax error, ${syntaxErrorCause(error)}`
+        );
+      else console.error(`${file}: error: ${error.message}`);
+    }
+  }
+  return exitCode;
+}
