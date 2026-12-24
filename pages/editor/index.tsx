@@ -4,21 +4,23 @@
 
 import { StreamLanguage } from '@codemirror/language';
 import { simpleMode } from '@codemirror/legacy-modes/mode/simple-mode';
-import { type Diagnostic, linter, lintGutter } from '@codemirror/lint';
-import CodeMirror, { type ReactCodeMirrorRef, type TransactionSpec } from '@uiw/react-codemirror';
+import { type Diagnostic, linter, lintGutter, openLintPanel } from '@codemirror/lint';
+import CodeMirror, { EditorView, type ReactCodeMirrorRef } from '@uiw/react-codemirror';
 import { countBy, isEqual } from 'lodash';
 import Head from 'next/head';
-import { type HTMLProps, useContext, useMemo, useRef, useState } from 'react';
+import { useContext, useMemo, useRef, useState } from 'react';
 import {
   IoBuildSharp,
   IoClose,
   IoCogOutline,
   IoCopyOutline,
+  IoFolderOpenOutline,
   IoSaveOutline,
   IoTrashBinOutline,
 } from 'react-icons/io5';
 
 import Button from '../../components/button';
+import FileButton from '../../components/file-button';
 import * as Toast from '../../components/toast';
 import TourComponent from '../../components/tour';
 import { createFieldResolver } from '../../lib/bibtex/crossref';
@@ -39,6 +41,9 @@ import SessionContext from '../../providers/SessionProvider';
 import { styled } from '../../stitches.config';
 import Settings from './settings';
 
+const plural = (count: number, one: string, many = `${one}s`) =>
+  `${count} ${count === 1 ? one : many}`;
+
 const Grid = styled('div', {
   height: '100%',
   display: 'flex',
@@ -47,7 +52,7 @@ const Grid = styled('div', {
   width: 'calc(100% + 15px)',
 
   '@sm': { flexFlow: 'column' },
-  '@md': { paddingTop: '1em', paddingBottom: '2em' },
+  '@md': { paddingTop: '1em' },
 });
 
 const StyledCodeMirror = styled(CodeMirror, {
@@ -56,87 +61,70 @@ const StyledCodeMirror = styled(CodeMirror, {
   inset: 0,
   border: '1px solid $teal6',
 
-  '& .cm-scroller': { overflow: 'scroll' },
   '& .cm-placeholder': { color: '$gray11' },
 });
 
-const CodeMirrorWraper = styled(
-  (
-    props: HTMLProps<HTMLDivElement> & {
-      error?: BibTeXSyntaxError;
-      infos?: number;
-      warnings?: number;
-      errors?: number;
-    }
-  ) => {
-    const { error, infos = 0, warnings = 0, errors = 0, ...divProps } = props;
-    return (
-      <div {...divProps} className={`${divProps.className} ${error ? 'has-syntax-error' : ''}`}>
-        {props.children}
-        <span id="bn-editor-summary">
-          <span hidden={!error}>{error && syntaxErrorTitle(error)}</span>
-          <span hidden={!!error || !infos}>{infos} info(s)</span>
-          <span hidden={!!error || !warnings}>{warnings} warning(s)</span>
-          <span hidden={!!error || !errors}>{errors} error(s)</span>
-        </span>
-      </div>
-    );
+const CodeMirrorWraper = styled('div', {
+  flexGrow: 1,
+  position: 'relative',
+  border: '2px solid transparent',
+
+  variants: {
+    failed: { true: { borderColor: '$tomato8' } },
   },
-  {
-    flexGrow: 1,
-    position: 'relative',
-    border: '2px solid transparent',
+});
 
-    '&.has-syntax-error': {
-      border: '2px solid $tomato8',
-    },
+const Summary = styled('button', {
+  // Takes the width of the buttons above, so that a long text does not widen the column.
+  width: 0,
+  minWidth: '100%',
+  padding: '0.5em 0',
+  border: 'none',
+  backgroundColor: 'transparent',
+  font: 'inherit',
+  fontWeight: 'bolder',
 
-    '& > span': {
-      position: 'absolute',
-      bottom: 15,
-      right: '50%',
-      transform: 'translate(50%)',
-      fontWeight: 'bolder',
+  '&:enabled': { cursor: 'pointer' },
+  '&:enabled:hover': { textDecoration: 'underline' },
+  '&:focus-visible': { outline: '2px solid $teal11', outlineOffset: -2 },
 
-      '& > span': { backgroundColor: 'White' },
-      '& > span:nth-child(2)': {
-        color: '$purple11',
-      },
-      '& > span:nth-child(3)': {
-        color: '$amber11',
-      },
-      '& > span:nth-child(1), & > span:nth-child(4)': {
-        color: '$tomato11',
-      },
+  '& > span:not([hidden])': { display: 'block' },
+  '& > span:nth-child(2)': { color: '$purple11' },
+  '& > span:nth-child(3)': { color: '$amber11' },
+  '& > span:nth-child(1), & > span:nth-child(4)': { color: '$tomato11' },
 
-      '& > span + span': {
-        marginLeft: 10,
-        textAlign: 'end',
-      },
+  // One line between the editor and the buttons.
+  '@sm': {
+    order: -1,
+    height: '2.25em',
+    whiteSpace: 'nowrap',
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
 
-      '@sm': {
-        width: '100%',
-        right: 'inherit',
-        transform: 'inherit',
-        textAlign: 'center',
-      },
-    },
-  }
-);
+    '& > span:not([hidden])': { display: 'inline' },
+    '& > span + span': { marginLeft: 10 },
+  },
+});
 
 const ActionsMenu = styled('div', {
   display: 'flex',
   flexFlow: 'column',
-  rowGap: 10,
+  gap: 10,
+
+  // Clear stands apart, so that it is not hit by mistake.
+  '& > #bn-editor-clear': { marginTop: '1.5em' },
 
   '@sm': {
-    marginTop: 15,
-    rowGap: 5,
-    flexFlow: 'row',
+    gap: 6,
+    flexFlow: 'row wrap',
+
+    '& > #bn-editor-clear': { marginTop: 0, marginLeft: '1em' },
+
     justifyContent: 'center',
 
     [`& > ${Button}`]: {
       display: 'inline-flex',
+      padding: '0.5em 0.6em',
       // Hidden from view only: the text is still the name of the button for screen readers.
       '& > span': {
         position: 'absolute',
@@ -145,10 +133,6 @@ const ActionsMenu = styled('div', {
         overflow: 'hidden',
         clipPath: 'inset(50%)',
       },
-    },
-
-    [`& > ${Button} + ${Button}`]: {
-      marginLeft: '0.5em',
     },
   },
 });
@@ -230,11 +214,22 @@ export default function SettingComponent() {
     failed?: boolean;
     title?: string;
     description?: string;
+    undo?: () => void;
   }>({ opened: false });
 
   const updateToast = (status: typeof toast) => {
     setToast({ opened: false });
     setTimeout(() => setToast(status), 250);
+  };
+
+  /** Replaces the text of the editor and returns a function that brings the old one back */
+  const replaceContent = (insert: string) => {
+    const { view } = ref.current;
+    const before = view.state.doc.toString();
+    view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert } });
+    return () => {
+      replaceContent(before);
+    };
   };
 
   const [resultsSummary, setResultsSummary] = useState<{
@@ -243,6 +238,7 @@ export default function SettingComponent() {
     warnings?: number;
     error?: BibTeXSyntaxError;
   }>({});
+  const { error, infos = 0, warnings = 0, errors = 0 } = resultsSummary;
 
   // The editor reconfigures itself whenever these or onChange change, so keep them stable.
   const extensions = useMemo(
@@ -272,6 +268,7 @@ export default function SettingComponent() {
         return diagnotic;
       }),
       lintGutter(),
+      EditorView.lineWrapping,
       bibtexLanguage,
     ],
     [config.entries]
@@ -353,22 +350,14 @@ export default function SettingComponent() {
           onBeforeChange={(nextIndex) => {
             switch (nextIndex) {
               case 0:
-                if (ref.current?.view.state.doc.toJSON().join('').trim() === '') {
-                  ref.current?.view.update([
-                    ref.current?.view.state.update({
-                      changes: {
-                        from: 0,
-                        to: ref.current.view.state.doc.length,
-                        insert: `@Article{borges2019developers,
+                if (ref.current?.view.state.doc.toString().trim() === '') {
+                  replaceContent(`@Article{borges2019developers,
   title="How do developers promote open source projects?",
   author={Borges, Hudson Silva and Marco Tulio Valente},
   journal={Computer}, pages={27--33},
   year={2019},
   number={8},
-}`,
-                      },
-                    } as TransactionSpec),
-                  ]);
+}`);
                 }
                 break;
 
@@ -382,7 +371,7 @@ export default function SettingComponent() {
           }}
         />
         <Grid>
-          <CodeMirrorWraper {...resultsSummary} id="bn-editor-codemirror">
+          <CodeMirrorWraper id="bn-editor-codemirror" failed={!!error}>
             <StyledCodeMirror
               ref={ref}
               height="100%"
@@ -423,39 +412,35 @@ export default function SettingComponent() {
                 entries.forEach(updateEntry);
 
                 const resolveField = createFieldResolver(ast);
+                let normalized = 0;
                 for (const entry of entries) {
                   const rules = config.entries.find(
                     (e) => e.entry === entry.parent.command.trim().toLowerCase()
                   );
-                  const cached = rules?.normalize && findEntry(entry);
+                  if (!rules?.normalize) continue;
+                  normalized++;
+                  const cached = findEntry(entry);
                   if (cached) restoreFields(entry, rules.requiredFields, cached, resolveField);
                 }
 
-                ref.current.view.update([
-                  ref.current.view.state.update({
-                    changes: {
-                      from: 0,
-                      to: ref.current.view.state.doc.length,
-                      insert: normalize(ast, config),
-                    },
-                  } as TransactionSpec),
-                ]);
+                const text = normalize(ast, config);
+                const undo = replaceContent(text);
 
-                Object.entries(countBy(lint(ast, config.entries), 'severity')).forEach(
-                  ([label, value]) => {
-                    gtag.event({
-                      action: 'normalize',
-                      category: 'editor',
-                      label,
-                      value: Number(value).toString(),
-                    });
-                  }
-                );
+                const problems = countBy(lint(generateAST(text), config.entries), 'severity');
+                Object.entries(problems).forEach(([label, value]) => {
+                  gtag.event({
+                    action: 'normalize',
+                    category: 'editor',
+                    label,
+                    value: Number(value).toString(),
+                  });
+                });
 
                 updateToast({
                   opened: true,
                   title: 'Normalized',
-                  description: 'References normalized and editor updated',
+                  description: `${plural(normalized, 'entry', 'entries')} normalized\n${plural(problems.error ?? 0, 'error')} left`,
+                  undo,
                 });
               }}
             >
@@ -470,6 +455,37 @@ export default function SettingComponent() {
             >
               <IoCogOutline style={{ height: '1.25em', width: '1.25em' }} /> <span>Settings</span>
             </Button>
+            <FileButton
+              id="bn-editor-open"
+              size="normal"
+              color="normal"
+              bordered
+              onFile={async (file) => {
+                let text: string;
+                try {
+                  text = await file.text();
+                } catch {
+                  updateToast({
+                    opened: true,
+                    failed: true,
+                    title: 'Not opened',
+                    description: 'The browser could not read the file',
+                  });
+                  return;
+                }
+
+                gtag.event({ action: 'file_submission', category: 'editor' });
+                updateToast({
+                  opened: true,
+                  title: 'Opened',
+                  description: 'The file replaced\nthe previous content',
+                  undo: replaceContent(text),
+                });
+              }}
+            >
+              <IoFolderOpenOutline style={{ height: '1.25em', width: '1.25em' }} />{' '}
+              <span>Open</span>
+            </FileButton>
             <Button
               id="bn-editor-clipboard"
               size="normal"
@@ -484,7 +500,7 @@ export default function SettingComponent() {
                     opened: true,
                     failed: true,
                     title: 'Not copied',
-                    description: 'The browser blocked the clipboard. Select the text and copy it.',
+                    description: 'The browser blocked the clipboard.\nSelect the text and copy it.',
                   });
                   return;
                 }
@@ -538,15 +554,7 @@ export default function SettingComponent() {
               bordered
               color="warning"
               onClick={() => {
-                ref.current.view.update([
-                  ref.current.view.state.update({
-                    changes: {
-                      from: 0,
-                      to: ref.current.view.state.doc.length,
-                      insert: '',
-                    },
-                  } as TransactionSpec),
-                ]);
+                const undo = replaceContent('');
 
                 gtag.event({
                   action: 'editor_clear',
@@ -559,27 +567,47 @@ export default function SettingComponent() {
                   opened: true,
                   title: 'Cleared',
                   description: 'Content cleared',
+                  undo,
                 });
               }}
             >
               <IoTrashBinOutline style={{ height: '1em', width: '1em' }} /> <span>Clear</span>
             </Button>
+            <Summary
+              id="bn-editor-summary"
+              type="button"
+              title="Show the list of problems"
+              disabled={!error && !infos && !warnings && !errors}
+              onClick={() => openLintPanel(ref.current.view)}
+            >
+              <span hidden={!error}>{error && syntaxErrorTitle(error)}</span>{' '}
+              <span hidden={!!error || !infos}>{plural(infos, 'info')}</span>{' '}
+              <span hidden={!!error || !warnings}>{plural(warnings, 'warning')}</span>{' '}
+              <span hidden={!!error || !errors}>{plural(errors, 'error')}</span>
+            </Summary>
           </ActionsMenu>
 
           <Toast.Root
             open={toast.opened}
             onOpenChange={(opened) => setToast({ ...toast, opened })}
-            duration={3000}
+            duration={toast.undo ? 8000 : 3000}
           >
             <Toast.Title css={{ color: toast.failed ? '$tomato11' : '$teal11' }}>
               {toast.failed ? '✖' : '✔'} | {toast.title}
             </Toast.Title>
             <Toast.Description>{toast.description}</Toast.Description>
-            <Toast.Action asChild altText="Close">
-              <Button color="transparent">
+            {toast.undo && (
+              <Toast.Action asChild altText="Undo with Ctrl+Z in the editor">
+                <Button color="normal" size="small" bordered onClick={toast.undo}>
+                  Undo
+                </Button>
+              </Toast.Action>
+            )}
+            <Toast.Close asChild>
+              <Button color="transparent" aria-label="Close" css={{ padding: '0.5em' }}>
                 <IoClose />
               </Button>
-            </Toast.Action>
+            </Toast.Close>
           </Toast.Root>
 
           <Toast.Viewport />
