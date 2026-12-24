@@ -236,13 +236,18 @@ export default function lint(node: Node, config?: BibtexEntryConfig[]): Array<Ex
       if (data?.validators) {
         const validator = data.validators?.[normalizedFieldName];
         const value = node.value.toString();
+        const { concat } = node.value;
+        // The text of a macro is unknown, but a month alone should be one of the standard macros.
+        const hasMacro =
+          concat.some((part) => part.type === 'literal' && !/^\d/.test(part.value)) &&
+          !(normalizedFieldName === 'month' && concat.length === 1);
         // Unlike test(), search() ignores the lastIndex that "g" and "y" expressions keep between calls.
-        if (value && validator && value.search(validator) === -1) {
+        if (value && validator && !hasMacro && value.search(validator) === -1) {
           diagnostic.push({
             from: node.init,
             to: node.init + node.name.length,
             message: `Validation failed for '${node.name}' (validator: ${validator.toString()})`,
-            severity: 'error',
+            severity: 'warning',
             type: 'VALIDATION_ERROR',
             node,
           });
