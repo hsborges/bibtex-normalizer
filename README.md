@@ -44,7 +44,7 @@ After:
 ## Features
 
 - **Linting as you type**: reports missing required fields, unknown entry types and fields, duplicated keys and fields, and invalid values.
-- **Consistent formatting**: aligns and sorts fields, puts names in lowercase and replaces quotes with braces.
+- **Consistent formatting**: aligns and sorts fields, puts entry and field names in lowercase and replaces quotes with braces.
 - **Author names**: rewrites them as `Last, First`.
 - **Proper names in titles**: wraps names such as `GitHub` in braces, so that BibTeX styles keep their capitalization. You choose the list of names.
 - **Field cleanup** (off by default): removes the fields that are not required for the entry type.
