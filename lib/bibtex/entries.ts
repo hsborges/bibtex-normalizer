@@ -67,6 +67,12 @@ export const Inproceedings: BibtexEntryDefinition = {
   ],
 };
 
+export const Conference: BibtexEntryDefinition = {
+  ...Inproceedings,
+  name: 'conference',
+  description: 'The same as inproceedings, included for Scribe compatibility.',
+};
+
 export const Manual: BibtexEntryDefinition = {
   name: 'manual',
   description: 'Technical documentation.',

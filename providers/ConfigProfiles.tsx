@@ -57,6 +57,7 @@ export const DEFAULT: BibtexNormalizerConfig = {
           requiredFields: entry.requiredFields.concat(['pages']),
         };
 
+      case 'conference':
       case 'inproceedings':
         return {
           ...entry,

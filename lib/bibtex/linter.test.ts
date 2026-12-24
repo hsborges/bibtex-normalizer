@@ -163,6 +163,22 @@ describe('validators', () => {
   });
 });
 
+test('@conference has the same rules as @inproceedings', () => {
+  const messages = (type: string, config = DEFAULT.entries) =>
+    lint(generateAST(`@${type}{k, title={t}, note={n}}`), config).map((d) =>
+      d.message.replace(type, '')
+    );
+  expect(messages('conference')).toEqual(messages('inproceedings'));
+  expect(messages('conference', MINIMAL.entries)).toEqual(
+    messages('inproceedings', MINIMAL.entries)
+  );
+});
+
+test('a known entry type without a rule in the config is not checked', () => {
+  const config = DEFAULT.entries.filter((e) => e.entry !== 'conference');
+  expect(run('@conference{k, title={t}, year={20}}', config)).toEqual([]);
+});
+
 test('config is needed when there is a known entry, although it is typed as optional', () => {
   expect(() => lint(generateAST('@misc{k}'))).toThrow(TypeError);
 });

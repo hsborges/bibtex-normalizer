@@ -110,7 +110,7 @@ export default function lint(node: Node, config?: BibtexEntryConfig[]): Array<Ex
             (ec) => ec.entry === node.command.trim().toLowerCase()
           );
 
-          for (const requiredField of data.requiredFields) {
+          for (const requiredField of data?.requiredFields ?? []) {
             const rfArray = typeof requiredField === 'string' ? [requiredField] : requiredField;
 
             if (
