@@ -189,6 +189,15 @@ describe('--find-missing', () => {
     );
   });
 
+  test('the progress counts only the entries that can be searched', async () => {
+    vi.stubGlobal('fetch', async () => new Response(JSON.stringify(record)));
+    writeFileSync(file, `@misc{none, title={Z}}\n${INCOMPLETE}`);
+    expect(await main(['--find-missing', file])).toBe(0);
+    expect(stderr).toBe(
+      `Searching 1 of 1: k\n${file}: 1 field added to 1 entry\n${file}: Not searched: none\n`
+    );
+  });
+
   test('still normalizes when no source answers', async () => {
     vi.useFakeTimers();
     vi.stubGlobal('fetch', async () => new Response('', { status: 500 }));

@@ -53,7 +53,9 @@ async function search(files: string[], { entries }: BibtexNormalizerConfig) {
   const works = new Map<string, Work[]>();
   const incomplete = files.flatMap((file) => {
     try {
-      return lookupEntries(generateAST(read(file)), entries, works).filter((e) => e.missingBefore);
+      return lookupEntries(generateAST(read(file)), entries, works).filter(
+        (e) => e.missingBefore && e.urls.length
+      );
     } catch {
       return []; // Reported when the file is normalized.
     }
