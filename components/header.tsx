@@ -37,10 +37,8 @@ const Logo = styled(Link, {
 
   '& svg': { marginRight: '0.25em' },
 
-  // Clears the beta badge on narrow screens.
-  '@md': { fontSize: '2.5em' },
-
   '@sm': {
+    fontSize: '2.5em',
     '& > span': { display: 'none' },
     '& svg': { marginRight: 0, marginBottom: 5 },
   },

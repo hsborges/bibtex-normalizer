@@ -7,7 +7,6 @@ import { useRouter } from 'next/router';
 import { useEffect } from 'react';
 
 import Analytics from '../components/analytics';
-import BetaBadge from '../components/beta-badge';
 import Footer from '../components/footer';
 import Header from '../components/header';
 import * as gtag from '../lib/gtag';
@@ -70,7 +69,6 @@ export default function App({ Component, pageProps }: AppProps) {
       <ConfigProvider>
         <SessionProvider>
           <Grid>
-            <BetaBadge />
             <Header />
             <MainContent>
               <Component {...pageProps} />
