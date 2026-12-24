@@ -96,9 +96,7 @@ export default function LookupDialog({
               <strong>OpenAlex</strong> (api.openalex.org)
             </li>
           </ol>
-          <p>
-            This sends them the DOI of each entry or, without one, its title and authors.
-          </p>
+          <p>This sends them the DOI of each entry or, without one, its title and authors.</p>
         </div>
         <Actions>
           <Button type="button" color="normal" bordered onClick={() => ref.current.close()}>
