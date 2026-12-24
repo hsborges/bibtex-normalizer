@@ -2,12 +2,12 @@ import { type ComponentProps, useRef } from 'react';
 
 import Button from './button';
 
-/** Button that lets the user pick a .bib file and hands over its text */
+/** Button that lets the user pick a .bib file and hands it over */
 export default function FileButton({
-  onText,
+  onFile,
   onClick,
   ...props
-}: ComponentProps<typeof Button> & { onText: (text: string) => void }) {
+}: ComponentProps<typeof Button> & { onFile: (file: File) => void }) {
   const inputRef = useRef<HTMLInputElement>(null);
 
   return (
@@ -17,13 +17,11 @@ export default function FileButton({
         type="file"
         accept=".bib"
         hidden
-        onChange={async (event) => {
+        onChange={(event) => {
           const input = event.currentTarget;
           const [file] = input.files;
-          if (!file) return;
-          const text = await file.text();
           input.value = ''; // Or picking the same file again would not fire a change.
-          onText(text);
+          if (file) onFile(file);
         }}
       />
       <Button

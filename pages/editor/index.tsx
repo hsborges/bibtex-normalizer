@@ -114,6 +114,9 @@ const CodeMirrorWraper = styled(
       backgroundColor: 'transparent',
       font: 'inherit',
       fontWeight: 'bolder',
+      whiteSpace: 'nowrap',
+      overflow: 'hidden',
+      textOverflow: 'ellipsis',
 
       '&:enabled': { cursor: 'pointer' },
       '&:enabled:hover': { textDecoration: 'underline' },
@@ -494,7 +497,20 @@ export default function SettingComponent() {
               size="normal"
               color="normal"
               bordered
-              onText={(text) => {
+              onFile={async (file) => {
+                let text: string;
+                try {
+                  text = await file.text();
+                } catch {
+                  updateToast({
+                    opened: true,
+                    failed: true,
+                    title: 'Not opened',
+                    description: 'The browser could not read the file',
+                  });
+                  return;
+                }
+
                 gtag.event({ action: 'file_submission', category: 'editor' });
                 updateToast({
                   opened: true,
