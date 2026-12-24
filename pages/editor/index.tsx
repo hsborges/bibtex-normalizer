@@ -513,8 +513,9 @@ export default function SettingComponent() {
               color="normal"
               bordered
               onClick={async () => {
+                const text = ref.current.view.state.doc.toString();
                 try {
-                  await navigator.clipboard.writeText(ref.current.view.state.doc.toString());
+                  await navigator.clipboard.writeText(text);
                 } catch {
                   updateToast({
                     opened: true,
@@ -529,7 +530,7 @@ export default function SettingComponent() {
                   action: 'copy_to_clipboard',
                   category: 'editor',
                   label: 'length',
-                  value: Number(ref.current.view.state.doc.length).toString(),
+                  value: text.length.toString(),
                 });
 
                 updateToast({
