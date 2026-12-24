@@ -278,14 +278,16 @@ export function generateAST(input: string): RootNode {
         break;
 
       case 'entry': {
-        if (char === '}' || char === ')') {
+        // In an entry opened with a brace, a parenthesis is part of the key.
+        if (char === '}' || char === node.close) {
           node = node.parent.parent; // root
         } else if (char === ',') {
           node = new FieldNode(i + 1, node);
         } else if (char === '=') {
           // no key, this is a field name
           // With a space inside, it is a key and a field name without the comma between them.
-          if (!node.key || /\s/.test(input.slice(node.init, i).trim())) {
+          // The other characters are valid in a key, but not in a field name.
+          if (!node.key || /[\s#()[\]]/.test(input.slice(node.init, i).trim())) {
             throw new BibTeXSyntaxError(input, node, i, line, column);
           }
           const field: FieldNode = new FieldNode(node.init, node, node.key);
@@ -295,7 +297,12 @@ export function generateAST(input: string): RootNode {
         } else if (isWhitespace(char)) {
           // Point at the key (or the first field name), not at the whitespace before it.
           if (!node.key) node.init = i + 1;
-        } else if (char.match(/[=#,{}()[\]]/)) {
+        } else if (
+          char === '{' ||
+          // After an "@" or a space, this may be the next entry if the closing brace is missing.
+          (char === '(' && (node.close === ')' || node.key?.includes('@'))) ||
+          (/[#()[\]]/.test(char) && /\s/.test(input.slice(node.init, i)))
+        ) {
           throw new BibTeXSyntaxError(input, node, i, line, column);
         } else {
           node.key = (node.key ?? '') + char;

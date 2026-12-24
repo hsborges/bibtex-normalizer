@@ -190,7 +190,7 @@ const bibtexSyntaxHighlight = {
       push: 'parenthesised',
     },
     {
-      regex: /(\s*)(@[^=#,{}()[\] \t\n\r]+)(\s*\{\s*)([^=#,{}()[\] \t\n\r]+)(\s*,)/,
+      regex: /(\s*)(@[^=#,{}()[\] \t\n\r]+)(\s*\{\s*)([^=,{} \t\n\r]+)(\s*,)/,
       token: ['', 'variable-2'],
       push: 'entry',
     },
