@@ -265,6 +265,9 @@ export default function SettingComponent() {
     };
   };
 
+  /** Answers by address, kept so that a second search only asks for what is new */
+  const works = useRef(new Map<string, Work[]>());
+
   /** Parses the text of the editor and restores the missing fields known in the cache */
   const loadEntries = (failureTitle: string) => {
     let ast: RootNode;
@@ -294,11 +297,19 @@ export default function SettingComponent() {
       );
       if (!rules?.normalize) return [];
       const { requiredFields } = rules;
+      const missing = () => missingFields(entry, requiredFields, resolveField);
+      const missingBefore = missing().length;
       const cached = findEntry(entry);
       if (cached) restoreFields(entry, requiredFields, cached, resolveField);
+      const url = lookupUrl(entry, resolveField);
       return {
         entry,
-        missing: () => missingFields(entry, requiredFields, resolveField),
+        url,
+        missing,
+        /** Number of fields missing in the editor, where the ones from the cache are not yet */
+        missingBefore,
+        /** Fields on Crossref, if it was searched and has the entry */
+        find: () => findFields(entry, works.current.get(url) ?? [], resolveField),
         restore: (fields: Record<string, string>) =>
           restoreFields(entry, requiredFields, fields, resolveField),
       };
@@ -334,8 +345,6 @@ export default function SettingComponent() {
     });
   };
 
-  /** Answers by address, kept so that a second search only asks for what is new */
-  const works = useRef(new Map<string, Work[]>());
   const lookup = useRef<AbortController>(undefined);
   const [search, setSearch] = useState<{
     done: number;
@@ -346,55 +355,8 @@ export default function SettingComponent() {
 
   useEffect(() => () => lookup.current?.abort(), []);
 
-  const findMissingFields = async () => {
-    const incomplete = loadEntries('Not searched')
-      ?.entries.filter(({ missing }) => missing().length)
-      .map((item) => ({ ...item, url: lookupUrl(item.entry) }));
-    if (!incomplete) return;
-    if (!incomplete.length) {
-      updateToast({
-        opened: true,
-        title: 'Nothing to find',
-        description: 'No entry has missing fields',
-      });
-      return;
-    }
-
-    const pending = Object.entries(
-      groupBy(
-        incomplete.filter(({ url }) => url && !works.current.has(url)),
-        'url'
-      )
-    );
-    if (pending.length && !acceptLookup()) return;
-
-    const countFound = (items: typeof incomplete) =>
-      sumBy(items, ({ entry, url, missing }) => {
-        const fields = findFields(entry, works.current.get(url) ?? []) ?? {};
-        return missing().filter((names) => names.some((name) => fields[name])).length;
-      });
-
-    lookup.current = new AbortController();
-    const { signal } = lookup.current;
-    let failed = false;
-    let found = countFound(incomplete);
-    for (const [done, [url, items]] of pending.entries()) {
-      setSearch({ done, total: pending.length, key: items[0].entry.key, found });
-      try {
-        // Crossref allows one search per second, and one request at a time.
-        if (done) await new Promise((resolve) => setTimeout(resolve, 1000));
-        signal.throwIfAborted();
-        works.current.set(url, await fetchWorks(url, signal));
-      } catch {
-        failed = true;
-        break;
-      }
-      found += countFound(items);
-    }
-    setSearch(undefined);
-    if (signal.aborted) return;
-
-    // Read again, because the text may have changed during the search.
+  /** Adds what the search found to the text, which may have changed since it started */
+  const addFoundFields = (failed: boolean) => {
     const loaded = loadEntries('Fields not added');
     if (!loaded) return;
 
@@ -403,21 +365,19 @@ export default function SettingComponent() {
     const skipped: EntryNode[] = [];
     const unmatched: EntryNode[] = [];
     const partial: EntryNode[] = [];
-    for (const { entry, missing, restore } of loaded.entries) {
-      const before = missing().length;
-      if (!before) continue;
-
-      const answer = works.current.get(lookupUrl(entry));
-      const fields = answer && findFields(entry, answer);
-      if (!answer) skipped.push(entry);
-      else if (!fields) unmatched.push(entry);
-      else {
-        restore(fields);
-        const left = missing().length;
-        added += before - left;
-        if (left < before) changed++;
-        if (left) partial.push(entry);
+    for (const { entry, url, missing, missingBefore, find, restore } of loaded.entries) {
+      if (missing().length) {
+        const fields = find();
+        if (!works.current.has(url)) skipped.push(entry);
+        else if (!fields) unmatched.push(entry);
+        else {
+          restore(fields);
+          if (missing().length) partial.push(entry);
+        }
       }
+      const count = missingBefore - missing().length;
+      added += count;
+      if (count) changed++;
     }
 
     gtag.event({
@@ -442,6 +402,60 @@ export default function SettingComponent() {
       duration: 15000,
       undo: added ? replaceContent(normalize(loaded.ast, config)) : undefined,
     });
+  };
+
+  // The settings and the file may change during a search, which only sees the ones it started with.
+  const latestAddFoundFields = useRef(addFoundFields);
+  useEffect(() => {
+    latestAddFoundFields.current = addFoundFields;
+  });
+
+  const findMissingFields = async () => {
+    const incomplete = loadEntries('Not searched')?.entries.filter((e) => e.missingBefore);
+    if (!incomplete) return;
+    if (!incomplete.length) {
+      updateToast({
+        opened: true,
+        title: 'Nothing to find',
+        description: 'No entry has missing fields',
+      });
+      return;
+    }
+
+    const pending = Object.entries(
+      groupBy(
+        incomplete.filter(({ url, missing }) => missing().length && url && !works.current.has(url)),
+        'url'
+      )
+    );
+    if (pending.length && !acceptLookup()) return;
+
+    const countFound = (items: typeof incomplete) =>
+      sumBy(items, ({ find, missing }) => {
+        const fields = find() ?? {};
+        return missing().filter((names) => names.some((name) => fields[name])).length;
+      });
+
+    lookup.current = new AbortController();
+    const { signal } = lookup.current;
+    let failed = false;
+    let found =
+      countFound(incomplete) + sumBy(incomplete, (e) => e.missingBefore - e.missing().length);
+    for (const [done, [url, items]] of pending.entries()) {
+      setSearch({ done, total: pending.length, key: items[0].entry.key, found });
+      try {
+        // Crossref allows one search per second, and one request at a time.
+        if (done) await new Promise((resolve) => setTimeout(resolve, 1000));
+        signal.throwIfAborted();
+        works.current.set(url, await fetchWorks(url, signal));
+      } catch {
+        failed = true;
+        break;
+      }
+      found += countFound(items);
+    }
+    setSearch(undefined);
+    if (!signal.aborted) latestAddFoundFields.current(failed);
   };
 
   const [resultsSummary, setResultsSummary] = useState<{

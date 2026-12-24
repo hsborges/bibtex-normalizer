@@ -1,7 +1,7 @@
 /**
  * @author Hudson Silva Borges
  */
-import { fieldValue } from './bibtex/crossref';
+import { type FieldResolver, fieldValue } from './bibtex/crossref';
 import type { BibtexEntryType, BibtexFieldType } from './bibtex/definitions';
 import { formatNames } from './bibtex/names';
 import type { EntryNode } from './bibtex/parser';
@@ -51,6 +51,14 @@ const WORK_TYPES: Partial<Record<BibtexEntryType, string[]>> = {
 
 const MONTHS = 'jan feb mar apr may jun jul aug sep oct nov dec'.split(' ');
 
+/** Text of a Crossref value, which may have HTML in it */
+const withoutHtml = (text = '') =>
+  text
+    .replace(/<\/?[a-z][^>]*>/gi, '')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&amp;/g, '&');
+
 /** Text of a BibTeX value without commands, braces and accents */
 const plain = (value = '') =>
   value
@@ -70,20 +78,23 @@ function doiOf(entry: EntryNode): string | undefined {
 }
 
 /** Address that searches the entry on Crossref, or undefined when it has too little to go by */
-export function lookupUrl(entry: EntryNode): string | undefined {
+export function lookupUrl(
+  entry: EntryNode,
+  resolveField: FieldResolver = fieldValue
+): string | undefined {
   const doi = doiOf(entry);
   if (doi) return `${API}/${encodeURIComponent(doi)}`;
 
-  const [title, year, journal] = ['title', 'year', 'journal'].map((name) =>
+  const [title, ...archive] = ['title', 'journal', 'archiveprefix'].map((name) =>
     plain(fieldValue(entry, name))
   );
   // Formatted, so that normalizing the entry does not change the address.
   const author = plain(formatNames(fieldValue(entry, 'author') ?? ''));
   // A title alone is not enough to tell works apart.
-  if (!title || !(author || year)) return undefined;
+  if (!title || !(author || resolveField(entry, 'year'))) return undefined;
   if (!WORK_TYPES[entry.parent.command.trim().toLowerCase()]) return undefined;
   // Crossref has no preprints from arXiv, only the later version, with another volume and pages.
-  if (/\barxiv\b|^corr$/i.test(journal)) return undefined;
+  if (archive.some((name) => /\barxiv\b|^corr$/i.test(name))) return undefined;
 
   const query = `${title} ${author.slice(0, 100)}`.trim();
   return `${API}?${new URLSearchParams({ 'query.bibliographic': query, rows: '5' })}`;
@@ -103,28 +114,35 @@ export async function fetchWorks(url: string, signal: AbortSignal): Promise<Work
 const yearOf = (work: Work) =>
   (work['published-print'] ?? work.published)?.['date-parts']?.[0]?.[0];
 
-function isSameWork(entry: EntryNode, work: Work): boolean {
+/** The subtitle comes apart, but some titles already have it */
+function fullTitle({ title: [title] = [], subtitle: [subtitle] = [] }: Work): string | undefined {
+  return title && subtitle && !title.includes(subtitle) ? `${title}: ${subtitle}` : title;
+}
+
+const wordsOf = (text: string): string[] =>
+  plain(text)
+    .toLowerCase()
+    .match(/[\p{L}\p{M}\p{N}]+/gu) ?? [];
+
+function isSameWork(entry: EntryNode, work: Work, resolveField: FieldResolver): boolean {
   if (!WORK_TYPES[entry.parent.command.trim().toLowerCase()]?.includes(work.type)) return false;
 
   const title = plain(fieldValue(entry, 'title'));
-  const titles = [work.title?.[0], [work.title?.[0], work.subtitle?.[0]].join(' ')];
-  if (!titles.some((other) => similarity(title, plain(other)) > 0.9)) return false;
+  const titles = [work.title?.[0], fullTitle(work)];
+  if (!titles.some((other) => similarity(title, plain(withoutHtml(other))) > 0.9)) return false;
 
   // The online and the print versions may be a year apart.
-  const year = Number(fieldValue(entry, 'year'));
+  const year = Number(resolveField(entry, 'year'));
   if (year && !(Math.abs(year - yearOf(work)) <= 1)) return false;
 
-  const author = plain(fieldValue(entry, 'author')).toLowerCase();
-  const first = plain(work.author?.[0]?.family ?? work.author?.[0]?.name).toLowerCase();
-  return !author || (first !== '' && author.includes(first));
+  // By word, as "Silva Borges" may be written as "Borges, Hudson Silva", and "Li" is not "Williams".
+  const authors = wordsOf(fieldValue(entry, 'author'));
+  const first = wordsOf(withoutHtml(work.author?.[0]?.family ?? work.author?.[0]?.name));
+  return !authors.length || (first.length > 0 && first.every((word) => authors.includes(word)));
 }
 
 const toLatex = (text: string) =>
-  text
-    .replace(/<\/?[a-z][^>]*>/gi, '')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&amp;/g, '&')
+  withoutHtml(text)
     .replace(/[\\{}]/g, '')
     .replace(/[&%$#_]/g, '\\$&')
     .replace(/\s+/g, ' ')
@@ -150,7 +168,7 @@ function toFields(work: Work): Partial<Record<BibtexFieldType, string>> {
   const pages = (work.page === '1-1' ? undefined : work.page) ?? work['article-number'];
 
   const values: Partial<Record<BibtexFieldType, string | undefined>> = {
-    title: work.title?.[0],
+    title: fullTitle(work),
     journal: isArticle ? containers[0] : undefined,
     booktitle: isPart ? containers.at(-1) : undefined,
     // The series comes before the title of the book.
@@ -187,7 +205,13 @@ export function listEntries(label: string, entries: EntryNode[]): string | undef
 }
 
 /** BibTeX source of the fields of the work that is the entry, by field name, if it is there */
-export function findFields(entry: EntryNode, works: Work[]): Record<string, string> | undefined {
-  const work = doiOf(entry) ? works[0] : works.find((candidate) => isSameWork(entry, candidate));
+export function findFields(
+  entry: EntryNode,
+  works: Work[],
+  resolveField: FieldResolver = fieldValue
+): Record<string, string> | undefined {
+  const work = doiOf(entry)
+    ? works[0]
+    : works.find((candidate) => isSameWork(entry, candidate, resolveField));
   return work && toFields(work);
 }

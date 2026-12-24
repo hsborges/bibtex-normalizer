@@ -88,16 +88,16 @@ export function missingFields(
     .filter((names) => !names.some((name) => resolveField(entry, name)));
 }
 
-/** Adds the missing required fields that are known in the cache. */
+/** Adds the missing required fields that are known in the cache, one of each alternative. */
 export function restoreFields(
   entry: EntryNode,
   requiredFields: BibtexEntryConfig['requiredFields'],
   cached: CachedEntry,
   resolveField: FieldResolver
 ): void {
-  const missing = missingFields(entry, requiredFields, resolveField).flat();
+  const missing = missingFields(entry, requiredFields, resolveField);
 
-  for (const name of missing.filter((name) => cached[name])) {
+  for (const name of missing.flatMap((names) => names.find((name) => cached[name]) ?? [])) {
     let field: FieldNode;
     try {
       const [block] = generateAST(`@misc{key, ${name} = ${cached[name]}}`).children as BlockNode[];

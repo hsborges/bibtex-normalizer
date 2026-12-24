@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
 import { DEFAULT } from '../providers/ConfigProfiles';
+import { createFieldResolver } from './bibtex/crossref';
 import normalize from './bibtex/normalizer';
 import { type BlockNode, type EntryNode, generateAST } from './bibtex/parser';
 import { fetchWorks, findFields, listEntries, lookupUrl, type Work } from './web-lookup';
@@ -53,6 +54,7 @@ describe('lookupUrl', () => {
     '@misc{k, title={T}, author={A}}',
     '@article{k, title={T}, author={A}, journal={arXiv preprint arXiv:1706.03762}}',
     '@article{k, title={T}, author={A}, journal={CoRR}}',
+    '@article{k, title={T}, author={A}, eprint={1706.03762}, archivePrefix={arXiv}}',
   ])('does not search %s', (input) => {
     expect(lookupUrl(parse(input))).toBeUndefined();
   });
@@ -80,6 +82,44 @@ describe('findFields', () => {
     ['type', `@inproceedings{k, ${TITLE}, year=2019}`],
   ])('rejects a work with another %s', (_field, input) => {
     expect(findFields(parse(input), [article])).toBeUndefined();
+  });
+
+  test('compares the first author by word', () => {
+    const find = (author: string, family: string) =>
+      findFields(parse(`@article{k, ${TITLE}, author={${author}}}`), [
+        { ...article, author: [{ given: 'X', family }] },
+      ]);
+    expect(find('Williams, John', 'Li')).toBeUndefined();
+    expect(find('Borges, Hudson Silva', 'Silva Borges')).toBeDefined();
+    expect(find("Garc{\\'i}a, Ana", 'García')).toBeDefined();
+  });
+
+  test.each([
+    ['Computers \\& Security', 'Computers &amp; Security'],
+    ['Effect of CO$_2$ on Plants', 'Effect of CO<sub>2</sub> on Plants'],
+    ['DNA Sequencing', '<scp>DNA</scp> Sequencing'],
+  ])('matches the title %s with %s', (title, other) => {
+    const entry = parse(`@article{k, title={${title}}, year=2019}`);
+    expect(findFields(entry, [{ ...article, title: [other] }])).toBeDefined();
+  });
+
+  test('uses the year inherited from the crossref entry', () => {
+    const ast = generateAST(
+      `@inproceedings{k, ${TITLE}, crossref={p}}\n@proceedings{p, title={P}, year=2010}`
+    );
+    const entry = (ast.children[0] as BlockNode).block as EntryNode;
+    const work = { ...article, type: 'proceedings-article' };
+    expect(lookupUrl(entry, createFieldResolver(ast))).toBeDefined();
+    expect(findFields(entry, [work], createFieldResolver(ast))).toBeUndefined();
+  });
+
+  test.each([
+    [['A tale'], ['biases'], '{A tale: biases}'],
+    [['A tale: biases'], ['biases'], '{A tale: biases}'],
+    [['A tale'], [], '{A tale}'],
+  ])('joins the title %s and the subtitle %s', (title, subtitle, expected) => {
+    const entry = parse('@article{k, doi={10.1000/x}}');
+    expect(findFields(entry, [{ title, subtitle }]).title).toBe(expected);
   });
 
   test('tells the series and the book apart', () => {
