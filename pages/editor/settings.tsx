@@ -150,6 +150,7 @@ const BibtexFieldSelect = styled(
       borderColor: '$gray9',
       outline: 'none',
     },
+    '&:focus-visible': { outline: '2px solid $teal11', outlineOffset: 2 },
     height: 25,
   }
 );
@@ -210,6 +211,7 @@ const RegExpInput = styled(
       borderBottom: '1px solid $gray8',
       padding: '0 0.5em',
       lineHeight: 1.25,
+      '&:focus-visible': { outline: '2px solid $teal11', outlineOffset: 2 },
 
       '&:first-child': { marginRight: 5 },
       '&:last-child': { maxWidth: 50 },
@@ -231,6 +233,7 @@ const EntrySelectComponent = styled('select', {
   color: '$teal9',
   fontWeight: 'bolder',
   outline: 'none',
+  '&:focus-visible': { outline: '2px solid $teal11', outlineOffset: 2 },
 });
 
 const EntriesSettings = styled(
