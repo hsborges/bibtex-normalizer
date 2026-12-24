@@ -34,6 +34,7 @@ export class BlockNode {
 
 export class CommentNode {
   type = 'comment' as const;
+  quoted = false; // Never set: quotes mean nothing in a comment.
   constructor(
     public init: number,
     public parent: BlockNode,
@@ -47,6 +48,7 @@ export class CommentNode {
 
 export class PreambleNode {
   type = 'preamble' as const;
+  quoted = false;
   constructor(
     public init: number,
     public parent: BlockNode,
@@ -60,6 +62,7 @@ export class PreambleNode {
 
 export class StringNode {
   type = 'string' as const;
+  quoted = false;
   constructor(
     public init: number,
     public parent: BlockNode,
@@ -256,15 +259,15 @@ export function generateAST(input: string): RootNode {
       case 'comment':
       case 'string':
       case 'preamble':
-        // Inside braces, which includes any block opened with one, parentheses are plain text.
+        // Inside quotes or braces, which includes any block opened with one, parentheses are plain text.
         if (char === '{') {
           node.braces++;
         } else if (char === '}' && node.braces > 0) {
           node.braces--;
-        } else if (char === '(' && node.braces === 0) {
-          node.parens++;
-        } else if (char === ')' && node.braces === 0) {
-          node.parens--;
+        } else if (node.braces === 0) {
+          if (char === '"' && node.type !== 'comment') node.quoted = !node.quoted;
+          else if (char === '(' && !node.quoted) node.parens++;
+          else if (char === ')' && !node.quoted) node.parens--;
         }
         node.raw += char;
         if (node.braces === 0 && node.parens === 0) {

@@ -62,7 +62,8 @@ export default function normalize(node: Node, config?: BibtexNormalizerConfig): 
     node instanceof StringNode
   ) {
     // The counters are above zero when the input ends before the block does.
-    const raw = node.raw + '}'.repeat(node.braces) + ')'.repeat(node.parens);
+    const raw =
+      node.raw + '}'.repeat(node.braces) + (node.quoted ? '"' : '') + ')'.repeat(node.parens);
     const start = node.type.length + 1;
     return `${raw[start]} ${raw.slice(start + 1, -1).trim()} ${raw.at(-1)}`;
   } else if (node instanceof EntryNode) {

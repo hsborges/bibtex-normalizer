@@ -191,6 +191,7 @@ test.each([
   ['parenthesised comment with a brace', '@comment(a } b)', '@comment ( a } b )'],
   ['unterminated comment', '@comment{a {b', '@comment { a {b} }'],
   ['unterminated parenthesised string', '@string(a = {x', '@string ( a = {x} )'],
+  ['unterminated quotes', '@string(a = "x :) {y', '@string ( a = "x :) {y}" )'],
   ['command without body', 'hi @Misc ', 'hi\n@Misc'],
 ])('%s', (_, input, expected) => {
   expect(run(input)).toBe(expected);

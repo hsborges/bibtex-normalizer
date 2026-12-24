@@ -51,6 +51,10 @@ describe('blocks', () => {
     '@comment{1) a {b)} (}',
     '@string(x = {a :) b})',
     '@preamble("a (b) c")',
+    '@string(x = "a :) b")',
+    '@string(x = "a :( b")',
+    '@preamble("{"} :)" # {"})',
+    '@comment(5" wide)',
     '@comment(a } b)',
   ])('%s ends at its own delimiter', (input) => {
     const [first, second] = blocks(`${input}\n@misc{k}`);
