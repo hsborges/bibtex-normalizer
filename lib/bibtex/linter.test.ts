@@ -6,6 +6,7 @@ import { DEFAULT, MINIMAL } from '../../providers/ConfigProfiles';
 import * as BibtexEntries from './entries';
 import { Chapter, Pages, Volume, Year } from './fields';
 import lint, { countEntries } from './linter';
+import normalize from './normalizer';
 import { generateAST } from './parser';
 
 /** [type, severity, highlighted text, position] of each diagnostic */
@@ -471,4 +472,65 @@ test('countEntries counts an entry once, wherever its problems are', () => {
   expect(problems.length).toBeGreaterThan(3);
   expect(countEntries(problems)).toBe(3);
   expect(countEntries([])).toBe(0);
+});
+
+describe('arXiv preprints', () => {
+  const WORK = 'author={a}, title={t}, year=2020';
+  // The infos are the fields that Normalize removes.
+  const problems = (input: string) => run(input).filter((d) => d[1] !== 'info');
+  const normalized = (input: string) => normalize(generateAST(input), DEFAULT);
+
+  test.each([
+    `@article{k, ${WORK}, journal={arXiv preprint arXiv:1706.03762}}`,
+    `@article{k, ${WORK}, journal={{CoRR}}, volume={abs/1706.03762}}`,
+    `@article{k, ${WORK}, eprint={1706.03762}, archiveprefix={arXiv}}`,
+    `@article{k, ${WORK}, eprint={1706.03762}, eprinttype={arxiv}}`,
+    `@article{k, ${WORK}, doi={10.48550/arXiv.1706.03762}}`,
+    `@article{k, ${WORK}, journal={\\textit{CoRR}}}`,
+    `@article{k, ${WORK}, journaltitle={arXiv}}`,
+    `@article{k, ${WORK}, booktitle={ICSE}, archiveprefix={arXiv}}`,
+    `@inproceedings{k, ${WORK}, booktitle={arXiv preprint arXiv:1706.03762}}`,
+    `@inproceedings{k, ${WORK}, eprint={1706.03762}, archiveprefix={arXiv}}`,
+  ])('%s has a single warning', (input) => {
+    expect(problems(input)).toEqual([
+      ['PREPRINT', 'warning', input.slice(0, input.indexOf('{')), 0],
+    ]);
+    expect(problems(normalized(input)).map((d) => d[0])).toEqual(['PREPRINT']);
+  });
+
+  test('the message names the fields and recommends to look for the published version', () => {
+    const input = `@article{k, ${WORK}, journal={arXiv preprint arXiv:1706.03762}}`;
+    expect(lint(generateAST(input), DEFAULT.entries).map((d) => d.message)).toEqual([
+      'This arXiv preprint may be missing fields ("pages" or "articleno", "volume"). Check whether the work was published and, if so, cite the published version',
+    ]);
+  });
+
+  test('fields that arXiv has are still required', () => {
+    expect(run('@article{k, title={t}, year=2020, journal={CoRR}}').map((d) => d[0])).toEqual([
+      'MISSING_FIELD',
+      'PREPRINT',
+    ]);
+  });
+
+  test.each([
+    `@article{k, ${WORK}, journal={Computer}, pages=1, archiveprefix={arXiv}}`,
+    `@inproceedings{k, ${WORK}, booktitle={ICSE}, doi={10.48550/arXiv.1706.03762}}`,
+    `@inproceedings{k, ${WORK}, booktitle={ICSE}, journal={arXiv}}`,
+    `@inproceedings{k, ${WORK}, archiveprefix={arXiv}, crossref={p}}\n@proceedings{p, title={ICSE}, year=2020}`,
+  ])('%s is a published work, with an error', (input) => {
+    expect(problems(input).map((d) => d[0])).toEqual(['MISSING_FIELD']);
+    expect(problems(normalized(input)).map((d) => d[0])).toEqual(['MISSING_FIELD']);
+  });
+
+  test('a field that does not depend on the publication keeps its group required', () => {
+    const input = `@inbook{k, ${WORK}, archiveprefix={arXiv}}`;
+    expect(lint(generateAST(input), DEFAULT.entries).map((d) => d.message)).toEqual([
+      'Entry missing required field(s) "chapter" or "pages"',
+      expect.stringContaining('("publisher")'),
+    ]);
+  });
+
+  test('complete entries have no warning', () => {
+    expect(run(`@misc{k, ${WORK}, eprint={1706.03762}, archiveprefix={arXiv}}`)).toEqual([]);
+  });
 });
