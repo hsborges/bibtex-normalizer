@@ -322,7 +322,7 @@ const EntriesSettings = styled(
               <span>Optional:</span>
               <div>
                 {entry.optionalFields.length
-                  ? entry.optionalFields
+                  ? [...entry.optionalFields]
                       .sort((a, b) => a.length - b.length)
                       .map((field) => (
                         <Checkbox
