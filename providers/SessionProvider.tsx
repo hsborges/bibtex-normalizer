@@ -3,11 +3,11 @@
  */
 import { maxBy } from 'lodash';
 import { createContext, useState } from 'react';
-import { compareTwoStrings } from 'string-similarity';
 
 import { BibtexFieldType } from '../lib/bibtex/definitions';
 import normalize from '../lib/bibtex/normalizer';
 import { EntryNode } from '../lib/bibtex/parser';
+import { compareTwoStrings } from '../lib/similarity';
 
 type EntryNodeRepresentation = Partial<Record<BibtexFieldType, string>>;
 
@@ -18,7 +18,7 @@ const SessionContext = createContext<{
   updateEntry?: (entry: EntryNode) => void;
 }>({ content: '' });
 
-function localTitleNormalizer(arg: string) {
+function localTitleNormalizer(arg = '') {
   return arg
     .toLowerCase()
     .split('')
@@ -31,13 +31,13 @@ function localTitleNormalizer(arg: string) {
 export const SessionProvider = ({ children }) => {
   const [content, setContent] = useState('');
 
-  function findEntry(key: string, title?: string): EntryNodeRepresentation | null {
+  function findEntry(key: string, title = ''): EntryNodeRepresentation | null {
     const cache = window.sessionStorage.getItem(key);
 
     if (!cache) return null;
 
     const parsedCache: [EntryNodeRepresentation] = JSON.parse(cache);
-    return maxBy(parsedCache, (c) => compareTwoStrings(c.title, title));
+    return maxBy(parsedCache, (c) => compareTwoStrings(c.title ?? '', title));
   }
 
   function updateEntry(entry: EntryNode, title?: string): void {
@@ -53,8 +53,8 @@ export const SessionProvider = ({ children }) => {
     } else {
       const parsedCache: [EntryNodeRepresentation] = JSON.parse(cache);
 
-      const [similar, similarity] = parsedCache.reduce(
-        (similar: null | [EntryNodeRepresentation, number], c) => {
+      const [similar, similarity] = parsedCache.reduce<null | [EntryNodeRepresentation, number]>(
+        (similar, c) => {
           const value = compareTwoStrings(
             localTitleNormalizer(c.title),
             localTitleNormalizer(entryData.title)

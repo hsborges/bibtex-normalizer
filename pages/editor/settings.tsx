@@ -165,8 +165,8 @@ const RegExpInput = styled(
   }) {
     const { disabled, regexp, onRegExpChange, ...otherProps } = props;
 
-    const regexRef = useRef<HTMLInputElement>();
-    const flagsRef = useRef<HTMLInputElement>();
+    const regexRef = useRef<HTMLInputElement>(null);
+    const flagsRef = useRef<HTMLInputElement>(null);
 
     useEffect(() => {
       regexRef.current.value = regexp?.source || '';
@@ -439,7 +439,7 @@ const NormalizerSettings = styled(
     const updateConfig = (values: Partial<NormalizerCofig>) =>
       onConfigUpdate({ ...config, ...values });
 
-    const ref = useRef<HTMLTextAreaElement>();
+    const ref = useRef<HTMLTextAreaElement>(null);
     useEffect(() => {
       const timeout = setTimeout(
         () => (ref.current.value = config?.preserveNames?.names.join(' ')),

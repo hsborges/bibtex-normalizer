@@ -28,7 +28,7 @@ const Header = styled('header', {
   },
 });
 
-const Logo = styled('a', {
+const Logo = styled(Link, {
   fontSize: '2.5em',
   display: 'flex',
   alignItems: 'center',
@@ -55,10 +55,8 @@ const MenuItem = styled(
   function (props: MenuItemProps & HTMLAttributes<HTMLAnchorElement>) {
     const { icon: Icon, href, ...aProps } = props;
     return (
-      <Link href={href} shallow>
-        <a {...aProps}>
-          <Icon /> {props.title}
-        </a>
+      <Link {...aProps} href={href} shallow>
+        <Icon /> {props.title}
       </Link>
     );
   },
@@ -78,12 +76,10 @@ export default function HeaderComponemt(props: HTMLAttributes<HTMLDivElement>) {
 
   return (
     <Header {...props}>
-      <Link href="/" passHref>
-        <Logo>
-          <IoBook />
-          <span>Bibtex-normalizer</span>
-        </Logo>
-      </Link>
+      <Logo href="/">
+        <IoBook />
+        <span>Bibtex-normalizer</span>
+      </Logo>
       <Menu>
         <MenuItem
           href="/"

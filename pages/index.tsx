@@ -100,8 +100,8 @@ const PannelSubmitDropArea = styled('div', {
 const OpenFileButton = styled(Button, {});
 
 export default function Home() {
-  const inputRef = useRef<HTMLInputElement>();
-  const dragRef = useRef<HTMLDivElement>();
+  const inputRef = useRef<HTMLInputElement>(null);
+  const dragRef = useRef<HTMLDivElement>(null);
 
   const router = useRouter();
 

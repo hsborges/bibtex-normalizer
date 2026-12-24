@@ -1,54 +1,54 @@
-import { Step } from 'intro.js-react';
-import 'intro.js/introjs.css';
-import dynamic from 'next/dynamic';
-import { useEffect, useState } from 'react';
-
-const Steps = dynamic(
-  async () => {
-    const { Steps } = await import('intro.js-react');
-    return Steps;
-  },
-  { ssr: false }
-);
+import { type Driver, type DriveStep, driver } from 'driver.js';
+import 'driver.js/dist/driver.css';
+import { useEffect, useEffectEvent } from 'react';
 
 export default function TourComponent(props: {
-  steps: (Step & { title: string })[];
+  steps: DriveStep[];
   tourName: string;
-  onBeforeChange?: (nextPosition: number) => any;
+  onBeforeChange?: (nextPosition: number) => void;
 }) {
-  const [mounted, setMounted] = useState<boolean>(false);
-
-  useEffect(() => {
-    setTimeout(() => setMounted(true), 500);
-  }, []);
-
   const key = `BN_TOUR_${props.tourName.toUpperCase()}`;
 
-  return (
-    <>
-      <style>{`
-        .introjs-custom .introjs-tooltiptext {
-          text-align: center;
-          vertical-align: middle;
-        }
+  // Effect events read the latest props without restarting the tour when the parent re-renders.
+  const beforeChange = useEffectEvent((index: number) => props.onBeforeChange?.(index));
+  const createTour = useEffectEvent(() =>
+    driver({
+      steps: props.steps,
+      popoverClass: 'bn-tour',
+      prevBtnText: 'Back',
+      disableActiveInteraction: true,
+      onHighlightStarted: (_element, _step, { index }) => beforeChange(index),
+      onDestroyed: (_element, _step, { reason }) => {
+        // 'api' is our own destroy() on unmount, not the user leaving the tour.
+        if (reason !== 'api') localStorage.setItem(key, '1');
+      },
+    })
+  );
 
-        .introjs-custom .introjs-tooltip-title {
-          color: var(--colors-teal9);
-        }
-      `}</style>
-      <Steps
-        enabled={
-          (typeof localStorage !== 'undefined' ? localStorage.getItem(key) !== '1' : true) &&
-          mounted
-        }
-        steps={props.steps.map((step) => ({ ...step, tooltipClass: 'introjs-custom' }))}
-        initialStep={0}
-        onBeforeChange={props.onBeforeChange}
-        onExit={(index) => {
-          if (index !== undefined) localStorage.setItem(key, '1');
-        }}
-        options={{ doneLabel: 'Done', disableInteraction: true }}
-      />
-    </>
+  useEffect(() => {
+    if (localStorage.getItem(key) === '1') return;
+
+    let tour: Driver | undefined;
+    const timer = setTimeout(() => {
+      tour = createTour();
+      tour.drive();
+    }, 500);
+
+    return () => {
+      clearTimeout(timer);
+      tour?.destroy();
+    };
+  }, [key]);
+
+  return (
+    <style>{`
+      .bn-tour .driver-popover-title {
+        color: var(--colors-teal9);
+      }
+
+      .bn-tour .driver-popover-description {
+        text-align: center;
+      }
+    `}</style>
   );
 }

@@ -222,8 +222,8 @@ export default function SettingComponent() {
   const { config } = useContext(ConfigContext);
   const { content, updateContent, updateEntry, findEntry } = useContext(SessionContext);
 
-  const ref = useRef<ReactCodeMirrorRef>();
-  const normalizeButtonRef = useRef<HTMLButtonElement>();
+  const ref = useRef<ReactCodeMirrorRef>(null);
+  const normalizeButtonRef = useRef<HTMLButtonElement>(null);
 
   const [showSettings, setShowSettings] = useState<boolean>(false);
   const [height, setHeight] = useState<number>(null);
@@ -263,53 +263,65 @@ export default function SettingComponent() {
           steps={[
             {
               element: '#bn-editor-codemirror',
-              intro: 'You can start by copying your references to this editor.',
-              title: 'Bibtex editor',
+              popover: {
+                title: 'Bibtex editor',
+                description: 'You can start by copying your references to this editor.',
+              },
             },
             {
               element: '#bn-editor-summary',
-              intro: 'The tool validates the content and puts marks on important parts',
-              title: 'Summary',
+              popover: {
+                title: 'Summary',
+                description: 'The tool validates the content and puts marks on important parts',
+              },
             },
             {
               element: '#bn-editor-settings',
-              intro:
-                'You can change the settings (e.g., set the required fields, use custom validators, and enable/disable options)',
-              title: 'Settings',
+              popover: {
+                title: 'Settings',
+                description:
+                  'You can change the settings (e.g., set the required fields, use custom validators, and enable/disable options)',
+              },
             },
             {
               element: '#bn-editor-normalize',
-              intro: 'Then, click on "Normalize" to automatically fix several issues',
-              title: 'Normalize',
+              popover: {
+                title: 'Normalize',
+                description: 'Then, click on "Normalize" to automatically fix several issues',
+              },
             },
             {
               element: '#bn-editor-codemirror',
-              intro: (
-                <div>
-                  <div style={{ marginBottom: 25 }}>
+              popover: {
+                title: 'Bibtex editor',
+                description: `
+                  <div style="margin-bottom: 25px">
                     Several issues can be fixed and other ones may need your help. Here, we
                     performed a:
                   </div>
-                  <ul style={{ textAlign: 'start', marginBottom: 25 }}>
+                  <ul style="text-align: start; margin-bottom: 25px">
                     <li>Code Identation</li>
                     <li>Fields normalization</li>
                     <li>Fields sorting</li>
                     <li>Preserved proper names</li>
                   </ul>
                   <div>You can use your own settings acessing the menu</div>
-                </div>
-              ),
-              title: 'Bibtex editor',
+                `,
+              },
             },
             {
               element: '#bn-editor-clipboard',
-              intro: 'Finally, you can copy the normalized references to clipboard',
-              title: 'Download or copy',
+              popover: {
+                title: 'Download or copy',
+                description: 'Finally, you can copy the normalized references to clipboard',
+              },
             },
             {
               element: '#bn-editor-download',
-              intro: '... or download directly <br> ✌(-‿-)✌',
-              title: 'Download or copy',
+              popover: {
+                title: 'Download or copy',
+                description: '... or download directly <br> ✌(-‿-)✌',
+              },
             },
           ]}
           onBeforeChange={(nextIndex) => {
@@ -413,11 +425,12 @@ export default function SettingComponent() {
                   const entryNode = node.block as unknown as EntryNode;
 
                   const data = config.entries.find((e) => e.entry === node.command.toLowerCase());
+                  const titleField = entryNode.fields.find(
+                    (f) => f.name.trim().toLowerCase() === 'title'
+                  );
                   const cache = findEntry(
                     entryNode.key,
-                    toString(
-                      entryNode.fields.find((f) => f.name.trim().toLowerCase() === 'title').value
-                    )
+                    titleField && toString(titleField.value)
                   );
 
                   if (!data || !cache) continue;

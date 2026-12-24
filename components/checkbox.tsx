@@ -1,7 +1,7 @@
 /**
  * @author Hudson Silva Borges
  */
-import { FunctionComponent, HTMLAttributes } from 'react';
+import { FunctionComponent, HTMLAttributes, JSX } from 'react';
 import { IoCheckmarkSharp } from 'react-icons/io5';
 
 import * as Checkbox from '@radix-ui/react-checkbox';
