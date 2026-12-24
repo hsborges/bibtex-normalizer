@@ -8,7 +8,7 @@ import { type Diagnostic, linter, lintGutter } from '@codemirror/lint';
 import CodeMirror, { type ReactCodeMirrorRef, type TransactionSpec } from '@uiw/react-codemirror';
 import { countBy, isEqual } from 'lodash';
 import Head from 'next/head';
-import { type HTMLProps, useContext, useRef, useState } from 'react';
+import { type HTMLProps, useContext, useMemo, useRef, useState } from 'react';
 import {
   IoBuildSharp,
   IoClose,
@@ -217,6 +217,8 @@ const bibtexSyntaxHighlight = {
   ],
 };
 
+const bibtexLanguage = StreamLanguage.define(simpleMode(bibtexSyntaxHighlight));
+
 export default function SettingComponent() {
   const { config } = useContext(ConfigContext);
   const { content, updateContent, updateEntry, findEntry } = useContext(SessionContext);
@@ -244,6 +246,39 @@ export default function SettingComponent() {
     warnings?: number;
     error?: BibTeXSyntaxError;
   }>({});
+
+  // The editor reconfigures itself whenever these or onChange change, so keep them stable.
+  const extensions = useMemo(
+    () => [
+      linter((view) => {
+        let lintError: BibTeXSyntaxError;
+        let diagnotic: Diagnostic[] = [];
+
+        try {
+          diagnotic = lint(generateAST(view.state.doc.toJSON().join('\n')), config.entries);
+        } catch (error) {
+          if (error instanceof BibTeXSyntaxError) {
+            lintError = error;
+            diagnotic = [syntaxErrorDiagnostic(error, view.state.doc.length)];
+          } else console.error(error);
+        }
+
+        const data = {
+          infos: diagnotic.filter((d) => d.severity === 'info').length,
+          warnings: diagnotic.filter((d) => d.severity === 'warning').length,
+          errors: diagnotic.filter((d) => d.severity === 'error').length,
+          error: lintError,
+        };
+
+        setResultsSummary((current) => (isEqual(data, current) ? current : data));
+
+        return diagnotic;
+      }),
+      lintGutter(),
+      bibtexLanguage,
+    ],
+    [config.entries]
+  );
 
   return (
     <>
@@ -357,38 +392,8 @@ export default function SettingComponent() {
               basicSetup
               placeholder={`// Paste your bibtex content and click on "Normalize"`}
               value={content || ''}
-              extensions={[
-                linter((view) => {
-                  let lintError: BibTeXSyntaxError;
-                  let diagnotic: Diagnostic[] = [];
-
-                  try {
-                    diagnotic = lint(
-                      generateAST(view.state.doc.toJSON().join('\n')),
-                      config.entries
-                    );
-                  } catch (error) {
-                    if (error instanceof BibTeXSyntaxError) {
-                      lintError = error;
-                      diagnotic = [syntaxErrorDiagnostic(error, view.state.doc.length)];
-                    } else console.error(error);
-                  }
-
-                  const data = {
-                    infos: diagnotic.filter((d) => d.severity === 'info').length,
-                    warnings: diagnotic.filter((d) => d.severity === 'warning').length,
-                    errors: diagnotic.filter((d) => d.severity === 'error').length,
-                    error: lintError,
-                  };
-
-                  if (!isEqual(data, resultsSummary)) setResultsSummary(data);
-
-                  return diagnotic;
-                }),
-                lintGutter(),
-                StreamLanguage.define(simpleMode(bibtexSyntaxHighlight)),
-              ]}
-              onChange={(value) => updateContent(value)}
+              extensions={extensions}
+              onChange={updateContent}
             />
           </CodeMirrorWraper>
 
