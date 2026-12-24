@@ -6,7 +6,7 @@ import { StreamLanguage } from '@codemirror/language';
 import { simpleMode } from '@codemirror/legacy-modes/mode/simple-mode';
 import { type Diagnostic, linter, lintGutter } from '@codemirror/lint';
 import CodeMirror, { type ReactCodeMirrorRef, type TransactionSpec } from '@uiw/react-codemirror';
-import { countBy, difference, flatten, isEqual } from 'lodash';
+import { countBy, isEqual } from 'lodash';
 import Head from 'next/head';
 import { type HTMLProps, useContext, useEffect, useRef, useState } from 'react';
 import {
@@ -23,14 +23,8 @@ import * as Toast from '../../components/toast';
 import TourComponent from '../../components/tour';
 import lint from '../../lib/bibtex/linter';
 import normalize from '../../lib/bibtex/normalizer';
-import {
-  BibTeXSyntaxError,
-  BlockNode,
-  EntryNode,
-  FieldNode,
-  generateAST,
-  LiteralNode,
-} from '../../lib/bibtex/parser';
+import { BibTeXSyntaxError, BlockNode, EntryNode, generateAST } from '../../lib/bibtex/parser';
+import { restoreFields } from '../../lib/entry-cache';
 import * as gtag from '../../lib/gtag';
 import ConfigContext from '../../providers/ConfigProvider';
 import SessionContext from '../../providers/SessionProvider';
@@ -410,42 +404,18 @@ export default function SettingComponent() {
                 const currentBibtex = ref.current.view.state.doc.toString();
                 const ast = generateAST(currentBibtex);
 
-                ast.children
-                  .map((c) =>
-                    c instanceof BlockNode && c.block instanceof EntryNode ? c.block : null
-                  )
-                  .filter((c) => c !== null)
-                  .forEach((entry) => {
-                    updateEntry(entry);
-                  });
+                const entries = ast.children
+                  .map((c) => c instanceof BlockNode && c.block)
+                  .filter((block) => block instanceof EntryNode);
 
-                for (const diagnostic of lint(ast, config.entries).filter(
-                  (d) => d.type === 'MISSING_FIELD'
-                )) {
-                  const node = diagnostic.node as BlockNode;
-                  const entryNode = node.block as unknown as EntryNode;
+                entries.forEach(updateEntry);
 
-                  const data = config.entries.find((e) => e.entry === node.command.toLowerCase());
-                  const titleField = entryNode.fields.find(
-                    (f) => f.name.trim().toLowerCase() === 'title'
+                for (const entry of entries) {
+                  const rules = config.entries.find(
+                    (e) => e.entry === entry.parent.command.trim().toLowerCase()
                   );
-                  const cache = findEntry(entryNode.key, titleField && normalize(titleField.value));
-
-                  if (!data || !cache) continue;
-
-                  const requiredFields = flatten(data.requiredFields);
-                  const missingFields = difference(
-                    requiredFields as string[],
-                    entryNode.fields.map((f) => f.name.trim().toLowerCase())
-                  );
-
-                  for (const field of missingFields) {
-                    if (cache?.[field] !== undefined) {
-                      const newNode = new FieldNode(NaN, entryNode, field);
-                      entryNode.fields.push(newNode);
-                      new LiteralNode(NaN, newNode.value, cache?.[field]);
-                    }
-                  }
+                  const cached = rules && findEntry(entry);
+                  if (cached) restoreFields(entry, rules.requiredFields, cached);
                 }
 
                 ref.current.view.update([
