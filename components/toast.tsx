@@ -2,7 +2,8 @@
  * @author Hudson Silva Borges
  */
 import * as ToastPrimitive from '@radix-ui/react-toast';
-import { keyframes, styled } from '@stitches/react';
+
+import { keyframes, styled } from '../stitches.config';
 
 const VIEWPORT_PADDING = 25;
 
@@ -35,6 +36,9 @@ const StyledViewport = styled(ToastPrimitive.Viewport, {
   listStyle: 'none',
   zIndex: 2147483647,
   outline: 'none',
+
+  // On phones the editor buttons are at the bottom.
+  '@sm': { top: 0, bottom: 'auto', padding: 10 },
 });
 
 const StyledToast = styled(ToastPrimitive.Root, {
@@ -44,8 +48,8 @@ const StyledToast = styled(ToastPrimitive.Root, {
   boxShadow: 'hsl(206 22% 7% / 35%) 0px 10px 38px -10px, hsl(206 22% 7% / 20%) 0px 10px 20px -15px',
   padding: 15,
   display: 'grid',
-  gridTemplateAreas: '"title action" "description action"',
-  gridTemplateColumns: 'auto max-content',
+  gridTemplateAreas: '"title action close" "description action close"',
+  gridTemplateColumns: '1fr auto auto',
   columnGap: 15,
   alignItems: 'center',
 
@@ -82,10 +86,15 @@ const StyledDescription = styled(ToastPrimitive.Description, {
   color: '$gray11',
   fontSize: '0.9em',
   lineHeight: 1.3,
+  whiteSpace: 'pre-line', // Messages choose their own line breaks.
 });
 
 const StyledAction = styled(ToastPrimitive.Action, {
   gridArea: 'action',
+});
+
+const StyledClose = styled(ToastPrimitive.Close, {
+  gridArea: 'close',
 });
 
 // Exports
@@ -95,4 +104,4 @@ export const Root = StyledToast;
 export const Title = StyledTitle;
 export const Description = StyledDescription;
 export const Action = StyledAction;
-export const Close = ToastPrimitive.Close;
+export const Close = StyledClose;
