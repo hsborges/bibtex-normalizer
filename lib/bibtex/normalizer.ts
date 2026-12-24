@@ -57,12 +57,14 @@ export default function normalize(node: Node, config?: BibtexNormalizerConfig): 
       .sort((a, b) => fieldSorter(node.parent.command as BibtexEntryType, a.name, b.name))
       .filter((field) => {
         if (!config?.normalizer.clearEntries) return true;
-        const entryConfig = config?.entries.find(
+        const entryConfig = config.entries.find(
           (ce) => ce.entry === field.parent.parent.command.trim().toLowerCase()
         );
+        if (!entryConfig?.normalize) return true;
 
-        return flatten(entryConfig?.requiredFields || []).includes(
-          field.name.trim().toLowerCase() as BibtexFieldType
+        // Without crossref, the entry would lose the fields it inherits.
+        return ['crossref', ...flatten(entryConfig.requiredFields)].includes(
+          field.name.trim().toLowerCase()
         );
       })
       .map(

@@ -101,9 +101,24 @@ describe('options', () => {
     expect(run(input, { clearEntries: false })).toContain('  note         = { n },\n');
   });
 
-  test('clearEntries drops every field of an unknown entry', () => {
-    // Bug: data loss, e.g. for biblatex types such as @online.
-    expect(run('@online{k, title={t}}', { clearEntries: true })).toBe('@online {k,\n  \n}');
+  test('clearEntries keeps crossref', () => {
+    expect(run('@misc{k, crossref={c}, note={n}}', { clearEntries: true })).toBe(
+      '@misc {k,\n  crossref     = { c }\n}'
+    );
+  });
+
+  test('clearEntries keeps every field of an unknown entry', () => {
+    expect(run('@online{k, title={t}}', { clearEntries: true })).toBe(
+      '@online {k,\n  title        = { t }\n}'
+    );
+  });
+
+  test('clearEntries keeps every field of an entry with normalize off', () => {
+    const output = normalize(generateAST('@misc{k, note={n}}'), {
+      normalizer: { ...DEFAULT.normalizer, clearEntries: true },
+      entries: DEFAULT.entries.map((e) => ({ ...e, normalize: e.entry !== 'misc' })),
+    });
+    expect(output).toBe('@misc {k,\n  note         = { n }\n}');
   });
 });
 
