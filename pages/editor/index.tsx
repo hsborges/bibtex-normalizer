@@ -22,6 +22,7 @@ import {
 
 import Button from '../../components/button';
 import FileButton from '../../components/file-button';
+import LookupDialog, { isLookupAccepted } from '../../components/lookup-dialog';
 import * as Toast from '../../components/toast';
 import TourComponent from '../../components/tour';
 import { createFieldResolver } from '../../lib/bibtex/crossref';
@@ -56,29 +57,6 @@ import Settings from './settings';
 
 const plural = (count: number, one: string, many = `${one}s`) =>
   `${count} ${count === 1 ? one : many}`;
-
-// Change it when the question names other sources, so that people are asked again.
-const LOOKUP_ACCEPTED_KEY = 'BN_LOOKUP_ACCEPTED_V2';
-
-/** Asks once per browser before any reference is sent to the sources */
-function acceptLookup(): boolean {
-  try {
-    if (localStorage.getItem(LOOKUP_ACCEPTED_KEY)) return true;
-  } catch {
-    // Storage blocked: ask every time.
-  }
-
-  const accepted = window.confirm(
-    'This searches the web for the entries with missing fields, in this order, until each one is complete:\n\n1. doi.org, which forwards the DOI to the agency that registered it, such as DataCite\n2. Crossref (api.crossref.org)\n3. OpenAlex (api.openalex.org)\n\nIt sends their DOI or, without one, their title and authors.\n\nContinue?'
-  );
-
-  try {
-    if (accepted) localStorage.setItem(LOOKUP_ACCEPTED_KEY, 'true');
-  } catch {
-    // Same as above.
-  }
-  return accepted;
-}
 
 const Grid = styled('div', {
   height: '100%',
@@ -425,7 +403,9 @@ export default function SettingComponent() {
     latestAddFoundFields.current = addFoundFields;
   });
 
-  const findMissingFields = async () => {
+  const lookupDialogRef = useRef<HTMLDialogElement>(null);
+
+  const findMissingFields = async (accepted = isLookupAccepted()) => {
     const incomplete = loadEntries('Not searched')?.entries.filter((e) => e.missingBefore);
     if (!incomplete) return;
     if (!incomplete.length) {
@@ -440,7 +420,10 @@ export default function SettingComponent() {
     const pending = incomplete.filter(
       ({ urls, notFound }) => notFound().length && urls.some((url) => !works.current.has(url))
     );
-    if (pending.length && !acceptLookup()) return;
+    if (pending.length && !accepted) {
+      lookupDialogRef.current.showModal();
+      return;
+    }
 
     lookup.current = new AbortController();
     const { signal } = lookup.current;
@@ -508,6 +491,7 @@ export default function SettingComponent() {
         <title>BibTeX Normalizer - Editor</title>
       </Head>
       <Settings open={showSettings} onClose={() => setShowSettings(false)} />
+      <LookupDialog ref={lookupDialogRef} onAccept={() => findMissingFields(true)} />
       <Toast.Provider swipeDirection="right">
         <TourComponent
           tourName="editor"
@@ -627,7 +611,7 @@ export default function SettingComponent() {
               bordered
               title="Search doi.org, Crossref and OpenAlex for the missing required fields"
               disabled={!!search}
-              onClick={findMissingFields}
+              onClick={() => findMissingFields()}
             >
               <IoSearchOutline style={{ height: '1.25em', width: '1.25em' }} />{' '}
               <span>Find missing</span>
