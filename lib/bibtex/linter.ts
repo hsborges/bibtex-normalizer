@@ -6,6 +6,7 @@ import type { Action, Diagnostic } from '@codemirror/lint';
 import { capitalize, flatten } from 'lodash';
 
 import type { BibtexEntryConfig } from '../../providers/ConfigProvider';
+import { createFieldResolver } from './crossref';
 import type { BibtexFieldType } from './definitions';
 import * as BibtexEntries from './entries';
 import * as BibtexFields from './fields';
@@ -33,9 +34,6 @@ function fieldRange(text: string, from: number): { from: number; to: number } | 
     to: from + text.slice(from, end).trimEnd().length,
   };
 }
-
-const fieldValue = (entry: EntryNode, name: string): string | undefined =>
-  entry.fields.find((f) => f.name.trim().toLowerCase() === name)?.value.toString();
 
 const Actions = {
   TO_LOWER_CASE: {
@@ -78,24 +76,7 @@ export default function lint(node: Node, config?: BibtexEntryConfig[]): Array<Ex
   const keys: Set<string> = new Set();
   const diagnostic: Array<ExtendedDiagnostic> = [];
 
-  const entriesByKey = new Map<string, EntryNode>();
-  for (const child of node instanceof RootNode ? node.children : []) {
-    if (!(child instanceof BlockNode && child.block instanceof EntryNode)) continue;
-    const key = child.block.key?.toLowerCase();
-    if (!entriesByKey.has(key)) entriesByKey.set(key, child.block);
-  }
-
-  /** Value of a field, inherited from the crossref entry when the entry does not have it */
-  const resolveField = (entry: EntryNode, name: string): string | undefined => {
-    const crossref = fieldValue(entry, 'crossref');
-    const parent = crossref && entriesByKey.get(crossref.toLowerCase());
-    if (!parent) return fieldValue(entry, name);
-    return (
-      fieldValue(entry, name) ??
-      fieldValue(parent, name) ??
-      (name === 'booktitle' ? fieldValue(parent, 'title') : undefined)
-    );
-  };
+  const resolveField = createFieldResolver(node);
 
   (function validate(node: Node): void {
     const additionalEntries = ['string', 'comment', 'preamble'];

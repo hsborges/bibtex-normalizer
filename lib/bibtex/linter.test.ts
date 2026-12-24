@@ -204,6 +204,16 @@ describe('crossref', () => {
       [],
     ],
     [
+      'falls back to title when the booktitle of the parent is empty',
+      '@inproceedings{k, author={a}, title={t}, crossref={p}}\n@misc{p, title={P}, booktitle={}, year=2020}',
+      [],
+    ],
+    [
+      'an entry does not inherit from itself',
+      '@inproceedings{k, author={a}, title={t}, year=2020, crossref={k}}',
+      ['"booktitle"'],
+    ],
+    [
       'unknown parent',
       '@inproceedings{k, author={a}, title={t}, crossref={x}}',
       ['"booktitle"', '"year"'],
