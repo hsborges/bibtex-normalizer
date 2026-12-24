@@ -14842,17 +14842,17 @@ function generateAST(input) {
 				if (node.braces === 0 && node.parens === 0) node = node.parent.parent;
 				break;
 			case "entry":
-				if (char === "}" || char === ")") node = node.parent.parent;
+				if (char === "}" || char === node.close) node = node.parent.parent;
 				else if (char === ",") node = new FieldNode(i + 1, node);
 				else if (char === "=") {
-					if (!node.key || /\s/.test(input.slice(node.init, i).trim())) throw new BibTeXSyntaxError(input, node, i, line, column);
+					if (!node.key || /[\s#()[\]]/.test(input.slice(node.init, i).trim())) throw new BibTeXSyntaxError(input, node, i, line, column);
 					const field = new FieldNode(node.init, node, node.key);
 					node.fields.push(field);
 					node.key = void 0;
 					node = field.value;
 				} else if (isWhitespace(char)) {
 					if (!node.key) node.init = i + 1;
-				} else if (char.match(/[=#,{}()[\]]/)) throw new BibTeXSyntaxError(input, node, i, line, column);
+				} else if (char === "{" || char === "(" && (node.close === ")" || node.key?.includes("@")) || /[#()[\]]/.test(char) && /\s/.test(input.slice(node.init, i))) throw new BibTeXSyntaxError(input, node, i, line, column);
 				else node.key = (node.key ?? "") + char;
 				break;
 			case "field":
@@ -14985,6 +14985,7 @@ const Article = {
 		"volume",
 		"number",
 		"pages",
+		["pages", "articleno"],
 		"month",
 		"note"
 	],
@@ -15048,6 +15049,7 @@ const Inbook = {
 		"note"
 	],
 	keptFields: [
+		"type",
 		"edition",
 		"volume",
 		"number",
@@ -15077,6 +15079,7 @@ const Incollection = {
 		"note"
 	],
 	keptFields: [
+		"type",
 		"edition",
 		"volume",
 		"number",
@@ -15097,6 +15100,7 @@ const Inproceedings = {
 		["volume", "number"],
 		"series",
 		"pages",
+		["pages", "articleno"],
 		"address",
 		"month",
 		"organization",
@@ -15143,7 +15147,8 @@ const Mastersthesis = {
 		"address",
 		"month",
 		"note"
-	]
+	],
+	keptFields: ["type"]
 };
 const Misc = {
 	name: "misc",
@@ -15178,7 +15183,8 @@ const Phdthesis = {
 		"address",
 		"month",
 		"note"
-	]
+	],
+	keptFields: ["type"]
 };
 const Proceedings = {
 	name: "proceedings",
@@ -15217,7 +15223,7 @@ const Techreport = {
 		"month",
 		"note"
 	],
-	keptFields: ["number"]
+	keptFields: ["type", "number"]
 };
 const Unpublished = {
 	name: "unpublished",
@@ -15235,19 +15241,24 @@ var fields_exports = /* @__PURE__ */ __exportAll({
 	Address: () => Address,
 	Annote: () => Annote,
 	Archiveprefix: () => Archiveprefix,
+	Articleno: () => Articleno,
 	Author: () => Author,
 	Booktitle: () => Booktitle,
 	Chapter: () => Chapter,
 	Crossref: () => Crossref,
+	Date: () => Date,
 	Doi: () => Doi,
 	Edition: () => Edition,
 	Editor: () => Editor,
 	Eprint: () => Eprint,
+	Eprintclass: () => Eprintclass,
+	Eprinttype: () => Eprinttype,
 	Howpublished: () => Howpublished,
 	Institution: () => Institution,
 	Isbn: () => Isbn,
 	Issn: () => Issn,
 	Journal: () => Journal,
+	Journaltitle: () => Journaltitle,
 	Key: () => Key,
 	Keywords: () => Keywords,
 	Month: () => Month,
@@ -15282,6 +15293,10 @@ const Archiveprefix = {
 	name: "archiveprefix",
 	description: "The archive that holds the eprint, such as arXiv."
 };
+const Articleno = {
+	name: "articleno",
+	description: "The article number, which some publishers, such as ACM, use instead of pages."
+};
 const Author = {
 	name: "author",
 	description: "The name(s) of the author(s), in BibTeX name format."
@@ -15293,11 +15308,15 @@ const Booktitle = {
 const Chapter = {
 	name: "chapter",
 	description: "A chapter (or section or whatever) number.",
-	validator: /^\d+$/
+	validator: /^(\d+|[a-z]|[ivxlcdm]+)(\.\d+)*$/i
 };
 const Crossref = {
 	name: "crossref",
 	description: "The database key of the entry being cross referenced."
+};
+const Date = {
+	name: "date",
+	description: "The publication date in BibLaTeX, such as 2020-05-01. The standard styles need the year field."
 };
 const Doi = {
 	name: "doi",
@@ -15314,6 +15333,14 @@ const Editor = {
 const Eprint = {
 	name: "eprint",
 	description: "The identifier of the work in an electronic archive, such as 1706.03762."
+};
+const Eprintclass = {
+	name: "eprintclass",
+	description: "The same as primaryclass, in BibLaTeX."
+};
+const Eprinttype = {
+	name: "eprinttype",
+	description: "The same as archiveprefix, in BibLaTeX."
 };
 const Howpublished = {
 	name: "howpublished",
@@ -15334,6 +15361,10 @@ const Issn = {
 const Journal = {
 	name: "journal",
 	description: "A journal name. Abbreviations are provided for many journals; see the Local Guide."
+};
+const Journaltitle = {
+	name: "journaltitle",
+	description: "The journal name in BibLaTeX. The standard styles need the journal field."
 };
 const Key = {
 	name: "key",
@@ -15363,7 +15394,7 @@ const Organization = {
 const Pages = {
 	name: "pages",
 	description: "One or more page numbers or range of numbers, such as 42-111 or 7,41,73-97 or 43+ (the `+' in this last example indicates pages following that don't form a simple range). To make it easier to maintain Scribe-compatible databases, the standard styles convert a single dash (as in 7-33) to the double dash used in TEX to denote number ranges (as in 7-33).",
-	validator: /^([a-z]*\d+(:\d+)?(\s*(--?|–)\s*[a-z]*\d+(:\d+)?|\+)?(\s*,\s*(?!$)|$))+$/i
+	validator: /^(([a-z]*\d+[a-z]?([.:]\d+)?|[ivxlcdm]+)(\s*(--?|–)\s*([a-z]*\d+[a-z]?([.:]\d+)?|[ivxlcdm]+)|\+)?(\s*,\s*(?!$)|$))+$/i
 };
 const Primaryclass = {
 	name: "primaryclass",
@@ -15400,12 +15431,12 @@ const Urldate = {
 const Volume = {
 	name: "volume",
 	description: "The volume of a journal or multivolume book.",
-	validator: /^\d+$/
+	validator: /^(([a-z]*\d+[a-z]?|[ivxlcdm]+)(\s*(--?|–)\s*([a-z]*\d+[a-z]?|[ivxlcdm]+))?|([a-z.-]+\/)+\d+(\.\d+)?)$/i
 };
 const Year = {
 	name: "year",
 	description: "The year of publication or, for an unpublished work, the year it was written. Generally it should consist of four numerals, such as 1984, although the standard styles can handle any year whose last four nonpunctuation characters are numerals, such as `(about 1984)'.",
-	validator: /^\d{4}$/
+	validator: /(^|\D)\d{4}\W*$/
 };
 // lib/bibtex/kept-fields.ts
 const KEPT_IN_ALL = [
@@ -15413,7 +15444,12 @@ const KEPT_IN_ALL = [
 	"doi",
 	"eprint",
 	"archiveprefix",
-	"primaryclass"
+	"primaryclass",
+	"eprinttype",
+	"eprintclass",
+	"articleno",
+	"date",
+	"journaltitle"
 ];
 /** Whether the field is required by the rules of its entry, or worth keeping when it is there */
 function isKeptField(rules, name) {
@@ -15423,6 +15459,65 @@ function isKeptField(rules, name) {
 		...keptFields,
 		...(0, import_lodash.flatten)(rules.requiredFields)
 	].includes(name);
+}
+// lib/bibtex/names.ts
+/** Same text with every braced group, braces included, replaced by "\0" characters */
+function maskBraces(text) {
+	let depth = 0;
+	return text.replace(/./gs, (char) => {
+		if (char === "{") depth++;
+		const masked = depth > 0 ? "\0" : char;
+		if (char === "}") depth--;
+		return masked;
+	});
+}
+function splitOutsideBraces(text, separator) {
+	const parts = [];
+	let start = 0;
+	for (const match of maskBraces(text).matchAll(separator)) {
+		parts.push(text.slice(start, match.index));
+		start = match.index + match[0].length;
+	}
+	return [...parts, text.slice(start)];
+}
+/** BibTeX reads the case from the first letter, skipping groups but not accents such as {\'E} */
+function startsLowercase(word) {
+	const accent = word.match(/^\{?\\([a-z]+|.)[\s{\\]*(\p{L}?)/iu);
+	if (!accent) return /^\P{L}*\p{Ll}/u.test(maskBraces(word));
+	const isLetter = /^(aa|AA|ae|AE|oe|OE|ss|[ijlLoO])$/.test(accent[1]);
+	return /^\P{L}*\p{Ll}/u.test(isLetter ? accent[1] : accent[2] || accent[1]);
+}
+function formatName(name) {
+	const parts = splitOutsideBraces(name, /,/g).map((part) => part.trim());
+	if (parts.length > 1) return parts.join(", ").trim();
+	if (/[ ~](jr|sr|ii|iii|iv|et al)\.?$/i.test(name)) return name;
+	const words = [...maskBraces(name).matchAll(/(\\~|[^ ~])+/g)];
+	const last = words.find(({ index, 0: { length } }) => startsLowercase(name.slice(index, index + length))) ?? words.at(-1);
+	if (!last || last === words[0]) return name;
+	return `${name.slice(last.index)}, ${name.slice(0, last.index).replace(/[ ~]+$/, "")}`;
+}
+function splitNames(names) {
+	return splitOutsideBraces(names.replace(/\s+/g, " ").trim(), / and /gi).map((name) => name.trim());
+}
+/** Writes each name as "von Last, First" */
+function formatNames(names) {
+	return splitNames(names).map(formatName).join(" and ");
+}
+/** Tells whether a name has a ";", a comma at the end or more than two commas, outside braces */
+function hasBadSeparators(names) {
+	return splitNames(names).some((name) => name.endsWith(",") || splitOutsideBraces(name, /,/g).length > 3 || splitOutsideBraces(name, /(?<!&#?\w{2,});/g).length > 1);
+}
+/** Wraps the whole-word occurrences of each name in braces, unless they are already inside some */
+function protectNames(text, names) {
+	let result = text.replace(/\s+/g, " ");
+	for (const name of names.map((n) => n.trim()).sort((a, b) => b.length - a.length)) {
+		if (!name) continue;
+		const letter = String.raw`\p{L}\p{M}\p{N}_`;
+		const word = new RegExp(String.raw`(?<![${letter}\\][{}]*)${(0, import_lodash.escapeRegExp)(name)}(?![{}]*[${letter}]|\{\\)`, "giu");
+		const mask = maskBraces(result);
+		result = result.replace(word, (match, index) => mask[index] === "\0" ? match : `{${name}}`);
+	}
+	return result;
 }
 // lib/bibtex/linter.ts
 /** Range of the field at `from` and the comma before it, or null when its value is never closed */
@@ -15520,7 +15615,7 @@ function lint(node, config) {
 				type: "NO_KEY",
 				node
 			});
-			else if (!keys.has(node.key)) keys.add(node.key);
+			else if (!keys.has(node.key.toLowerCase())) keys.add(node.key.toLowerCase());
 			else diagnostic.push({
 				from: node.init,
 				to: node.init + node.key.length,
@@ -15570,15 +15665,25 @@ function lint(node, config) {
 					type: "NOT_REQUIRED",
 					node
 				});
+				const [value, ...others] = node.value.concat;
+				if (["author", "editor"].includes(normalizedFieldName) && value && value.type !== "literal" && !others.length && hasBadSeparators(value.value)) diagnostic.push({
+					...pos,
+					message: "Names should be separated by \"and\"",
+					severity: "warning",
+					type: "BAD_SEPARATORS",
+					node
+				});
 			}
 			if (data?.validators) {
 				const validator = data.validators?.[normalizedFieldName];
 				const value = node.value.toString();
-				if (value && validator && value.search(validator) === -1) diagnostic.push({
+				const { concat } = node.value;
+				const hasMacro = concat.some((part) => part.type === "literal" && !/^\d/.test(part.value)) && !(normalizedFieldName === "month" && concat.length === 1);
+				if (value && validator && !hasMacro && value.search(validator) === -1) diagnostic.push({
 					from: node.init,
 					to: node.init + node.name.length,
 					message: `Validation failed for '${node.name}' (validator: ${validator.toString()})`,
-					severity: "error",
+					severity: "warning",
 					type: "VALIDATION_ERROR",
 					node
 				});
@@ -15588,58 +15693,25 @@ function lint(node, config) {
 	})(node);
 	return diagnostic;
 }
-// lib/bibtex/names.ts
-/** Same text with every braced group, braces included, replaced by "\0" characters */
-function maskBraces(text) {
-	let depth = 0;
-	return text.replace(/./gs, (char) => {
-		if (char === "{") depth++;
-		const masked = depth > 0 ? "\0" : char;
-		if (char === "}") depth--;
-		return masked;
-	});
+// lib/bibtex/values.ts
+/** Three-letter macros that every BibTeX style defines */
+const MONTHS = "jan feb mar apr may jun jul aug sep oct nov dec".split(" ");
+const MONTH_NAMES = "january february march april may june july august september october november december".split(" ");
+const DOI = /\b10\.\d{4,9}\/\S+/;
+const PAGE = String.raw`[a-z]*\d+(?:[.:]\d+)?[a-z]?`;
+const RANGE = String.raw`${PAGE}(?:\s*[-–—]+\s*${PAGE}|\+)?`;
+const PAGE_LIST = new RegExp(String.raw`^${RANGE}(?:\s*,\s*${RANGE})*$`, "i");
+/** Macro of a month given by its name, abbreviation or number, or undefined when it is not one */
+function monthMacro(text) {
+	if (/^\d+$/.test(text)) return MONTHS[Number(text) - 1];
+	const name = text.toLowerCase().replace(/\.$/, "");
+	return MONTHS[name === "sept" ? 8 : MONTH_NAMES.findIndex((m) => m === name || m.slice(0, 3) === name)];
 }
-function splitOutsideBraces(text, separator) {
-	const parts = [];
-	let start = 0;
-	for (const match of maskBraces(text).matchAll(separator)) {
-		parts.push(text.slice(start, match.index));
-		start = match.index + match[0].length;
-	}
-	return [...parts, text.slice(start)];
-}
-/** BibTeX reads the case from the first letter, skipping groups but not accents such as {\'E} */
-function startsLowercase(word) {
-	const accent = word.match(/^\{?\\([a-z]+|.)[\s{\\]*(\p{L}?)/iu);
-	if (!accent) return /^\P{L}*\p{Ll}/u.test(maskBraces(word));
-	const isLetter = /^(aa|AA|ae|AE|oe|OE|ss|[ijlLoO])$/.test(accent[1]);
-	return /^\P{L}*\p{Ll}/u.test(isLetter ? accent[1] : accent[2] || accent[1]);
-}
-function formatName(name) {
-	const parts = splitOutsideBraces(name, /,/g).map((part) => part.trim());
-	if (parts.length > 1) return parts.join(", ").trim();
-	if (/[ ~](jr|sr|ii|iii|iv|et al)\.?$/i.test(name)) return name;
-	const words = [...maskBraces(name).matchAll(/(\\~|[^ ~])+/g)];
-	const last = words.find(({ index, 0: { length } }) => startsLowercase(name.slice(index, index + length))) ?? words.at(-1);
-	if (!last || last === words[0]) return name;
-	return `${name.slice(last.index)}, ${name.slice(0, last.index).replace(/[ ~]+$/, "")}`;
-}
-/** Writes each name as "von Last, First" */
-function formatNames(names) {
-	return splitOutsideBraces(names.replace(/\s+/g, " ").trim(), / and /gi).map((name) => formatName(name.trim())).join(" and ");
-}
-/** Wraps the whole-word occurrences of each name in braces, unless they are already inside some */
-function protectNames(text, names) {
-	let result = text.replace(/\s+/g, " ");
-	for (const name of names.map((n) => n.trim()).sort((a, b) => b.length - a.length)) {
-		if (!name) continue;
-		const letter = String.raw`\p{L}\p{M}\p{N}_`;
-		const word = new RegExp(String.raw`(?<![${letter}\\][{}]*)${(0, import_lodash.escapeRegExp)(name)}(?![{}]*[${letter}]|\{\\)`, "giu");
-		const mask = maskBraces(result);
-		result = result.replace(word, (match, index) => mask[index] === "\0" ? match : `{${name}}`);
-	}
-	return result;
-}
+const writeDashes = (pages) => pages.replace(/(?:(?<!\s)\s+)?[-–—]+\s*/g, "--");
+/** Writes the ranges with "--", unless the dashes may be part of the page numbers, as in A-1 */
+const formatPages = (pages) => PAGE_LIST.test(pages) ? writeDashes(pages) : pages;
+/** Removes the address or the "doi:" before a DOI */
+const formatDoi = (doi) => doi.replace(new RegExp(String.raw`^(?:https?://(?:dx\.)?doi\.org/|doi:\s*)+(?=${DOI.source})`, "i"), "");
 // lib/bibtex/normalizer.ts
 /**
 * @author Hudson Silva Borges
@@ -15687,18 +15759,26 @@ function normalize(node, config) {
 		if (!part) return "{  }";
 		const fieldName = node.parent.name.trim().toLowerCase();
 		let fieldValue = part.value.trim();
+		if (fieldName === "month" && (part.type !== "literal" || /^(\d+|.{3})$/.test(fieldValue))) {
+			const month = monthMacro(fieldValue);
+			if (month) return month;
+		}
 		if ([
 			"month",
 			"year",
 			"volume",
 			"number"
-		].includes(fieldName) && /^\d+$/.test(fieldValue) || fieldName === "month" && /^(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)$/i.test(fieldValue)) return fieldValue;
+		].includes(fieldName) && /^\d+$/.test(fieldValue)) return fieldValue;
 		if (part.type === "literal") {
-			if (!/^\d[^{"#]*$/.test(fieldValue) || !config?.normalizer.useBraces) return fieldValue;
+			const isMacro = /^(?!\d)[^"%'(=]+$/.test(fieldValue);
+			const isNumber = /^\d+$/.test(fieldValue);
+			if (isMacro || fieldValue.includes("{") || isNumber && !config?.normalizer.useBraces) return fieldValue;
 		}
 		if (fieldName === "title" && config?.normalizer.preserveNames.enabled) fieldValue = protectNames(fieldValue, config.normalizer.preserveNames.names);
-		if (fieldName === "author" && config?.normalizer.autoFormatFields) fieldValue = formatNames(fieldValue);
-		return part.type === "braced" || config?.normalizer.useBraces ? `{ ${fieldValue} }` : `"${fieldValue}"`;
+		if (["author", "editor"].includes(fieldName) && config?.normalizer.autoFormatFields) fieldValue = formatNames(fieldValue);
+		if (fieldName === "pages") fieldValue = formatPages(fieldValue);
+		if (fieldName === "doi") fieldValue = formatDoi(fieldValue);
+		return part.type !== "quoted" || config?.normalizer.useBraces ? `{ ${fieldValue} }` : `"${fieldValue}"`;
 	}
 	throw new Error(`Unknown Bibtex AST Node (${node.type})`);
 }
@@ -15751,7 +15831,7 @@ const DEFAULT = {
 		switch (entry.entry) {
 			case "article": return {
 				...entry,
-				requiredFields: entry.requiredFields.concat(["pages", "volume"])
+				requiredFields: entry.requiredFields.concat([["pages", "articleno"], "volume"])
 			};
 			case "booklet": return {
 				...entry,
@@ -15762,8 +15842,11 @@ const DEFAULT = {
 				requiredFields: entry.requiredFields.concat([["author", "organization"], "year"])
 			};
 			case "conference":
-			case "incollection":
 			case "inproceedings": return {
+				...entry,
+				requiredFields: entry.requiredFields.concat([["pages", "articleno"]])
+			};
+			case "incollection": return {
 				...entry,
 				requiredFields: entry.requiredFields.concat(["pages"])
 			};
