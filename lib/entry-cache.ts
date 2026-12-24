@@ -1,7 +1,7 @@
 /**
  * @author Hudson Silva Borges
  */
-import { castArray } from 'lodash';
+import { castArray, filter, isPlainObject } from 'lodash';
 
 import type { BibtexEntryConfig } from '../providers/ConfigProvider';
 import { type BlockNode, type EntryNode, type FieldNode, generateAST } from './bibtex/parser';
@@ -36,26 +36,37 @@ function isSameEntry(a: CachedEntry, b: CachedEntry): boolean {
   return Object.keys(a).every((name) => !b[name] || similarity(a[name], b[name]) > 0.5);
 }
 
-function readEntries(key: string): CachedEntry[] {
-  return JSON.parse(window.sessionStorage.getItem(key)) ?? [];
+// The prefix keeps citation keys from colliding with other storage keys.
+const storageKey = (entry: EntryNode) => `BN_ENTRY:${entry.key}`;
+
+function readEntries(entry: EntryNode): CachedEntry[] {
+  try {
+    return filter(JSON.parse(window.sessionStorage.getItem(storageKey(entry))), isPlainObject);
+  } catch {
+    return [];
+  }
 }
 
 export function findEntry(entry: EntryNode): CachedEntry | undefined {
   if (!entry.key) return undefined;
-  return readEntries(entry.key).find((cached) => isSameEntry(cached, toCachedEntry(entry)));
+  return readEntries(entry).find((cached) => isSameEntry(cached, toCachedEntry(entry)));
 }
 
 export function updateEntry(entry: EntryNode): void {
   if (!entry.key) return;
 
   const data = toCachedEntry(entry);
-  const entries = readEntries(entry.key);
+  const entries = readEntries(entry);
   const same = entries.find((cached) => isSameEntry(cached, data));
 
   if (same) Object.assign(same, data);
   else entries.push(data);
 
-  window.sessionStorage.setItem(entry.key, JSON.stringify(entries));
+  try {
+    window.sessionStorage.setItem(storageKey(entry), JSON.stringify(entries));
+  } catch {
+    // Storage full or blocked: the cache is only a convenience.
+  }
 }
 
 /** Adds the required fields that are missing or empty in the entry and known in the cache. */

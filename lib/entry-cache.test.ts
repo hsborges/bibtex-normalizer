@@ -90,4 +90,20 @@ describe('cache', () => {
     expect(storage.size).toBe(0);
     expect(cachedFor('@misc{title={T}}')).toBeUndefined();
   });
+
+  test.each(['{oops', 'null', '5', '[null]'])('unreadable cached value %s is ignored', (value) => {
+    storage.set('BN_ENTRY:k', value);
+    expect(cachedFor('@misc{k, title={T}}')).toBeUndefined();
+    updateEntry(parse('@misc{k, title={T}}'));
+    expect(storage.get('BN_ENTRY:k')).toBe('[{"title":"{T}"}]');
+  });
+
+  test('blocked or full storage does not throw', () => {
+    const fail = () => {
+      throw new DOMException('full', 'QuotaExceededError');
+    };
+    vi.stubGlobal('window', { sessionStorage: { getItem: fail, setItem: fail } });
+    expect(() => updateEntry(parse('@misc{k, title={T}}'))).not.toThrow();
+    expect(cachedFor('@misc{k, title={T}}')).toBeUndefined();
+  });
 });
