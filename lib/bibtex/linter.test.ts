@@ -5,7 +5,7 @@ import { describe, expect, test } from 'vitest';
 import { DEFAULT, MINIMAL } from '../../providers/ConfigProfiles';
 import * as BibtexEntries from './entries';
 import { Chapter, Pages, Volume, Year } from './fields';
-import lint from './linter';
+import lint, { countEntries } from './linter';
 import { generateAST } from './parser';
 
 /** [type, severity, highlighted text, position] of each diagnostic */
@@ -463,4 +463,12 @@ test.each([Chapter, Pages, Volume, Year])(
 
 test('config is needed when there is a known entry, although it is typed as optional', () => {
   expect(() => lint(generateAST('@misc{k}'))).toThrow(TypeError);
+});
+
+test('countEntries counts an entry once, wherever its problems are', () => {
+  const input = `@Misc{, Author={a}, foo={b}}\n@misc{k, ${MISC}}\n@misc{k, ${MISC}}\n@foo{x, title={t}}`;
+  const problems = lint(generateAST(input), DEFAULT.entries);
+  expect(problems.length).toBeGreaterThan(3);
+  expect(countEntries(problems)).toBe(3);
+  expect(countEntries([])).toBe(0);
 });

@@ -25,7 +25,7 @@ import FileButton from '../../components/file-button';
 import LookupDialog, { isLookupAccepted } from '../../components/lookup-dialog';
 import * as Toast from '../../components/toast';
 import TourComponent from '../../components/tour';
-import lint from '../../lib/bibtex/linter';
+import lint, { countEntries } from '../../lib/bibtex/linter';
 import normalize from '../../lib/bibtex/normalizer';
 import {
   BibTeXSyntaxError,
@@ -101,6 +101,7 @@ const Summary = styled('button', {
   '& > span:nth-child(2)': { color: '$purple11' },
   '& > span:nth-child(3)': { color: '$amber11' },
   '& > span:nth-child(1), & > span:nth-child(4)': { color: '$tomato11' },
+  '& > span:nth-child(5)': { color: '$gray11' },
 
   // One line between the editor and the buttons.
   '@sm': {
@@ -283,7 +284,9 @@ export default function SettingComponent() {
     const text = normalize(loaded.ast, config);
     const undo = replaceContent(text);
 
-    const problems = countBy(lint(generateAST(text), config.entries), 'severity');
+    const diagnostics = lint(generateAST(text), config.entries);
+    const problems = countBy(diagnostics, 'severity');
+    const failing = countEntries(diagnostics.filter((d) => d.severity === 'error'));
     Object.entries(problems).forEach(([label, value]) => {
       gtag.event({
         action: 'normalize',
@@ -296,7 +299,7 @@ export default function SettingComponent() {
     updateToast({
       opened: true,
       title: 'Normalized',
-      description: `${plural(loaded.entries.length, 'entry', 'entries')} normalized\n${plural(problems.error ?? 0, 'error')} left`,
+      description: `${plural(loaded.entries.length, 'entry', 'entries')} normalized\n${plural(problems.error ?? 0, 'error')} left${failing ? ` in ${plural(failing, 'entry', 'entries')}` : ''}`,
       undo,
     });
   };
@@ -385,9 +388,10 @@ export default function SettingComponent() {
     infos?: number;
     errors?: number;
     warnings?: number;
+    entries?: number;
     error?: BibTeXSyntaxError;
   }>({});
-  const { error, infos = 0, warnings = 0, errors = 0 } = resultsSummary;
+  const { error, infos = 0, warnings = 0, errors = 0, entries = 0 } = resultsSummary;
 
   // The editor reconfigures itself whenever these or onChange change, so keep them stable.
   const extensions = useMemo(
@@ -395,9 +399,12 @@ export default function SettingComponent() {
       linter((view) => {
         let lintError: BibTeXSyntaxError;
         let diagnotic: Diagnostic[] = [];
+        let entries = 0;
 
         try {
-          diagnotic = lint(generateAST(view.state.doc.toJSON().join('\n')), config.entries);
+          const problems = lint(generateAST(view.state.doc.toJSON().join('\n')), config.entries);
+          diagnotic = problems;
+          entries = countEntries(problems);
         } catch (error) {
           if (error instanceof BibTeXSyntaxError) {
             lintError = error;
@@ -409,6 +416,7 @@ export default function SettingComponent() {
           infos: diagnotic.filter((d) => d.severity === 'info').length,
           warnings: diagnotic.filter((d) => d.severity === 'warning').length,
           errors: diagnotic.filter((d) => d.severity === 'error').length,
+          entries,
           error: lintError,
         };
 
@@ -691,7 +699,10 @@ export default function SettingComponent() {
               <span hidden={!error}>{error && syntaxErrorTitle(error)}</span>{' '}
               <span hidden={!!error || !infos}>{plural(infos, 'info')}</span>{' '}
               <span hidden={!!error || !warnings}>{plural(warnings, 'warning')}</span>{' '}
-              <span hidden={!!error || !errors}>{plural(errors, 'error')}</span>
+              <span hidden={!!error || !errors}>{plural(errors, 'error')}</span>{' '}
+              <span hidden={!!error || !entries}>
+                {plural(entries, 'entry', 'entries')} with problems
+              </span>
             </Summary>
           </ActionsMenu>
 
