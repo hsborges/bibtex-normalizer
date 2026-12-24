@@ -416,7 +416,7 @@ export class BibTeXSyntaxError extends Error {
   constructor(
     input: string,
     public node: Node,
-    pos: number,
+    public pos: number,
     public line: number,
     public column: number
   ) {

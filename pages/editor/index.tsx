@@ -23,9 +23,16 @@ import * as Toast from '../../components/toast';
 import TourComponent from '../../components/tour';
 import lint from '../../lib/bibtex/linter';
 import normalize from '../../lib/bibtex/normalizer';
-import { BibTeXSyntaxError, BlockNode, EntryNode, generateAST } from '../../lib/bibtex/parser';
+import {
+  BibTeXSyntaxError,
+  BlockNode,
+  EntryNode,
+  generateAST,
+  type RootNode,
+} from '../../lib/bibtex/parser';
 import { restoreFields } from '../../lib/entry-cache';
 import * as gtag from '../../lib/gtag';
+import { syntaxErrorDiagnostic, syntaxErrorTitle } from '../../lib/syntax-error';
 import ConfigContext from '../../providers/ConfigProvider';
 import SessionContext from '../../providers/SessionProvider';
 import { styled } from '../../stitches.config';
@@ -75,7 +82,7 @@ const CodeMirrorWraper = styled(
       <div {...divProps} className={`${divProps.className} ${error ? 'has-syntax-error' : ''}`}>
         {props.children}
         <span id="bn-editor-summary">
-          <span hidden={!error}>Syntax Error!</span>
+          <span hidden={!error}>{error && syntaxErrorTitle(error)}</span>
           <span hidden={!!error || !infos}>{infos} info(s)</span>
           <span hidden={!!error || !warnings}>{warnings} warning(s)</span>
           <span hidden={!!error || !errors}>{errors} error(s)</span>
@@ -222,9 +229,12 @@ export default function SettingComponent() {
   const [height, setHeight] = useState<number>(null);
   const [width, setWidth] = useState<number>(null);
 
-  const [toast, setToast] = useState<{ opened: boolean; title?: string; description?: string }>({
-    opened: false,
-  });
+  const [toast, setToast] = useState<{
+    opened: boolean;
+    failed?: boolean;
+    title?: string;
+    description?: string;
+  }>({ opened: false });
 
   const updateToast = (status: typeof toast) => {
     setToast({ opened: false });
@@ -370,8 +380,10 @@ export default function SettingComponent() {
                       config.entries
                     );
                   } catch (error) {
-                    if (error instanceof BibTeXSyntaxError) lintError = error;
-                    console.error(error);
+                    if (error instanceof BibTeXSyntaxError) {
+                      lintError = error;
+                      diagnotic = [syntaxErrorDiagnostic(error, view.state.doc.length)];
+                    } else console.error(error);
                   }
 
                   const data = {
@@ -401,8 +413,19 @@ export default function SettingComponent() {
               onClick={() => {
                 if (content.length === 0) return;
 
-                const currentBibtex = ref.current.view.state.doc.toString();
-                const ast = generateAST(currentBibtex);
+                let ast: RootNode;
+                try {
+                  ast = generateAST(ref.current.view.state.doc.toString());
+                } catch (error) {
+                  if (!(error instanceof BibTeXSyntaxError)) throw error;
+                  updateToast({
+                    opened: true,
+                    failed: true,
+                    title: 'Not normalized',
+                    description: syntaxErrorTitle(error),
+                  });
+                  return;
+                }
 
                 const entries = ast.children
                   .map((c) => c instanceof BlockNode && c.block)
@@ -550,7 +573,9 @@ export default function SettingComponent() {
             onOpenChange={(opened) => setToast({ ...toast, opened })}
             duration={3000}
           >
-            <Toast.Title css={{ color: '$teal9' }}>✔ | {toast.title}</Toast.Title>
+            <Toast.Title css={{ color: toast.failed ? '$tomato9' : '$teal9' }}>
+              {toast.failed ? '✖' : '✔'} | {toast.title}
+            </Toast.Title>
             <Toast.Description>{toast.description}</Toast.Description>
             <Toast.Action asChild altText="Close">
               <Button color="transparent">
