@@ -3,6 +3,7 @@ import type { EditorView } from '@codemirror/view';
 import { describe, expect, test } from 'vitest';
 
 import { DEFAULT, MINIMAL } from '../../providers/ConfigProfiles';
+import { Pages } from './fields';
 import lint from './linter';
 import { generateAST } from './parser';
 
@@ -222,6 +223,7 @@ describe('validators', () => {
     ['year', '2020', true],
     ['year', '20', false],
     ['month', 'jan', true],
+    ['month', 'Jan', true],
     ['month', 'January', false],
     ['volume', '12', true],
     ['volume', '12a', false],
@@ -231,8 +233,18 @@ describe('validators', () => {
     ['pages', '1-2', true],
     ['pages', '1--2', true],
     ['pages', '43+', true],
-    // Bug: the description of the field lists this form as valid.
-    ['pages', '7,41,73-97', false],
+    ['pages', '7,41,73-97', true],
+    ['pages', '7, 41, 73 -- 97', true],
+    ['pages', '23:1--23:30', true],
+    ['pages', 'e1234', true],
+    ['pages', 'S12--S20', true],
+    ['pages', '1–2', true],
+    ['pages', 'many', false],
+    ['pages', '1-2-3', false],
+    ['pages', '1---2', false],
+    ['pages', '1,', false],
+    ['pages', ',1', false],
+    ['pages', '1 2', false],
   ])('%s = {%s} valid: %s', (field, value, valid) => {
     const types = run(`@misc{k, ${field}={${value}}}`).map(([type]) => type);
     expect(types.includes('VALIDATION_ERROR')).toBe(!valid);
@@ -253,6 +265,13 @@ test('@conference has the same rules as @inproceedings', () => {
 test('a known entry type without a rule in the config is not checked', () => {
   const config = DEFAULT.entries.filter((e) => e.entry !== 'conference');
   expect(run('@conference{k, title={t}, year={20}}', config)).toEqual([]);
+});
+
+test('the pages validator is fast on long invalid values', () => {
+  const start = performance.now();
+  for (const part of ['1', 'a', ' ', '1,', '1 , ', '1-2,', 'a1:1 - '])
+    expect(Pages.validator.test(`1${part.repeat(10_000)}!`)).toBe(false);
+  expect(performance.now() - start).toBeLessThan(1000);
 });
 
 test('config is needed when there is a known entry, although it is typed as optional', () => {

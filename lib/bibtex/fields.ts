@@ -109,7 +109,7 @@ export const Month: BibtexFieldDefinition = {
   name: 'month',
   description:
     'The month in which the work was published or, for an unpublished work, in which it was written. You should use the standard three-letter abbreviation, as described in Appendix B.1.3 of the LATEX book.',
-  validator: /^(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)$/,
+  validator: /^(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)$/i,
 };
 
 export const Note: BibtexFieldDefinition = {
@@ -134,7 +134,8 @@ export const Pages: BibtexFieldDefinition = {
   name: 'pages',
   description:
     "One or more page numbers or range of numbers, such as 42-111 or 7,41,73-97 or 43+ (the `+' in this last example indicates pages following that don't form a simple range). To make it easier to maintain Scribe-compatible databases, the standard styles convert a single dash (as in 7-33) to the double dash used in TEX to denote number ranges (as in 7-33).",
-  validator: /^\d+(-{1,2}\d+|\+){0,1}$/,
+  // Comma-separated pages or ranges; a page may have a letter prefix (e1234) or an article number (23:1).
+  validator: /^([a-z]*\d+(:\d+)?(\s*(--?|–)\s*[a-z]*\d+(:\d+)?|\+)?(\s*,\s*(?!$)|$))+$/i,
 };
 
 export const Primaryclass: BibtexFieldDefinition = {
