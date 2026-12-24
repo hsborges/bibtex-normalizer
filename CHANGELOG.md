@@ -2,6 +2,17 @@
 
 All notable changes to this project will be documented in this file. See [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) for commit guidelines.
 
+## [3.5.0](https://github.com/hsborges/bibtex-normalizer/compare/v3.4.0...v3.5.0) (2026-12-24)
+
+### Features
+
+* ask before Find missing in a dialog of the app ([f644117](https://github.com/hsborges/bibtex-normalizer/commit/f64411717167b2a2ada671e2b967f5d7c4cea54c))
+* search doi.org and OpenAlex for missing fields ([0c3141b](https://github.com/hsborges/bibtex-normalizer/commit/0c3141b4341e69641db6a6c343972f0ba263bef4))
+
+### Bug Fixes
+
+* check the values of doi.org and OpenAlex records ([2007fe8](https://github.com/hsborges/bibtex-normalizer/commit/2007fe892e7948ff4aec978d7be48dcddf4964d5))
+
 ## [3.4.0](https://github.com/hsborges/bibtex-normalizer/compare/v3.3.0...v3.4.0) (2026-12-24)
 
 ### Features
