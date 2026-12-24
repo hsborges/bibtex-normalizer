@@ -1,3 +1,5 @@
+import { EditorState } from '@codemirror/state';
+import type { EditorView } from '@codemirror/view';
 import { describe, expect, test } from 'vitest';
 
 import { DEFAULT, MINIMAL } from '../../providers/ConfigProfiles';
@@ -73,6 +75,55 @@ describe('diagnostics', () => {
     expect(missing.actions).toBeUndefined();
     expect(unknown.message).toBe('Unknown bibtex field');
     expect(unknown.actions.map((a) => a.name)).toEqual(['remove']);
+  });
+});
+
+describe('remove action', () => {
+  /** Applies the "remove" action of the field called "foo" */
+  const remove = (doc: string) => {
+    const { from, to, actions } = lint(generateAST(doc), DEFAULT.entries).find(
+      (d) => d.type === 'UNKNOWN_FIELD' && doc.startsWith('foo', d.from)
+    );
+    const view = {
+      state: EditorState.create({ doc }),
+      update([transaction]) {
+        this.state = transaction.state;
+      },
+    };
+    actions[0].apply(view as unknown as EditorView, from, to);
+    return view.state.doc.toString();
+  };
+
+  test.each([
+    ['first', '@misc{k,\n  foo={1},\n  note={n}\n}\n', '@misc{k,\n  note={n}\n}\n'],
+    [
+      'middle',
+      '@misc{k,\n  note={n},\n  foo={1},\n  year=2020\n}',
+      '@misc{k,\n  note={n},\n  year=2020\n}',
+    ],
+    ['last', '@misc{k,\n  note={n},\n  foo={1}\n}\n', '@misc{k,\n  note={n}\n}\n'],
+    ['last, trailing comma', '@misc{k,\n  note={n},\n  foo=1,\n}', '@misc{k,\n  note={n},\n}'],
+    ['only', '@misc{k,\n  foo={1}\n}', '@misc{k\n}'],
+    ['same line', '@misc{k, title={T}, foo={1}, note={n}}', '@misc{k, title={T}, note={n}}'],
+    ['closing brace on the line', '@misc{k,\n  note={n},\n  foo={1}}', '@misc{k,\n  note={n}}'],
+    ['literal before a brace', '@misc{k, note={n}, foo=1}', '@misc{k, note={n}}'],
+    ['parentheses', '@misc(k, note={n}, foo={1})', '@misc(k, note={n})'],
+    ['leading commas', '@misc{k\n  , foo={1}\n  , note={n}\n}', '@misc{k\n  , note={n}\n}'],
+    ['multi-line', '@misc{k,\n  foo = {a,\n    b\n  },\n  note={n}\n}', '@misc{k,\n  note={n}\n}'],
+    ['concatenation', '@misc{k, foo = "a, b" # c # {d, e}, note={n}}', '@misc{k, note={n}}'],
+    ['nested braces', '@misc{k, foo={a {b}, c}, note={n}}', '@misc{k, note={n}}'],
+    ['quote in braces', '@misc{k, foo={a " b}, note={n}}', '@misc{k, note={n}}'],
+    ['brace and quote in quotes', '@misc{k, foo="a {b}, {"} c", note={n}}', '@misc{k, note={n}}'],
+    ['no value', '@misc{k, foo, note={n}}', '@misc{k, note={n}}'],
+    ['other entries', '@misc{k, foo={1}}\n@misc{l, note={n}}', '@misc{k}\n@misc{l, note={n}}'],
+  ])('%s', (_, input, expected) => {
+    expect(remove(input)).toBe(expected);
+    expect(() => generateAST(expected)).not.toThrow();
+  });
+
+  test('keeps the text when the value is never closed', () => {
+    const input = '@misc{k,\n  foo={{1,\n  note={n}\n}\n\n@misc{l, note={n}}';
+    expect(remove(input)).toBe(input);
   });
 });
 

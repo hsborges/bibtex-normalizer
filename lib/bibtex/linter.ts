@@ -11,6 +11,29 @@ import * as BibtexEntries from './entries';
 import * as BibtexFields from './fields';
 import { BlockNode, EntryNode, FieldNode, type Node, RootNode } from './parser';
 
+/** Range of the field at `from` and the comma before it, or null when its value is never closed */
+function fieldRange(text: string, from: number): { from: number; to: number } | null {
+  let depth = 0;
+  let quoted = false;
+  let end = from;
+
+  for (; end < text.length; end++) {
+    const char = text[end];
+    if (depth === 0 && !quoted && /[,})]/.test(char)) break;
+    if (char === '{') depth++;
+    else if (char === '}') depth--;
+    else if (char === '"' && depth === 0) quoted = !quoted;
+  }
+
+  if (depth > 0 || quoted) return null;
+
+  const before = text.slice(0, from).trimEnd();
+  return {
+    from: before.endsWith(',') ? before.slice(0, -1).trimEnd().length : before.length,
+    to: from + text.slice(from, end).trimEnd().length,
+  };
+}
+
 const Actions = {
   TO_LOWER_CASE: {
     name: 'toLowerCase',
@@ -29,16 +52,8 @@ const Actions = {
   REMOVE_FIELD: {
     name: 'remove',
     apply(view, from) {
-      const content = view.state.doc.toJSON().join('\n');
-      view.update([
-        view.state.update({
-          changes: {
-            from: content.substring(0, from).trimEnd().length,
-            to: content.indexOf('\n', from),
-            insert: '',
-          },
-        }),
-      ]);
+      const changes = fieldRange(view.state.doc.toString(), from);
+      if (changes) view.update([view.state.update({ changes })]);
     },
   } as Action,
 };
