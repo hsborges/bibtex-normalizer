@@ -73,7 +73,7 @@ Development follows [GitHub flow](https://docs.github.com/en/get-started/using-g
 - The base path is `/bibtex-normalizer` in production and empty in dev. Next adds it to its own links and routes, but plain `src` and `href` values need the `basePath` prefix, as in `pages/about.tsx`. A missing prefix only shows up in the production build.
 - `next.config.js` is imported by `pages/_app.tsx` and `pages/about.tsx`, so it is bundled for the browser. Keep Node-only code and secrets out of it.
 - `pages/editor/settings.tsx` is a component, not a page. Its `getStaticProps` returns `notFound` so that no route is exported; keep that function.
-- `normalize()` must be idempotent, and its output must parse back. Values it cannot safely rewrite (`#` concatenations, `@string` references, non-numeric months or volumes) keep their form.
+- `normalize()` must be idempotent, and its output must parse back. Values it cannot safely rewrite (`#` concatenations, `@string` references, unknown months, non-numeric volumes) keep their form.
 - Stored data is read in effects, never during the first render, which must match the prerendered HTML. Reads and writes must tolerate missing, corrupt, full or blocked storage.
 - `normalize()` sorts `EntryNode.fields` in place, and the Normalize handler adds fields to the same AST. Parse again if you need the original order.
 - `lint()` types its config as optional but throws without it when the input has a known entry type.
