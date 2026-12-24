@@ -7,7 +7,7 @@ import { getCssText } from '../stitches.config';
 
 export default function Document() {
   return (
-    <Html>
+    <Html lang="en">
       <Head>
         <style id="stitches" dangerouslySetInnerHTML={{ __html: getCssText() }} />
       </Head>

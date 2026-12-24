@@ -188,6 +188,7 @@ const RegExpInput = styled(
           disabled={disabled}
           type="text"
           placeholder="regex"
+          aria-label="Validation pattern (regular expression)"
           onChange={applyTyped}
         />
         /
@@ -196,6 +197,7 @@ const RegExpInput = styled(
           disabled={disabled}
           type="text"
           placeholder="flags"
+          aria-label="Regular expression flags"
           onChange={applyTyped}
         />
       </span>
@@ -281,6 +283,7 @@ const EntriesSettings = styled(
           >
             Entry:
             <EntrySelectComponent
+              aria-label="Entry type"
               value={entry.name}
               onChange={(event) => {
                 resetComponent(event.currentTarget.value as BibtexEntryType);
@@ -296,6 +299,7 @@ const EntriesSettings = styled(
             <div className="row">
               <span>Normalize:</span>
               <Switch
+                aria-label="Normalize"
                 checked={selectedEntry?.normalize}
                 onCheckedChange={(val) => updateSelectedEntry({ normalize: val })}
               />
@@ -347,6 +351,7 @@ const EntriesSettings = styled(
                 <div>
                   Validate
                   <BibtexFieldSelect
+                    aria-label="Field to validate"
                     entry={entry}
                     value={field}
                     disabled={!selectedEntry?.normalize}
@@ -503,6 +508,7 @@ const NormalizerSettings = styled(
                 <td>
                   <textarea
                     ref={namesRef}
+                    aria-label="Proper names to preserve, separated by spaces"
                     rows={2}
                     disabled={!config?.preserveNames.enabled}
                     onChange={(event) => {
