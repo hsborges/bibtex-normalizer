@@ -61,6 +61,10 @@ export default function TourComponent(props: {
         color: var(--colors-teal11);
       }
 
+      .bn-tour .driver-popover-close-btn {
+        color: var(--colors-gray11);
+      }
+
       .bn-tour .driver-popover-description {
         text-align: center;
         font-size: 16px;

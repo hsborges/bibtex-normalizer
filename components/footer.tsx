@@ -11,6 +11,8 @@ const StyledFooter = styled('footer', {
   fontSize: '0.9em',
   padding: '15px 0 5px',
   display: 'inline-flex',
+  flexWrap: 'wrap',
+  rowGap: 5,
   justifyContent: 'center',
   alignItems: 'center',
   textAlign: 'center',
@@ -20,6 +22,7 @@ const StyledFooter = styled('footer', {
     color: '$teal11',
     display: 'inline-flex',
     padding: '0 5px',
+    whiteSpace: 'nowrap',
   },
 
   '@sm': {
