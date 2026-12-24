@@ -44,6 +44,7 @@ const Grid = styled('div', {
     width: 0,
     height: 0,
     visibility: 'hidden',
+    overflow: 'hidden',
   },
 
   '@md': { '& > *': { width: '95%' } },
