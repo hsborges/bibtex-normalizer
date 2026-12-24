@@ -24,8 +24,6 @@ const MemberComponent = styled(
     alignItems: 'center',
     '& > *:nth-child(2)': { fontWeight: 'bolder' },
     '& > span + span': { marginTop: -5 },
-    fontSize: '0.9em',
-    '@sm': { fontSize: '0.85em' },
   }
 );
 
@@ -38,6 +36,7 @@ const Grid = styled('div', {
   alignItems: 'center',
   justifyContent: 'center',
   rowGap: '4em',
+  fontSize: 'calc(1em + 2px)',
   lineHeight: '1.5em',
   width: 'calc(100% + 15px)',
 
@@ -45,6 +44,8 @@ const Grid = styled('div', {
     textAlign: 'center',
     width: '60%',
   },
+
+  '@sm': { fontSize: '1em' },
 
   '@md': {
     rowGap: '2em',
