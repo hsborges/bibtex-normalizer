@@ -116,9 +116,10 @@ describe('entries', () => {
     expect(entry('@misc{k, a = {x').fields[0].value.toString()).toBe('x');
   });
 
-  test('parenthesised entry swallows ")" into a trailing literal', () => {
-    // Bug: the literal state only ends on "}", so the entry is never closed.
-    expect(entry('@misc(k, year = 2020)').fields[0].value.toString()).toBe('2020)');
+  test('")" ends a trailing literal and the entry', () => {
+    const { children } = generateAST('@misc(k, year = 2020)\n@misc{j, title={T}}');
+    expect(children.map((c) => c.type)).toEqual(['block', 'text', 'block']);
+    expect(entry('@misc(k, year = 2020)').fields[0].value.toString()).toBe('2020');
   });
 });
 

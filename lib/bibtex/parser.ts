@@ -358,7 +358,7 @@ export function generateAST(input: string): RootNode {
           node = node.parent;
         } else if (char === ',') {
           node = new FieldNode(i + 1, node.parent.parent.parent);
-        } else if (char === '}') {
+        } else if (char === '}' || char === ')') {
           node = node.parent.parent.parent.parent.parent; // root
         } else if (char === '#') {
           node = node.parent;
