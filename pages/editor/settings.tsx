@@ -1,7 +1,7 @@
 /**
  * @author Hudson Silva Borges
  */
-import { capitalize, flatten, isEqual } from 'lodash';
+import { capitalize, flatten, isEqual, omit } from 'lodash';
 import {
   type HTMLAttributes,
   type HTMLProps,
@@ -368,7 +368,11 @@ const EntriesSettings = styled(
                     regexp={selectedEntry?.validators?.[field]}
                     onRegExpChange={(regexp) => {
                       updateSelectedEntry({
-                        validators: { ...selectedEntry?.validators, [field]: regexp },
+                        // Without a pattern there is no key, as in the default config.
+                        validators: {
+                          ...omit(selectedEntry?.validators, field),
+                          ...(regexp && { [field]: regexp }),
+                        } as BibtexEntryConfig['validators'],
                       });
                     }}
                   />
