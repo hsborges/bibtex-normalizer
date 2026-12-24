@@ -40,12 +40,6 @@ function fieldSorter(entry: string, a: string, b: string): number {
 }
 
 export default function normalize(node: Node, config?: BibtexNormalizerConfig): string {
-  function valueFormater(value: string, type: 'literal' | 'braced' | 'quoted'): string {
-    if (type === 'braced') return `{ ${value} }`;
-    if (type === 'quoted') return `"${value}"`;
-    return value;
-  }
-
   if (node instanceof RootNode) return node.children.map((c) => normalize(c, config)).join('\n');
   else if (node instanceof TextNode) return node.text.trim();
   else if (node instanceof BlockNode) {
@@ -86,50 +80,48 @@ export default function normalize(node: Node, config?: BibtexNormalizerConfig): 
         .join(' # ');
     }
 
-    return node.concat
-      .map((cv) => {
-        let fieldValue = cv.value.trim();
+    const [part] = node.concat;
+    if (!part) return '';
 
-        const type =
-          ['month', 'year', 'volume', 'number'].includes(node.parent.name.trim().toLowerCase()) &&
-          fieldValue !== ''
-            ? 'literal'
-            : config?.normalizer.useBraces
-              ? 'braced'
-              : cv.type;
+    const fieldName = node.parent.name.trim().toLowerCase();
+    let fieldValue = part.value.trim();
 
-        if (
-          node.parent.name.trim().toLowerCase() === 'title' &&
-          config?.normalizer.preserveNames.enabled
-        ) {
-          config.normalizer.preserveNames.names.forEach((name) => {
-            if (new RegExp(`{.*${name}.*?}`, 'gi').test(fieldValue)) return;
+    if (['month', 'year', 'volume', 'number'].includes(fieldName) && fieldValue !== '') {
+      return fieldValue;
+    }
 
-            fieldValue = ` ${fieldValue} `
-              .replaceAll(new RegExp(`${name}`, 'gi'), `{${name}}`)
-              .replaceAll(/\s+/g, ' ')
-              .trim();
-          });
-        }
+    if (part.type === 'literal') {
+      // Macro names cannot start with a digit, so 12 and 1--10 are values, not @string references.
+      const isMacro = !/^\d[^{"#]*$/.test(fieldValue);
+      return isMacro || !config?.normalizer.useBraces ? fieldValue : `{ ${fieldValue} }`;
+    }
 
-        if (
-          node.parent.name.trim().toLowerCase() === 'author' &&
-          config?.normalizer.autoFormatFields
-        ) {
-          fieldValue = fieldValue
-            .split(/\sand\s/i)
-            .map((author) =>
-              author
-                .replace(/(.*),(.*)/, '$2 $1')
-                .replaceAll(/\s+/g, ' ')
-                .trim()
-            )
-            .join(' and ');
-        }
+    if (fieldName === 'title' && config?.normalizer.preserveNames.enabled) {
+      config.normalizer.preserveNames.names.forEach((name) => {
+        if (new RegExp(`{.*${name}.*?}`, 'gi').test(fieldValue)) return;
 
-        return valueFormater(fieldValue, type);
-      })
-      .join('');
+        fieldValue = ` ${fieldValue} `
+          .replaceAll(new RegExp(`${name}`, 'gi'), `{${name}}`)
+          .replaceAll(/\s+/g, ' ')
+          .trim();
+      });
+    }
+
+    if (fieldName === 'author' && config?.normalizer.autoFormatFields) {
+      fieldValue = fieldValue
+        .split(/\sand\s/i)
+        .map((author) =>
+          author
+            .replace(/(.*),(.*)/, '$2 $1')
+            .replaceAll(/\s+/g, ' ')
+            .trim()
+        )
+        .join(' and ');
+    }
+
+    return part.type === 'braced' || config?.normalizer.useBraces
+      ? `{ ${fieldValue} }`
+      : `"${fieldValue}"`;
   }
 
   throw new Error(`Unknown Bibtex AST Node (${node.type})`);

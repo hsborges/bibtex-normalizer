@@ -67,8 +67,12 @@ describe('options', () => {
     ['useBraces off, quoted', 'note="n"', { useBraces: false }, '"n"'],
     ['useBraces off, braced', 'note={n}', { useBraces: false }, '{ n }'],
     ['useBraces off, literal', 'note=n', { useBraces: false }, 'n'],
-    // Bug: bracing a literal turns an @string reference into plain text.
-    ['useBraces on, literal', 'note=n', { useBraces: true }, '{ n }'],
+    ['useBraces on, macro', 'journal=acm', { useBraces: true }, 'acm'],
+    ['useBraces on, macro in author', 'author=doe', { useBraces: true }, 'doe'],
+    ['useBraces on, macro in title', 'title=github', { useBraces: true }, 'github'],
+    ['useBraces on, number', 'note=12', { useBraces: true }, '{ 12 }'],
+    ['useBraces on, value without delimiters', 'pages=1--10', { useBraces: true }, '{ 1--10 }'],
+    ['useBraces off, number', 'note=12', { useBraces: false }, '12'],
     [
       'autoFormatFields on',
       'author={B, A and C  D}',
