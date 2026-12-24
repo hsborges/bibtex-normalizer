@@ -199,6 +199,16 @@ test.each([ARTICLE, 'hi\n\n@string{a = "x"}\n@misc{k, month={}, note=n}', '@onli
   }
 );
 
+test.each([
+  ['@article{10.1002/(SICI)1097-0258, title={T}}', '10.1002/(SICI)1097-0258'],
+  ['@misc{a[1]b, title={T}}', 'a[1]b'],
+  ['@misc(a#b, title={T})', 'a#b'],
+])('the key of %j is unchanged and parses back', (input, key) => {
+  const once = run(input);
+  expect(once).toContain(`{${key},\n`);
+  expect(run(once)).toBe(once);
+});
+
 describe('concatenation', () => {
   test.each([
     ['parts are joined without padding', 'note="a" # { b}', {}, '{a} # { b}'],

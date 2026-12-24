@@ -111,6 +111,26 @@ describe('entries', () => {
     expect(entry('@misc{ a b }')).toMatchObject({ key: 'ab', init: 7 });
   });
 
+  test.each([
+    ['@article{10.1002/(SICI)1097-0258, title={T}}', '10.1002/(SICI)1097-0258'],
+    ['@misc{a[1]b, title={T}}', 'a[1]b'],
+    ['@misc{a#b, title={T}}', 'a#b'],
+    ['@misc{\n  (a)\n, title={T}}', '(a)'],
+    ['@misc(a[1]#b, title={T})', 'a[1]#b'],
+  ])('parentheses, brackets and "#" are part of the key in %j', (input, key) => {
+    const [first, second] = blocks(`${input}\n@misc{j}`);
+    expect(first.block).toMatchObject({ key, fields: [{ name: 'title' }] });
+    expect(second.block).toMatchObject({ key: 'j' });
+  });
+
+  test.each(['@misc{a(b)}', '@misc{a(b)\n}'])(
+    'a key with parentheses ends at "}" in %j',
+    (input) => {
+      expect(generateAST(input).children).toHaveLength(1);
+      expect(entry(input).key).toBe('a(b)');
+    }
+  );
+
   test('a field without value is kept with an empty concat', () => {
     const [field] = entry('@misc{k, a}').fields;
     expect([field.name, field.value.concat]).toEqual(['a', []]);
@@ -133,6 +153,12 @@ describe('BibTeXSyntaxError', () => {
     ['@misc{{', 'entry', '{', 1, 7],
     ['@misc{k note={x}}', 'entry', '=', 1, 13],
     ['@misc{\n k\n note = {x}}', 'entry', '=', 3, 7],
+    ['@misc{a{b, c={x}}', 'entry', '{', 1, 8],
+    ['@misc(a(b), c={x})', 'entry', '(', 1, 8],
+    ['@misc{a(b) c={x}}', 'entry', '=', 1, 13],
+    ['@misc{a[1]={x}}', 'entry', '=', 1, 11],
+    ['@misc{k (x), a={x}}', 'entry', '(', 1, 9],
+    ['@misc{k\n@misc(j, a={x})', 'entry', '(', 2, 6],
     ['@misc{k, a[=1}', 'field', '[', 1, 11],
     ['@misc{k, a=}', 'concat', '}', 1, 12],
     ['@misc{k, a={x} y}', 'concat', 'y', 1, 16],
