@@ -34,7 +34,7 @@ export const DEFAULT: BibtexNormalizerConfig = {
       case 'article':
         return {
           ...entry,
-          requiredFields: entry.requiredFields.concat(['pages', 'volume']),
+          requiredFields: entry.requiredFields.concat([['pages', 'articleno'], 'volume']),
         };
 
       case 'booklet':
@@ -50,8 +50,13 @@ export const DEFAULT: BibtexNormalizerConfig = {
         };
 
       case 'conference':
-      case 'incollection':
       case 'inproceedings':
+        return {
+          ...entry,
+          requiredFields: entry.requiredFields.concat([['pages', 'articleno']]),
+        };
+
+      case 'incollection':
         return {
           ...entry,
           requiredFields: entry.requiredFields.concat(['pages']),

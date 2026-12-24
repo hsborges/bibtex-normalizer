@@ -25,6 +25,11 @@ export const Archiveprefix: BibtexFieldDefinition = {
   description: 'The archive that holds the eprint, such as arXiv.',
 };
 
+export const Articleno: BibtexFieldDefinition = {
+  name: 'articleno',
+  description: 'The article number, which some publishers, such as ACM, use instead of pages.',
+};
+
 export const Author: BibtexFieldDefinition = {
   name: 'author',
   description: 'The name(s) of the author(s), in BibTeX name format.',
@@ -47,6 +52,13 @@ export const Crossref: BibtexFieldDefinition = {
   description: 'The database key of the entry being cross referenced.',
 };
 
+// biome-ignore lint/suspicious/noShadowRestrictedNames: fields are looked up by export name
+export const Date: BibtexFieldDefinition = {
+  name: 'date',
+  description:
+    'The publication date in BibLaTeX, such as 2020-05-01. The standard styles need the year field.',
+};
+
 export const Doi: BibtexFieldDefinition = {
   name: 'doi',
   description: 'The Digital Object Identifier of the work.',
@@ -67,6 +79,16 @@ export const Editor: BibtexFieldDefinition = {
 export const Eprint: BibtexFieldDefinition = {
   name: 'eprint',
   description: 'The identifier of the work in an electronic archive, such as 1706.03762.',
+};
+
+export const Eprintclass: BibtexFieldDefinition = {
+  name: 'eprintclass',
+  description: 'The same as primaryclass, in BibLaTeX.',
+};
+
+export const Eprinttype: BibtexFieldDefinition = {
+  name: 'eprinttype',
+  description: 'The same as archiveprefix, in BibLaTeX.',
 };
 
 export const Howpublished: BibtexFieldDefinition = {
@@ -92,6 +114,11 @@ export const Issn: BibtexFieldDefinition = {
 export const Journal: BibtexFieldDefinition = {
   name: 'journal',
   description: 'A journal name. Abbreviations are provided for many journals; see the Local Guide.',
+};
+
+export const Journaltitle: BibtexFieldDefinition = {
+  name: 'journaltitle',
+  description: 'The journal name in BibLaTeX. The standard styles need the journal field.',
 };
 
 export const Key: BibtexFieldDefinition = {
