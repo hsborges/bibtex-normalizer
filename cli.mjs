@@ -15519,6 +15519,46 @@ function protectNames(text, names) {
 	}
 	return result;
 }
+// lib/bibtex/values.ts
+/** Three-letter macros that every BibTeX style defines */
+const MONTHS = "jan feb mar apr may jun jul aug sep oct nov dec".split(" ");
+const MONTH_NAMES = "january february march april may june july august september october november december".split(" ");
+const DOI = /\b10\.\d{4,9}\/\S+/;
+/** Text of a BibTeX value without commands, braces and accents */
+const plain = (value = "") => value.replace(/\\[a-z]+\s*(?=\{)/gi, "").replace(/\\['"`^~=.]/g, "").replace(/[\\{}]/g, "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").normalize("NFC").replace(/\s+/g, " ").trim();
+const PAGE = String.raw`[a-z]*\d+(?:[.:]\d+)?[a-z]?`;
+const RANGE = String.raw`${PAGE}(?:\s*[-–—]+\s*${PAGE}|\+)?`;
+const PAGE_LIST = new RegExp(String.raw`^${RANGE}(?:\s*,\s*${RANGE})*$`, "i");
+/** Macro of a month given by its name, abbreviation or number, or undefined when it is not one */
+function monthMacro(text) {
+	if (/^\d+$/.test(text)) return MONTHS[Number(text) - 1];
+	const name = text.toLowerCase().replace(/\.$/, "");
+	return MONTHS[name === "sept" ? 8 : MONTH_NAMES.findIndex((m) => m === name || m.slice(0, 3) === name)];
+}
+const writeDashes = (pages) => pages.replace(/(?:(?<!\s)\s+)?[-–—]+\s*/g, "--");
+/** Writes the ranges with "--", unless the dashes may be part of the page numbers, as in A-1 */
+const formatPages = (pages) => PAGE_LIST.test(pages) ? writeDashes(pages) : pages;
+/** Removes the "Proceedings of the" that starts the name of an event, which may be in braces */
+const formatBooktitle = (booktitle) => booktitle.replace(/^(?:\{*proceedings\s+of\s+the\s+)+(?=[^\s}])/i, (prefix) => prefix.replace(/[^{]/g, ""));
+/** Removes the address or the "doi:" before a DOI */
+const formatDoi = (doi) => doi.replace(new RegExp(String.raw`^(?:https?://(?:dx\.)?doi\.org/|doi:\s*)+(?=${DOI.source})`, "i"), "");
+// lib/bibtex/preprint.ts
+/** Name of the archive, alone or in a longer text, or the name that DBLP gives to its journal */
+const ARXIV = /\barxiv\b|^corr$/i;
+/** Whether the entry is from arXiv, and not a published work that also tells its identifier there */
+function isPreprint(entry, resolveField, rules) {
+	const venue = [
+		"journal",
+		"journaltitle",
+		"booktitle"
+	].filter((name) => !rules?.normalize || isKeptField(rules, name)).map((name) => plain(resolveField(entry, name))).find(Boolean);
+	if (venue) return ARXIV.test(venue);
+	return [
+		"archiveprefix",
+		"eprinttype",
+		"doi"
+	].some((name) => ARXIV.test(plain(resolveField(entry, name))));
+}
 // lib/bibtex/linter.ts
 /** Range of the field at `from` and the comma before it, or null when its value is never closed */
 function fieldRange(text, from) {
@@ -15558,6 +15598,16 @@ const Actions = {
 		}
 	}
 };
+/** Fields that a preprint only has after it is published */
+const PUBLICATION_FIELDS = [
+	"journal",
+	"booktitle",
+	"volume",
+	"number",
+	"pages",
+	"articleno",
+	"publisher"
+];
 function lint(node, config) {
 	const keys = /* @__PURE__ */ new Set();
 	const diagnostic = [];
@@ -15593,16 +15643,32 @@ function lint(node, config) {
 				if (node.block instanceof EntryNode) {
 					const entry = node.block;
 					const data = config.find((ec) => ec.entry === node.command.trim().toLowerCase());
+					const preprint = isPreprint(entry, resolveField, data);
+					const unpublished = [];
 					for (const requiredField of data?.requiredFields ?? []) {
 						const rfArray = typeof requiredField === "string" ? [requiredField] : requiredField;
-						if (!rfArray.some((name) => resolveField(entry, name))) diagnostic.push({
-							...pos,
-							message: `Entry missing required field(s) ${rfArray.map((v) => `"${v}"`).join(" or ")}`,
-							severity: "error",
-							type: "MISSING_FIELD",
-							node
-						});
+						if (!rfArray.some((name) => resolveField(entry, name))) {
+							const names = rfArray.map((v) => `"${v}"`).join(" or ");
+							if (preprint && rfArray.every((name) => PUBLICATION_FIELDS.includes(name))) {
+								unpublished.push(names);
+								continue;
+							}
+							diagnostic.push({
+								...pos,
+								message: `Entry missing required field(s) ${names}`,
+								severity: "error",
+								type: "MISSING_FIELD",
+								node
+							});
+						}
 					}
+					if (unpublished.length) diagnostic.push({
+						...pos,
+						message: `This arXiv preprint may be missing fields (${unpublished.join(", ")}). Check whether the work was published and, if so, cite the published version`,
+						severity: "warning",
+						type: "PREPRINT",
+						node
+					});
 				}
 			}
 			validate(node.block);
@@ -15693,27 +15759,6 @@ function lint(node, config) {
 	})(node);
 	return diagnostic;
 }
-// lib/bibtex/values.ts
-/** Three-letter macros that every BibTeX style defines */
-const MONTHS = "jan feb mar apr may jun jul aug sep oct nov dec".split(" ");
-const MONTH_NAMES = "january february march april may june july august september october november december".split(" ");
-const DOI = /\b10\.\d{4,9}\/\S+/;
-const PAGE = String.raw`[a-z]*\d+(?:[.:]\d+)?[a-z]?`;
-const RANGE = String.raw`${PAGE}(?:\s*[-–—]+\s*${PAGE}|\+)?`;
-const PAGE_LIST = new RegExp(String.raw`^${RANGE}(?:\s*,\s*${RANGE})*$`, "i");
-/** Macro of a month given by its name, abbreviation or number, or undefined when it is not one */
-function monthMacro(text) {
-	if (/^\d+$/.test(text)) return MONTHS[Number(text) - 1];
-	const name = text.toLowerCase().replace(/\.$/, "");
-	return MONTHS[name === "sept" ? 8 : MONTH_NAMES.findIndex((m) => m === name || m.slice(0, 3) === name)];
-}
-const writeDashes = (pages) => pages.replace(/(?:(?<!\s)\s+)?[-–—]+\s*/g, "--");
-/** Writes the ranges with "--", unless the dashes may be part of the page numbers, as in A-1 */
-const formatPages = (pages) => PAGE_LIST.test(pages) ? writeDashes(pages) : pages;
-/** Removes the "Proceedings of the" that starts the name of an event, which may be in braces */
-const formatBooktitle = (booktitle) => booktitle.replace(/^(?:\{*proceedings\s+of\s+the\s+)+(?=[^\s}])/i, (prefix) => prefix.replace(/[^{]/g, ""));
-/** Removes the address or the "doi:" before a DOI */
-const formatDoi = (doi) => doi.replace(new RegExp(String.raw`^(?:https?://(?:dx\.)?doi\.org/|doi:\s*)+(?=${DOI.source})`, "i"), "");
 // lib/bibtex/normalizer.ts
 /**
 * @author Hudson Silva Borges
@@ -15880,14 +15925,12 @@ const WORK_TYPES = {
 };
 /** Text of a Crossref value, which may have HTML in it */
 const withoutHtml = (text = "") => text.replace(/<\/?[a-z][^>]*>/gi, "").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
-/** Text of a BibTeX value without commands, braces and accents */
-const plain = (value = "") => value.replace(/\\[a-z]+\s*(?=\{)/gi, "").replace(/\\['"`^~=.]/g, "").replace(/[\\{}]/g, "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").normalize("NFC").replace(/\s+/g, " ").trim();
 function doiOf(entry) {
 	const url = fieldValue(entry, "url");
 	return (fieldValue(entry, "doi") || (/\bdoi\.org\//i.test(url) ? url : "")).replace(/[\\{}]/g, "").match(DOI)?.[0];
 }
 /** Addresses that search the entry, in order, or none when it has too little to go by */
-function lookupUrls(entry, resolveField = fieldValue) {
+function lookupUrls(entry, resolveField = fieldValue, rules) {
 	const select = "select=doi,display_name,publication_year,authorships,biblio,primary_location";
 	const doi = doiOf(entry);
 	if (doi) {
@@ -15895,17 +15938,11 @@ function lookupUrls(entry, resolveField = fieldValue) {
 		const urls = [`${DOI_ORG}/${id}`, `${CROSSREF}/${id}`];
 		return /^10\.48550\//.test(doi) ? urls : [...urls, `${OPENALEX}/doi:${id}?${select}`];
 	}
-	const [title, ...archive] = [
-		"title",
-		"journal",
-		"journaltitle",
-		"archiveprefix",
-		"eprinttype"
-	].map((name) => plain(fieldValue(entry, name)));
+	const title = plain(fieldValue(entry, "title"));
 	const author = plain(formatNames(fieldValue(entry, "author") ?? ""));
 	if (!title || !(author || resolveField(entry, "year"))) return [];
 	if (!WORK_TYPES[entry.parent.command.trim().toLowerCase()]) return [];
-	if (archive.some((name) => /\barxiv\b|^corr$/i.test(name))) return [];
+	if (isPreprint(entry, resolveField, rules)) return [];
 	const query = `${title} ${author.slice(0, 100)}`.trim();
 	const filter = `title.search:${wordsOf(title).join(" ")}`;
 	return [`${CROSSREF}?${new URLSearchParams({
@@ -16110,7 +16147,7 @@ function lookupEntries(ast, config, works, findCached = () => void 0) {
 		const missingBefore = missing().length;
 		const cached = findCached(entry);
 		if (cached) restoreFields(entry, requiredFields, cached, resolveField);
-		const urls = lookupUrls(entry, resolveField);
+		const urls = lookupUrls(entry, resolveField, rules);
 		const find = () => findAllFields(entry, urls, works, resolveField);
 		return {
 			entry,
