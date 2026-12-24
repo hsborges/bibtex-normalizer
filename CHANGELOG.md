@@ -2,6 +2,19 @@
 
 All notable changes to this project will be documented in this file. See [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) for commit guidelines.
 
+## [3.2.0](https://github.com/hsborges/bibtex-normalizer/compare/v3.1.0...v3.2.0) (2026-12-24)
+
+### Features
+
+* check and normalize files from the command line ([2b289e9](https://github.com/hsborges/bibtex-normalizer/commit/2b289e9ca9aebd74038dd37baf1c0b3b02be96e5)), closes [#41](https://github.com/hsborges/bibtex-normalizer/issues/41)
+* name the download after the opened file ([aae8438](https://github.com/hsborges/bibtex-normalizer/commit/aae84385332d6a5e516652a85e7a62ac491ee45e))
+
+### Bug Fixes
+
+* keep printed files apart and pass the check on warnings alone ([ff463b2](https://github.com/hsborges/bibtex-normalizer/commit/ff463b27cf4e0be3047c934532d7e68cc5792d33))
+* name the cause of syntax errors and catch a missing comma after the key ([d0dd933](https://github.com/hsborges/bibtex-normalizer/commit/d0dd9330c1ea2284429f044da8108ec7d7d070cd))
+* name the right cause for more syntax errors ([27dc338](https://github.com/hsborges/bibtex-normalizer/commit/27dc33865b1585d55bdf5eeb554be98ad5f5fedd))
+
 ## [3.1.0](https://github.com/hsborges/bibtex-normalizer/compare/v3.0.0...v3.1.0) (2026-12-24)
 
 ### Features
