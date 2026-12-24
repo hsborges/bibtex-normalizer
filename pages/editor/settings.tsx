@@ -43,8 +43,7 @@ const Grid = styled('div', {
   '&.hidden': {
     width: 0,
     height: 0,
-    opacity: 0,
-    zIndex: -9999,
+    visibility: 'hidden',
   },
 
   '@md': { '& > *': { width: '95%' } },
