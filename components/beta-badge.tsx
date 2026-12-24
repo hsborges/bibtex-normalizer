@@ -21,7 +21,7 @@ export default styled(
     position: 'absolute',
     lineHeight: '1.75em',
     padding: '0 3em',
-    backgroundColor: '$teal8',
+    backgroundColor: '$teal11',
     borderTop: '2px solid $teal9',
     borderBottom: '2px solid $teal9',
     textAlign: 'center',

@@ -58,11 +58,16 @@ export default function TourComponent(props: {
   return (
     <style>{`
       .bn-tour .driver-popover-title {
-        color: var(--colors-teal9);
+        color: var(--colors-teal11);
       }
 
       .bn-tour .driver-popover-description {
         text-align: center;
+        font-size: 16px;
+      }
+
+      .bn-tour .driver-popover-footer button {
+        font-size: 14px;
       }
     `}</style>
   );

@@ -17,7 +17,7 @@ const StyledFooter = styled('footer', {
 
   '& > a': {
     fontWeight: 'bolder',
-    color: '$teal9',
+    color: '$teal11',
     display: 'inline-flex',
     padding: '0 5px',
   },

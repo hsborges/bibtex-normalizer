@@ -51,7 +51,8 @@ const Grid = styled('div', {
   },
 
   '@md': {
-    minHeight: 375,
+    height: 'auto',
+    minHeight: '80%',
     rowGap: '2em',
     '& > .section': {
       height: 'fit-content',
@@ -61,7 +62,7 @@ const Grid = styled('div', {
   },
 });
 
-const Link = styled('a', { color: '$teal9' });
+const Link = styled('a', { color: '$teal11' });
 
 type MemberInfoType = {
   name: string;
@@ -100,7 +101,11 @@ const ImageComponent = styled(
   }
 );
 
-const SpacedGrid = styled('div', { display: 'flex', justifyContent: 'space-evenly' });
+const SpacedGrid = styled('div', {
+  display: 'flex',
+  justifyContent: 'space-evenly',
+  flexWrap: 'wrap',
+});
 
 export default function SettingComponent() {
   return (

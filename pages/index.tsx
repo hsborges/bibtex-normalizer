@@ -45,7 +45,7 @@ const PanelTitle = styled('h1', {
   fontSize: '2em',
   margin: 0,
   marginBottom: 15,
-  color: '$teal9',
+  color: '$teal11',
   '@sm': { fontSize: '1.75em' },
 });
 
@@ -86,12 +86,12 @@ const PannelSubmitDropArea = styled('div', {
   padding: '2em 4em',
   border: '2px dashed $gray8',
   backgroundColor: '$teal2',
-  color: '$gray10',
+  color: '$gray11',
   borderRadius: '5px',
 
   '&:hover, &.hover': {
     borderColor: '$teal7',
-    color: '$teal9',
+    color: '$teal12',
     cursor: 'pointer',
   },
 });
