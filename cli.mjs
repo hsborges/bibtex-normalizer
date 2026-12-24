@@ -15710,6 +15710,8 @@ function monthMacro(text) {
 const writeDashes = (pages) => pages.replace(/(?:(?<!\s)\s+)?[-–—]+\s*/g, "--");
 /** Writes the ranges with "--", unless the dashes may be part of the page numbers, as in A-1 */
 const formatPages = (pages) => PAGE_LIST.test(pages) ? writeDashes(pages) : pages;
+/** Removes the "Proceedings of the" that starts the name of an event, which may be in braces */
+const formatBooktitle = (booktitle) => booktitle.replace(/^(?:\{*proceedings\s+of\s+the\s+)+(?=[^\s}])/i, (prefix) => prefix.replace(/[^{]/g, ""));
 /** Removes the address or the "doi:" before a DOI */
 const formatDoi = (doi) => doi.replace(new RegExp(String.raw`^(?:https?://(?:dx\.)?doi\.org/|doi:\s*)+(?=${DOI.source})`, "i"), "");
 // lib/bibtex/normalizer.ts
@@ -15776,6 +15778,7 @@ function normalize(node, config) {
 		}
 		if (fieldName === "title" && config?.normalizer.preserveNames.enabled) fieldValue = protectNames(fieldValue, config.normalizer.preserveNames.names);
 		if (["author", "editor"].includes(fieldName) && config?.normalizer.autoFormatFields) fieldValue = formatNames(fieldValue);
+		if (fieldName === "booktitle" && config?.normalizer.autoFormatFields) fieldValue = formatBooktitle(fieldValue);
 		if (fieldName === "pages") fieldValue = formatPages(fieldValue);
 		if (fieldName === "doi") fieldValue = formatDoi(fieldValue);
 		return part.type !== "quoted" || config?.normalizer.useBraces ? `{ ${fieldValue} }` : `"${fieldValue}"`;
@@ -15797,6 +15800,367 @@ function syntaxErrorCause({ node, char }) {
 		if (!node.canConsumeValue && /[\p{L}\p{N}_]/u.test(char)) return `missing comma before "${char}"`;
 	}
 	return `unexpected "${char}"`;
+}
+// lib/similarity.ts
+/** Sørensen–Dice coefficient on character bigrams, ignoring whitespace (0 = disjoint, 1 = equal). */
+function compareTwoStrings(first, second) {
+	const a = first.replace(/\s+/g, "");
+	const b = second.replace(/\s+/g, "");
+	if (a === b) return 1;
+	if (a.length < 2 || b.length < 2) return 0;
+	const bigrams = /* @__PURE__ */ new Map();
+	for (let i = 0; i < a.length - 1; i++) {
+		const bigram = a.slice(i, i + 2);
+		bigrams.set(bigram, (bigrams.get(bigram) ?? 0) + 1);
+	}
+	let shared = 0;
+	for (let i = 0; i < b.length - 1; i++) {
+		const bigram = b.slice(i, i + 2);
+		const count = bigrams.get(bigram) ?? 0;
+		if (count > 0) {
+			bigrams.set(bigram, count - 1);
+			shared++;
+		}
+	}
+	return 2 * shared / (a.length + b.length - 2);
+}
+// lib/entry-cache.ts
+/**
+* @author Hudson Silva Borges
+*/
+const nameOf = (field) => field.name.trim().toLowerCase();
+function similarity(a, b) {
+	const simplify = (text) => text.toLowerCase().replace(/[^\p{L}\p{M}\p{N}]/gu, "");
+	return compareTwoStrings(simplify(a), simplify(b));
+}
+/** Required fields that the entry neither has nor inherits, each with its alternatives. */
+function missingFields(entry, requiredFields, resolveField) {
+	return requiredFields.map((names) => (0, import_lodash.castArray)(names)).filter((names) => !names.some((name) => resolveField(entry, name)));
+}
+/** Adds the missing required fields that are known in the cache, one of each alternative. */
+function restoreFields(entry, requiredFields, cached, resolveField) {
+	const missing = missingFields(entry, requiredFields, resolveField);
+	for (const name of missing.flatMap((names) => names.find((name) => cached[name]) ?? [])) {
+		let field;
+		try {
+			const [block] = generateAST(`@misc{key, ${name} = ${cached[name]}}`).children;
+			[field] = block.block.fields;
+		} catch {
+			continue;
+		}
+		field.parent = entry;
+		entry.fields = [...entry.fields.filter((f) => nameOf(f) !== name), field];
+	}
+}
+// lib/web-lookup.ts
+/**
+* @author Hudson Silva Borges
+*/
+const DOI_ORG = "https://doi.org";
+const CROSSREF = "https://api.crossref.org/works";
+const OPENALEX = "https://api.openalex.org/works";
+const PARTS = ["proceedings-article", "book-chapter"];
+/** Crossref types that a title may match. The other entry types are only looked up by DOI. */
+const WORK_TYPES = {
+	article: ["journal-article"],
+	book: [
+		"book",
+		"monograph",
+		"edited-book",
+		"reference-book"
+	],
+	conference: PARTS,
+	inbook: PARTS,
+	incollection: PARTS,
+	inproceedings: PARTS,
+	mastersthesis: ["dissertation"],
+	phdthesis: ["dissertation"],
+	proceedings: ["proceedings"],
+	techreport: ["report"]
+};
+/** Text of a Crossref value, which may have HTML in it */
+const withoutHtml = (text = "") => text.replace(/<\/?[a-z][^>]*>/gi, "").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
+/** Text of a BibTeX value without commands, braces and accents */
+const plain = (value = "") => value.replace(/\\[a-z]+\s*(?=\{)/gi, "").replace(/\\['"`^~=.]/g, "").replace(/[\\{}]/g, "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").normalize("NFC").replace(/\s+/g, " ").trim();
+function doiOf(entry) {
+	const url = fieldValue(entry, "url");
+	return (fieldValue(entry, "doi") || (/\bdoi\.org\//i.test(url) ? url : "")).replace(/[\\{}]/g, "").match(DOI)?.[0];
+}
+/** Addresses that search the entry, in order, or none when it has too little to go by */
+function lookupUrls(entry, resolveField = fieldValue) {
+	const select = "select=doi,display_name,publication_year,authorships,biblio,primary_location";
+	const doi = doiOf(entry);
+	if (doi) {
+		const id = encodeURIComponent(doi);
+		const urls = [`${DOI_ORG}/${id}`, `${CROSSREF}/${id}`];
+		return /^10\.48550\//.test(doi) ? urls : [...urls, `${OPENALEX}/doi:${id}?${select}`];
+	}
+	const [title, ...archive] = [
+		"title",
+		"journal",
+		"journaltitle",
+		"archiveprefix",
+		"eprinttype"
+	].map((name) => plain(fieldValue(entry, name)));
+	const author = plain(formatNames(fieldValue(entry, "author") ?? ""));
+	if (!title || !(author || resolveField(entry, "year"))) return [];
+	if (!WORK_TYPES[entry.parent.command.trim().toLowerCase()]) return [];
+	if (archive.some((name) => /\barxiv\b|^corr$/i.test(name))) return [];
+	const query = `${title} ${author.slice(0, 100)}`.trim();
+	const filter = `title.search:${wordsOf(title).join(" ")}`;
+	return [`${CROSSREF}?${new URLSearchParams({
+		"query.bibliographic": query,
+		rows: "5"
+	})}`, `${OPENALEX}?${new URLSearchParams({
+		filter,
+		"per-page": "5"
+	})}&${select}`];
+}
+/** Name of the source that an address belongs to */
+const sourceOf = (url) => url.startsWith(DOI_ORG) ? "doi.org" : url.startsWith(CROSSREF) ? "Crossref" : "OpenAlex";
+/** Text of a value, or of the first one in a list, that may also be a number or null */
+function textOf(value) {
+	const first = Array.isArray(value) ? value[0] : value;
+	return typeof first === "number" ? `${first}` : typeof first === "string" && first || void 0;
+}
+/** List of a text, as in the records of Crossref */
+const listOf = (value) => [textOf(value)].filter((text) => text !== void 0);
+function fromCsl(record) {
+	const toPeople = (people) => people?.map((person) => ({
+		family: textOf(person?.family),
+		given: textOf(person?.given),
+		suffix: textOf(person?.suffix),
+		name: textOf(person?.literal) ?? textOf(person?.name)
+	}));
+	const isArticle = ["journal-article", "article-journal"].includes(textOf(record.type));
+	return {
+		type: isArticle ? "journal-article" : textOf(record.type),
+		title: listOf(record.title),
+		subtitle: listOf(record.subtitle),
+		author: toPeople(record.author),
+		editor: toPeople(record.editor),
+		"container-title": isArticle ? listOf(record["container-title"]) : [],
+		volume: textOf(record.volume),
+		issue: textOf(record.issue),
+		page: textOf(record.page),
+		"article-number": textOf(record["article-number"]),
+		"edition-number": textOf(record["edition-number"]),
+		publisher: textOf(record.publisher),
+		"publisher-location": textOf(record["publisher-location"]),
+		institution: [{ name: textOf(record.institution?.[0]?.name) }],
+		published: record["published-print"] ?? record.published ?? record.issued
+	};
+}
+function fromOpenAlex(record) {
+	const { primary_location: location } = record;
+	const source = location?.source;
+	const rawType = textOf(location?.raw_type);
+	const biblio = source?.type === "repository" ? void 0 : record.biblio;
+	const type = Object.values(WORK_TYPES).flat().includes(rawType) ? rawType : {
+		journal: "journal-article",
+		conference: "proceedings-article"
+	}[source?.type];
+	const container = type === "journal-article" ? source?.type === "journal" && source.display_name : source?.type === "conference" && location.raw_source_name;
+	const [first, last] = [textOf(biblio?.first_page), textOf(biblio?.last_page)];
+	const [doi, mainDoi] = [textOf(record.doi), textOf(location?.doi)];
+	const year = record.publication_year ?? void 0;
+	return {
+		type,
+		title: listOf(record.display_name),
+		"container-title": listOf(container),
+		volume: textOf(biblio?.volume),
+		issue: textOf(biblio?.issue),
+		page: first && last && (first !== last || first === "1") ? `${first}-${last}` : first,
+		published: year && doi === mainDoi ? { "date-parts": [[year]] } : void 0,
+		match: {
+			doi: mainDoi?.replace("https://doi.org/", "").toLowerCase(),
+			year,
+			firstAuthor: textOf(record.authorships?.[0]?.author?.display_name)
+		}
+	};
+}
+async function fetchWorks(url, signal) {
+	const source = sourceOf(url);
+	const response = await fetch(url, {
+		headers: source === "doi.org" ? { Accept: "application/vnd.citationstyles.csl+json" } : {},
+		signal: AbortSignal.any([signal, AbortSignal.timeout(3e4)])
+	});
+	if (response.status === 400 || response.status === 404) return [];
+	if (!response.ok) throw new Error(`${source} answered ${response.status}`);
+	const body = await response.json();
+	if (source === "doi.org") return [fromCsl(body)];
+	if (source === "OpenAlex") return (body.results ?? [body]).map(fromOpenAlex);
+	return body.message.items ?? [body.message];
+}
+const yearOf = (work) => (work["published-print"] ?? work.published)?.["date-parts"]?.[0]?.[0];
+/** The subtitle comes apart, but some titles already have it */
+function fullTitle({ title: [title] = [], subtitle: [subtitle] = [] }) {
+	return title && subtitle && !title.includes(subtitle) ? `${title}: ${subtitle}` : title;
+}
+const wordsOf = (text) => plain(text).toLowerCase().match(/[\p{L}\p{M}\p{N}]+/gu) ?? [];
+function isSameWork(entry, work, resolveField) {
+	if (!WORK_TYPES[entry.parent.command.trim().toLowerCase()]?.includes(work.type)) return false;
+	const title = plain(fieldValue(entry, "title"));
+	if (![work.title?.[0], fullTitle(work)].some((other) => similarity(title, plain(withoutHtml(other))) > .9)) return false;
+	const year = Number(resolveField(entry, "year"));
+	if (year && !(Math.abs(year - (work.match?.year ?? yearOf(work))) <= 1)) return false;
+	const authors = wordsOf(fieldValue(entry, "author"));
+	if (authors.length && work.match) {
+		const family = wordsOf(formatNames(fieldValue(entry, "author")).split(/,| and /)[0]);
+		const name = wordsOf(work.match.firstAuthor);
+		return family.length > 0 && family.every((word) => name.includes(word));
+	}
+	const first = wordsOf(withoutHtml(work.author?.[0]?.family ?? work.author?.[0]?.name));
+	return !authors.length || first.length > 0 && first.every((word) => authors.includes(word));
+}
+const toLatex = (text) => withoutHtml(text).replace(/[\\{}]/g, "").replace(/[&%$#_]/g, "\\$&").replace(/\s+/g, " ").trim();
+const formatPeople = (people = []) => people.map(({ family, given, suffix, name }) => family && given ? [
+	family,
+	suffix,
+	given
+].filter(Boolean).map(toLatex).join(", ") : `{${toLatex(family ?? name ?? "")}}`).filter((person) => person !== "{}").join(" and ");
+function toFields(work) {
+	const containers = work["container-title"] ?? [];
+	const isArticle = work.type === "journal-article";
+	const isPart = PARTS.includes(work.type);
+	const month = (work["published-print"] ?? work.published)?.["date-parts"]?.[0]?.[1];
+	const pages = (work.page === "1-1" ? void 0 : work.page) ?? work["article-number"];
+	const values = {
+		title: fullTitle(work),
+		journal: isArticle ? containers[0] : void 0,
+		booktitle: isPart ? containers.at(-1) : void 0,
+		series: isArticle || isPart && containers.length < 2 ? void 0 : containers[0],
+		year: yearOf(work)?.toString(),
+		month: MONTHS[month - 1],
+		volume: work.volume,
+		number: work.issue,
+		pages: pages && writeDashes(pages),
+		edition: work["edition-number"],
+		publisher: work.publisher,
+		address: work["publisher-location"],
+		school: work.institution?.[0]?.name,
+		institution: work.institution?.[0]?.name
+	};
+	return Object.fromEntries([
+		...Object.entries(values).map(([name, value]) => [name, toLatex(value ?? "")]),
+		["author", formatPeople(work.author)],
+		["editor", formatPeople(work.editor)]
+	].filter(([, value]) => value).map(([name, value]) => [name, `{${value}}`]));
+}
+const plural = (count, one, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
+/** Line with the first keys and the number of the others, or undefined without any */
+function listEntries(label, entries) {
+	if (!entries.length) return void 0;
+	const keys = entries.slice(0, 3).map(({ key }) => key || "(no key)");
+	const others = entries.length - keys.length;
+	return `${label}: ${keys.join(", ")}${others ? ` and ${others} more` : ""}`;
+}
+/** BibTeX source of the fields of the work that is the entry, by field name, if it is there */
+function findFields(entry, works, resolveField = fieldValue) {
+	const doi = doiOf(entry)?.toLowerCase();
+	const work = works.find((candidate) => doi ? !candidate.match || candidate.match.doi === doi : isSameWork(entry, candidate, resolveField));
+	return work && toFields(work);
+}
+/** Fields in the answers so far, where the first sources win, or undefined if none has the entry */
+function findAllFields(entry, urls, works, resolveField) {
+	const found = urls.flatMap((url) => {
+		try {
+			return findFields(entry, works.get(url) ?? [], resolveField) ?? [];
+		} catch (error) {
+			console.error(error);
+			return [];
+		}
+	});
+	return found.length ? Object.assign({}, ...found.reverse()) : void 0;
+}
+/**
+* Searches each item, one address at a time, until no field is missing. Adds the answers to the
+* works and returns the names of the sources that failed.
+*/
+async function searchWorks(items, works, signal, onProgress) {
+	const tried = /* @__PURE__ */ new Set();
+	const failures = [];
+	const isDown = (source) => failures.filter((name) => name === source).length >= 3;
+	for (const [index, item] of items.entries()) for (const url of item.urls) {
+		if (!item.notFound().length) break;
+		if (works.has(url) || tried.has(url) || isDown(sourceOf(url))) continue;
+		onProgress(item, index);
+		if (tried.size) await new Promise((resolve) => setTimeout(resolve, 1e3));
+		if (signal.aborted) return [];
+		tried.add(url);
+		try {
+			works.set(url, await fetchWorks(url, signal));
+		} catch {
+			if (signal.aborted) return [];
+			failures.push(sourceOf(url));
+		}
+	}
+	return [...new Set(failures)];
+}
+/** Entries that the config normalizes, with what is needed to search for their missing fields */
+function lookupEntries(ast, config, works, findCached = () => void 0) {
+	const resolveField = createFieldResolver(ast);
+	return ast.children.flatMap((child) => {
+		const entry = child instanceof BlockNode && child.block;
+		if (!(entry instanceof EntryNode)) return [];
+		const rules = config.find((e) => e.entry === entry.parent.command.trim().toLowerCase());
+		if (!rules?.normalize) return [];
+		const { requiredFields } = rules;
+		const missing = () => missingFields(entry, requiredFields, resolveField);
+		const missingBefore = missing().length;
+		const cached = findCached(entry);
+		if (cached) restoreFields(entry, requiredFields, cached, resolveField);
+		const urls = lookupUrls(entry, resolveField);
+		const find = () => findAllFields(entry, urls, works, resolveField);
+		return {
+			entry,
+			urls,
+			missing,
+			find,
+			/** Missing fields that no answer has so far */
+			notFound: () => {
+				const fields = find() ?? {};
+				return missing().filter((names) => !names.some((name) => fields[name]));
+			},
+			/** Number of fields missing in the text, where the ones from the cache are not yet */
+			missingBefore,
+			restore: (fields) => restoreFields(entry, requiredFields, fields, resolveField)
+		};
+	});
+}
+/** Adds the fields in the answers to the entries, and tells how many and what is still missing */
+function addFoundFields(entries, works) {
+	let added = 0;
+	let changed = 0;
+	const skipped = [];
+	const unmatched = [];
+	const partial = [];
+	const unfinished = [];
+	for (const { entry, urls, missing, missingBefore, find, restore } of entries) {
+		if (missing().length) {
+			const fields = find();
+			const answers = urls.filter((url) => works.has(url)).length;
+			if (fields) restore(fields);
+			if (!answers) skipped.push(entry);
+			else if (missing().length) {
+				if (answers < urls.length) unfinished.push(entry);
+				else (fields ? partial : unmatched).push(entry);
+			}
+		}
+		const count = missingBefore - missing().length;
+		added += count;
+		if (count) changed++;
+	}
+	return {
+		added,
+		summary: (0, import_lodash.compact)([
+			added ? `${plural(added, "field")} added to ${plural(changed, "entry", "entries")}` : "No fields added",
+			listEntries("Fields not found", partial),
+			listEntries("No match", unmatched),
+			listEntries("Not searched everywhere", unfinished),
+			listEntries("Not searched", skipped)
+		])
+	};
 }
 // providers/ConfigProfiles.tsx
 const MINIMAL = {
@@ -15873,15 +16237,19 @@ const DEFAULT = {
 	})
 };
 // cli/main.ts
-const USAGE = `Usage: bibtex-normalizer [--check | --write] [--keep-fields] <file.bib>...
+const USAGE = `Usage: bibtex-normalizer [--check | --write] [--find-missing] [--keep-fields] <file.bib>...
 
 Prints the normalized files, using the default rules of the app. Fields that are not needed, such as
 abstract, note and month, are removed.
 
-  --check        List the problems instead, and fail if there are errors or a file is not normalized
-  --write        Save the normalized text in the files instead of printing it
-  --keep-fields  Do not remove any field
-  --help         Show this message
+  --check         List the problems instead, and fail if there are errors or a file is not normalized
+  --write         Save the normalized text in the files instead of printing it
+  --find-missing  Search the web for the required fields that are missing and add them. For each
+                  incomplete entry, sends the DOI or, without one, the title and authors to doi.org
+                  (which forwards the DOI to the agency that registered it), Crossref and OpenAlex,
+                  in this order, until it is complete. Cannot be used with --check
+  --keep-fields   Do not remove any field
+  --help          Show this message
 `;
 function parse(args) {
 	const { values, positionals } = parseArgs({
@@ -15890,6 +16258,7 @@ function parse(args) {
 		options: {
 			check: { type: "boolean" },
 			write: { type: "boolean" },
+			"find-missing": { type: "boolean" },
 			"keep-fields": { type: "boolean" },
 			help: { type: "boolean" }
 		}
@@ -15899,11 +16268,33 @@ function parse(args) {
 		files: []
 	};
 	if (values.check && values.write) throw new Error("Use either --check or --write");
+	if (values.check && values["find-missing"]) throw new Error("--find-missing cannot be used with --check");
 	if (!positionals.length) throw new Error("No file given");
 	return {
 		...values,
 		files: positionals
 	};
+}
+const read = (file) => new TextDecoder("utf-8", { fatal: true }).decode(readFileSync(file)).replace(/\r\n?/g, "\n");
+/** Searches the web for the missing fields of all files and returns the answers by address */
+async function search(files, { entries }) {
+	const works = /* @__PURE__ */ new Map();
+	const incomplete = files.flatMap((file) => {
+		try {
+			return lookupEntries(generateAST(read(file)), entries, works).filter((e) => e.missingBefore && e.urls.length);
+		} catch {
+			return [];
+		}
+	});
+	let shown;
+	const { signal } = new AbortController();
+	const failed = await searchWorks(incomplete, works, signal, ({ entry }, index) => {
+		if (index === shown) return;
+		shown = index;
+		console.error(`Searching ${index + 1} of ${incomplete.length}: ${entry.key || "(no key)"}`);
+	});
+	if (failed.length) console.error(`No answer from ${failed.join(", ")}`);
+	return works;
 }
 /** Lists the problems of the file and tells whether it has no errors and is normalized */
 function check(file, text, normalized, { normalizer: { clearEntries }, entries }) {
@@ -15916,7 +16307,7 @@ function check(file, text, normalized, { normalizer: { clearEntries }, entries }
 	return text === normalized && !problems.some((p) => p.severity === "error");
 }
 /** Runs the command and returns its exit code */
-function main(args) {
+async function main(args) {
 	let options;
 	try {
 		options = parse(args);
@@ -15932,11 +16323,17 @@ function main(args) {
 			clearEntries: !options["keep-fields"]
 		}
 	};
+	const works = options["find-missing"] && await search(options.files, config);
 	let exitCode = 0;
 	const printed = [];
 	for (const file of options.files) try {
-		const text = new TextDecoder("utf-8", { fatal: true }).decode(readFileSync(file)).replace(/\r\n?/g, "\n");
-		const normalized = normalize(generateAST(text), config);
+		const text = read(file);
+		const ast = generateAST(text);
+		if (works) {
+			const { summary } = addFoundFields(lookupEntries(ast, config.entries, works), works);
+			for (const line of summary) console.error(`${file}: ${line}`);
+		}
+		const normalized = normalize(ast, config);
 		if (options.check) {
 			if (!check(file, text, normalized, config)) exitCode = 1;
 		} else if (!options.write) printed.push(normalized);
@@ -15950,5 +16347,5 @@ function main(args) {
 	return exitCode;
 }
 // cli/index.ts
-process.exitCode = main(process.argv.slice(2));
+process.exitCode = await main(process.argv.slice(2));
 export {};
