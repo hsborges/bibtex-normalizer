@@ -28,6 +28,12 @@ export const writeDashes = (pages: string) => pages.replace(/(?:(?<!\s)\s+)?[-â€
 /** Writes the ranges with "--", unless the dashes may be part of the page numbers, as in A-1 */
 export const formatPages = (pages: string) => (PAGE_LIST.test(pages) ? writeDashes(pages) : pages);
 
+/** Removes the "Proceedings of the" that starts the name of an event, which may be in braces */
+export const formatBooktitle = (booktitle: string) =>
+  booktitle.replace(/^(?:\{*proceedings\s+of\s+the\s+)+(?=[^\s}])/i, (prefix) =>
+    prefix.replace(/[^{]/g, '')
+  );
+
 /** Removes the address or the "doi:" before a DOI */
 export const formatDoi = (doi: string) =>
   doi.replace(

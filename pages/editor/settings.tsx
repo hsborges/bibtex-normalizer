@@ -487,7 +487,7 @@ const NormalizerSettings = styled(
               <tr>
                 <td>
                   <label htmlFor="format-author">
-                    Format &quot;author&quot; and &quot;editor&quot; fields
+                    Format &quot;author&quot;, &quot;editor&quot; and &quot;booktitle&quot; fields
                   </label>
                 </td>
                 <td>

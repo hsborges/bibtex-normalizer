@@ -19,7 +19,7 @@ import {
   StringNode,
   TextNode,
 } from './parser';
-import { formatDoi, formatPages, monthMacro } from './values';
+import { formatBooktitle, formatDoi, formatPages, monthMacro } from './values';
 
 function padEndBibtexField(field: string): string {
   return field.padEnd(12, ' ');
@@ -132,6 +132,10 @@ export default function normalize(node: Node, config?: BibtexNormalizerConfig): 
 
     if (['author', 'editor'].includes(fieldName) && config?.normalizer.autoFormatFields) {
       fieldValue = formatNames(fieldValue);
+    }
+
+    if (fieldName === 'booktitle' && config?.normalizer.autoFormatFields) {
+      fieldValue = formatBooktitle(fieldValue);
     }
 
     if (fieldName === 'pages') fieldValue = formatPages(fieldValue);

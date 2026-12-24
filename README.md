@@ -47,6 +47,7 @@ After:
 - **Missing fields from the web** (only when you ask): searches [doi.org](https://www.doi.org), [Crossref](https://www.crossref.org) and [OpenAlex](https://openalex.org) for the required fields that an entry does not have.
 - **Consistent formatting**: aligns and sorts fields, puts entry and field names in lowercase and replaces quotes with braces.
 - **Author and editor names**: rewrites them as `Last, First`.
+- **Event names**: removes the `Proceedings of the` that starts a `booktitle`. You can turn it off in **Settings**, together with the formatting of author and editor names.
 - **Proper names in titles**: wraps names such as `GitHub` in braces, so that BibTeX styles keep their capitalization. You choose the list of names.
 - **Field cleanup**: removes the fields that are not required for the entry type, such as `abstract`, `keywords` and `file`, but keeps useful ones such as `doi`, `eprint` and the `number` of an article. You can turn it off in **Settings**.
 - **Custom rules**: sets the required fields and the validation patterns of each entry type.
