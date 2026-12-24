@@ -53,7 +53,7 @@ export default function normalize(node: Node, config?: BibtexNormalizerConfig): 
     const [, row] = node.raw.trim().match(/^@\w+[{"](.*)[}"]$/i);
     return ` ${row.trim()} `;
   } else if (node instanceof EntryNode) {
-    return `${node.key},\n  ${node.fields
+    return `${node.key ?? ''},\n  ${node.fields
       .sort((a, b) => fieldSorter(node.parent.command as BibtexEntryType, a.name, b.name))
       .filter((field) => {
         if (!config?.normalizer.clearEntries) return true;

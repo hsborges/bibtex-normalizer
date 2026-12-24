@@ -142,6 +142,12 @@ test.each([
   expect(value(field)).toBe(expected);
 });
 
+test('a missing key is left empty', () => {
+  const output = run('@article{note={n}}');
+  expect(output).toBe('@article {,\n  note         = { n }\n}');
+  expect(run(output)).toBe(output);
+});
+
 test('unknown entries keep the field order', () => {
   expect(run('@online{k, year=2020, author={a}}')).toBe(
     '@online {k,\n  year         = 2020,\n  author       = { a }\n}'
@@ -170,10 +176,6 @@ describe('concatenation', () => {
 });
 
 describe('current behaviour that looks wrong', () => {
-  test('missing key is printed as "undefined"', () => {
-    expect(run('@misc{note={n}}')).toBe('@misc {undefined,\n  note         = { n }\n}');
-  });
-
   test.each([
     ['multi-line comment', '@comment{a\nb}', TypeError],
     ['parenthesised string', '@string(a = "x")', TypeError],
