@@ -54,7 +54,7 @@ describe('diagnostics', () => {
       '@online{k, title={t}}',
       [['UNKNOWN_ENTRY', 'error', '@online', 0]],
     ],
-    ['UNKNOWN_FIELD', `@misc{k, ${MISC}, doi={d}}`, [['UNKNOWN_FIELD', 'error', 'doi', 43]]],
+    ['UNKNOWN_FIELD', `@misc{k, ${MISC}, foo={d}}`, [['UNKNOWN_FIELD', 'error', 'foo', 43]]],
     ['NOT_REQUIRED', `@misc{k, ${MISC}, note={n}}`, [['NOT_REQUIRED', 'info', 'note', 43]]],
     [
       'VALIDATION_ERROR',
@@ -68,7 +68,7 @@ describe('diagnostics', () => {
 
   test('messages and actions', () => {
     const [missing, unknown] = lint(
-      generateAST('@misc{k, author={a}, year=2020, doi={d}}'),
+      generateAST('@misc{k, author={a}, year=2020, foo={d}}'),
       DEFAULT.entries
     );
     expect(missing.message).toBe('Entry missing required field(s) "title"');
@@ -76,6 +76,21 @@ describe('diagnostics', () => {
     expect(unknown.message).toBe('Unknown bibtex field');
     expect(unknown.actions.map((a) => a.name)).toEqual(['remove']);
   });
+});
+
+test.each([
+  'abstract',
+  'archiveprefix',
+  'doi',
+  'eprint',
+  'isbn',
+  'issn',
+  'keywords',
+  'primaryclass',
+  'url',
+  'urldate',
+])('%s is a known field', (field) => {
+  expect(run(`@misc{k, ${MISC}, ${field}={x}}`)).toEqual([['NOT_REQUIRED', 'info', field, 43]]);
 });
 
 describe('remove action', () => {
