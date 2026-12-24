@@ -2,6 +2,18 @@
 
 All notable changes to this project will be documented in this file. See [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) for commit guidelines.
 
+## [3.6.0](https://github.com/hsborges/bibtex-normalizer/compare/v3.5.0...v3.6.0) (2026-12-24)
+
+### Features
+
+* find missing fields from the command line ([bacc15c](https://github.com/hsborges/bibtex-normalizer/commit/bacc15c46a457df02088cb6615d7caaa1d6a00f5))
+* remove "Proceedings of the" from booktitle ([f94cd35](https://github.com/hsborges/bibtex-normalizer/commit/f94cd351382b47b10c11ebbf1f626eb828aee9e9))
+
+### Bug Fixes
+
+* count only searchable entries in the command line progress ([3530f4f](https://github.com/hsborges/bibtex-normalizer/commit/3530f4fddc9584622e355bbab97ae079c897805a))
+* remove repeated "Proceedings of the" with braces in one run ([2eda489](https://github.com/hsborges/bibtex-normalizer/commit/2eda489a21a27de3a7c568c1282e13cfb2d4407d))
+
 ## [3.5.0](https://github.com/hsborges/bibtex-normalizer/compare/v3.4.0...v3.5.0) (2026-12-24)
 
 ### Features
