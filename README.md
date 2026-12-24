@@ -44,7 +44,7 @@ After:
 ## Features
 
 - **Linting as you type**: reports missing required fields, unknown entry types and fields, duplicated keys and fields, and invalid values.
-- **Missing fields from the web** (only when you ask): searches [Crossref](https://www.crossref.org) for the required fields that an entry does not have.
+- **Missing fields from the web** (only when you ask): searches [doi.org](https://www.doi.org), [Crossref](https://www.crossref.org) and [OpenAlex](https://openalex.org) for the required fields that an entry does not have.
 - **Consistent formatting**: aligns and sorts fields, puts entry and field names in lowercase and replaces quotes with braces.
 - **Author and editor names**: rewrites them as `Last, First`.
 - **Proper names in titles**: wraps names such as `GitHub` in braces, so that BibTeX styles keep their capitalization. You choose the list of names.
@@ -55,7 +55,7 @@ After:
 
 1. Open the [app](https://hsborges.github.io/bibtex-normalizer) and choose or drop a `.bib` file, or paste your references into the [editor](https://hsborges.github.io/bibtex-normalizer/editor).
 2. Review the problems marked in the editor. Hover over a mark to see its description, or click the issue counts to list them all.
-3. Click **Normalize**. If required fields are missing, click **Find missing** to search Crossref for them, and check the values it adds.
+3. Click **Normalize**. If required fields are missing, click **Find missing** to search the web for them, and check the values it adds.
 4. Fix what is left by hand.
 5. **Copy** the result or **Download** it as a `.bib` file, named after the file you opened (`refs.bib` becomes `refs-normalized.bib`).
 
@@ -98,7 +98,13 @@ The download is always the latest version. To keep the results of a CI job stabl
 
 ## Privacy
 
-Files are processed in your browser and are never uploaded. The one exception is **Find missing**: for each entry with missing required fields, it sends the DOI or, without one, the title and authors to [Crossref](https://www.crossref.org). It runs only when you click it, and asks for your permission the first time. Without a DOI, it does not search arXiv preprints, entry types such as `@misc`, or entries without a title and at least an author or a year.
+Files are processed in your browser and are never uploaded. The one exception is **Find missing**: for each entry with missing required fields, it sends the DOI or, without one, the title and authors to up to three services, one after the other, until the entry is complete:
+
+1. [doi.org](https://www.doi.org), only for entries with a DOI. It forwards the DOI to the agency that registered it, such as [DataCite](https://datacite.org).
+2. [Crossref](https://www.crossref.org).
+3. [OpenAlex](https://openalex.org), except for arXiv preprints.
+
+It runs only when you click it, and asks for your permission the first time. Without a DOI, it does not search arXiv preprints, entry types such as `@misc`, or entries without a title and at least an author or a year.
 
 The site uses Google Analytics to record page views and actions, such as a click on Normalize, along with counts and text lengths. It never receives the content of your references.
 

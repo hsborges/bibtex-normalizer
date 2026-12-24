@@ -8,12 +8,14 @@ import type { EntryNode } from './bibtex/parser';
 import { DOI, MONTHS, writeDashes } from './bibtex/values';
 import { similarity } from './entry-cache';
 
-const API = 'https://api.crossref.org/works';
+const DOI_ORG = 'https://doi.org';
+const CROSSREF = 'https://api.crossref.org/works';
+const OPENALEX = 'https://api.openalex.org/works';
 
 type Person = { given?: string; family?: string; suffix?: string; name?: string };
 type PartialDate = { 'date-parts'?: number[][] };
 
-/** The part of a Crossref record that is used here */
+/** The part of a Crossref record that is used here. The other sources are converted to it. */
 export type Work = {
   type?: string;
   title?: string[];
@@ -31,6 +33,34 @@ export type Work = {
   institution?: { name?: string }[];
   published?: PartialDate;
   'published-print'?: PartialDate;
+  /** What OpenAlex tells that is good enough to compare, but not to write in the entry */
+  match?: { doi?: string; year?: number; firstAuthor?: string };
+};
+
+type CslPerson = Partial<Record<keyof Person | 'literal', unknown>>;
+
+/** A record of doi.org, in CSL JSON. Each agency fills it in its own way. */
+type CslRecord = Record<string, unknown> & {
+  author?: CslPerson[];
+  editor?: CslPerson[];
+  institution?: { name?: unknown }[];
+  published?: PartialDate;
+  'published-print'?: PartialDate;
+  issued?: PartialDate;
+};
+
+type OpenAlexWork = {
+  doi?: unknown;
+  display_name?: unknown;
+  publication_year?: number;
+  authorships?: { author?: { display_name?: unknown } }[];
+  biblio?: Partial<Record<'volume' | 'issue' | 'first_page' | 'last_page', unknown>>;
+  primary_location?: {
+    doi?: unknown;
+    raw_type?: unknown;
+    raw_source_name?: unknown;
+    source?: { display_name?: unknown; type?: string };
+  };
 };
 
 const PARTS = ['proceedings-article', 'book-chapter'];
@@ -76,13 +106,16 @@ function doiOf(entry: EntryNode): string | undefined {
   return source.replace(/[\\{}]/g, '').match(DOI)?.[0];
 }
 
-/** Address that searches the entry on Crossref, or undefined when it has too little to go by */
-export function lookupUrl(
-  entry: EntryNode,
-  resolveField: FieldResolver = fieldValue
-): string | undefined {
+/** Addresses that search the entry, in order, or none when it has too little to go by */
+export function lookupUrls(entry: EntryNode, resolveField: FieldResolver = fieldValue): string[] {
+  const select = 'select=doi,display_name,publication_year,authorships,biblio,primary_location';
   const doi = doiOf(entry);
-  if (doi) return `${API}/${encodeURIComponent(doi)}`;
+  if (doi) {
+    const id = encodeURIComponent(doi);
+    const urls = [`${DOI_ORG}/${id}`, `${CROSSREF}/${id}`];
+    // OpenAlex merges preprints from arXiv with the later version, with another volume and pages.
+    return /^10\.48550\//.test(doi) ? urls : [...urls, `${OPENALEX}/doi:${id}?${select}`];
+  }
 
   const [title, ...archive] = [
     'title',
@@ -94,24 +127,110 @@ export function lookupUrl(
   // Formatted, so that normalizing the entry does not change the address.
   const author = plain(formatNames(fieldValue(entry, 'author') ?? ''));
   // A title alone is not enough to tell works apart.
-  if (!title || !(author || resolveField(entry, 'year'))) return undefined;
-  if (!WORK_TYPES[entry.parent.command.trim().toLowerCase()]) return undefined;
-  // Crossref has no preprints from arXiv, only the later version, with another volume and pages.
-  if (archive.some((name) => /\barxiv\b|^corr$/i.test(name))) return undefined;
+  if (!title || !(author || resolveField(entry, 'year'))) return [];
+  if (!WORK_TYPES[entry.parent.command.trim().toLowerCase()]) return [];
+  // Crossref has no preprints from arXiv, only the later version, and OpenAlex merges both.
+  if (archive.some((name) => /\barxiv\b|^corr$/i.test(name))) return [];
 
   const query = `${title} ${author.slice(0, 100)}`.trim();
-  return `${API}?${new URLSearchParams({ 'query.bibliographic': query, rows: '5' })}`;
+  // Only words, as punctuation is part of the syntax of the filter.
+  const filter = `title.search:${wordsOf(title).join(' ')}`;
+  return [
+    `${CROSSREF}?${new URLSearchParams({ 'query.bibliographic': query, rows: '5' })}`,
+    `${OPENALEX}?${new URLSearchParams({ filter, 'per-page': '5' })}&${select}`,
+  ];
+}
+
+/** Name of the source that an address belongs to */
+export const sourceOf = (url: string) =>
+  url.startsWith(DOI_ORG) ? 'doi.org' : url.startsWith(CROSSREF) ? 'Crossref' : 'OpenAlex';
+
+/** Text of a value, or of the first one in a list, that may also be a number or null */
+function textOf(value: unknown): string | undefined {
+  const first = Array.isArray(value) ? value[0] : value;
+  return typeof first === 'number' ? `${first}` : (typeof first === 'string' && first) || undefined;
+}
+
+/** List of a text, as in the records of Crossref */
+const listOf = (value: unknown) => [textOf(value)].filter((text) => text !== undefined);
+
+function fromCsl(record: CslRecord): Work {
+  const toPeople = (people: CslPerson[]) =>
+    people?.map((person) => ({
+      family: textOf(person?.family),
+      given: textOf(person?.given),
+      suffix: textOf(person?.suffix),
+      name: textOf(person?.literal) ?? textOf(person?.name),
+    }));
+  const isArticle = ['journal-article', 'article-journal'].includes(textOf(record.type));
+  return {
+    type: isArticle ? 'journal-article' : textOf(record.type),
+    title: listOf(record.title),
+    subtitle: listOf(record.subtitle),
+    author: toPeople(record.author),
+    editor: toPeople(record.editor),
+    // For parts of books, the only container may be the series or the book.
+    'container-title': isArticle ? listOf(record['container-title']) : [],
+    volume: textOf(record.volume),
+    issue: textOf(record.issue),
+    page: textOf(record.page),
+    'article-number': textOf(record['article-number']),
+    'edition-number': textOf(record['edition-number']),
+    publisher: textOf(record.publisher),
+    'publisher-location': textOf(record['publisher-location']),
+    institution: [{ name: textOf(record.institution?.[0]?.name) }],
+    published: record['published-print'] ?? record.published ?? record.issued,
+  };
+}
+
+function fromOpenAlex(record: OpenAlexWork): Work {
+  const { primary_location: location } = record;
+  const source = location?.source;
+  const rawType = textOf(location?.raw_type);
+  // The copy in a repository may come with the volume and pages of another version.
+  const biblio = source?.type === 'repository' ? undefined : record.biblio;
+  const type = Object.values(WORK_TYPES).flat().includes(rawType)
+    ? rawType
+    : { journal: 'journal-article', conference: 'proceedings-article' }[source?.type];
+  // The name of a conference is not the title of its proceedings, which only the raw name may have.
+  const container =
+    type === 'journal-article'
+      ? source?.type === 'journal' && source.display_name
+      : source?.type === 'conference' && location.raw_source_name;
+  const [first, last] = [textOf(biblio?.first_page), textOf(biblio?.last_page)];
+  const [doi, mainDoi] = [textOf(record.doi), textOf(location?.doi)];
+  const year = record.publication_year ?? undefined;
+  return {
+    type,
+    title: listOf(record.display_name),
+    'container-title': listOf(container),
+    volume: textOf(biblio?.volume),
+    issue: textOf(biblio?.issue),
+    // Article numbers come as a range of one page.
+    page: first && last && (first !== last || first === '1') ? `${first}-${last}` : first,
+    // With another DOI, versions were merged and the year may be the one of the preprint.
+    published: year && doi === mainDoi ? { 'date-parts': [[year]] } : undefined,
+    match: {
+      doi: mainDoi?.replace('https://doi.org/', '').toLowerCase(),
+      year,
+      firstAuthor: textOf(record.authorships?.[0]?.author?.display_name),
+    },
+  };
 }
 
 export async function fetchWorks(url: string, signal: AbortSignal): Promise<Work[]> {
+  const source = sourceOf(url);
   const response = await fetch(url, {
+    headers: source === 'doi.org' ? { Accept: 'application/vnd.citationstyles.csl+json' } : {},
     signal: AbortSignal.any([signal, AbortSignal.timeout(30_000)]),
   });
-  // A malformed DOI, or one from another agency, such as DataCite.
+  // A malformed DOI, or one that the source does not have.
   if (response.status === 400 || response.status === 404) return [];
-  if (!response.ok) throw new Error(`Crossref answered ${response.status}`);
-  const { message } = await response.json();
-  return message.items ?? [message];
+  if (!response.ok) throw new Error(`${source} answered ${response.status}`);
+  const body = await response.json();
+  if (source === 'doi.org') return [fromCsl(body)];
+  if (source === 'OpenAlex') return (body.results ?? [body]).map(fromOpenAlex);
+  return body.message.items ?? [body.message];
 }
 
 const yearOf = (work: Work) =>
@@ -136,10 +255,16 @@ function isSameWork(entry: EntryNode, work: Work, resolveField: FieldResolver): 
 
   // The online and the print versions may be a year apart.
   const year = Number(resolveField(entry, 'year'));
-  if (year && !(Math.abs(year - yearOf(work)) <= 1)) return false;
+  if (year && !(Math.abs(year - (work.match?.year ?? yearOf(work))) <= 1)) return false;
 
   // By word, as "Silva Borges" may be written as "Borges, Hudson Silva", and "Li" is not "Williams".
   const authors = wordsOf(fieldValue(entry, 'author'));
+  if (authors.length && work.match) {
+    // The name is not split, so look for the family name of the entry in it.
+    const family = wordsOf(formatNames(fieldValue(entry, 'author')).split(/,| and /)[0]);
+    const name = wordsOf(work.match.firstAuthor);
+    return family.length > 0 && family.every((word) => name.includes(word));
+  }
   const first = wordsOf(withoutHtml(work.author?.[0]?.family ?? work.author?.[0]?.name));
   return !authors.length || (first.length > 0 && first.every((word) => authors.includes(word)));
 }
@@ -213,8 +338,66 @@ export function findFields(
   works: Work[],
   resolveField: FieldResolver = fieldValue
 ): Record<string, string> | undefined {
-  const work = doiOf(entry)
-    ? works[0]
-    : works.find((candidate) => isSameWork(entry, candidate, resolveField));
+  const doi = doiOf(entry)?.toLowerCase();
+  const work = works.find((candidate) =>
+    doi
+      ? // OpenAlex finds a preprint by its DOI, but answers with the version published later.
+        !candidate.match || candidate.match.doi === doi
+      : isSameWork(entry, candidate, resolveField)
+  );
   return work && toFields(work);
+}
+
+/** Fields in the answers so far, where the first sources win, or undefined if none has the entry */
+export function findAllFields(
+  entry: EntryNode,
+  urls: string[],
+  works: Map<string, Work[]>,
+  resolveField?: FieldResolver
+): Record<string, string> | undefined {
+  const found = urls.flatMap((url) => {
+    try {
+      return findFields(entry, works.get(url) ?? [], resolveField) ?? [];
+    } catch (error) {
+      // One bad record must not lose the fields of the others.
+      console.error(error);
+      return [];
+    }
+  });
+  return found.length ? Object.assign({}, ...found.reverse()) : undefined;
+}
+
+/**
+ * Searches each item, one address at a time, until no field is missing. Adds the answers to the
+ * works and returns the names of the sources that failed.
+ */
+export async function searchWorks<T extends { urls: string[]; notFound: () => unknown[] }>(
+  items: T[],
+  works: Map<string, Work[]>,
+  signal: AbortSignal,
+  onProgress: (item: T, index: number) => void
+): Promise<string[]> {
+  const tried = new Set<string>();
+  const failures: string[] = [];
+  // Refusals may be brief, but do not insist on a source that is down or has a quota.
+  const isDown = (source: string) => failures.filter((name) => name === source).length >= 3;
+
+  for (const [index, item] of items.entries()) {
+    for (const url of item.urls) {
+      if (!item.notFound().length) break;
+      if (works.has(url) || tried.has(url) || isDown(sourceOf(url))) continue;
+      onProgress(item, index);
+      // Crossref, where doi.org also leads, allows one search per second, one request at a time.
+      if (tried.size) await new Promise((resolve) => setTimeout(resolve, 1000));
+      if (signal.aborted) return [];
+      tried.add(url);
+      try {
+        works.set(url, await fetchWorks(url, signal));
+      } catch {
+        if (signal.aborted) return [];
+        failures.push(sourceOf(url));
+      }
+    }
+  }
+  return [...new Set(failures)];
 }

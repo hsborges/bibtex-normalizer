@@ -26,7 +26,7 @@ Data flow, wired together in `pages/editor/index.tsx`:
 2. `lint(ast, config.entries)` in `lib/bibtex/linter.ts` returns CodeMirror diagnostics. It runs as the editor's linter extension.
 3. The Normalize button restores missing or empty required fields from the entry cache (`lib/entry-cache.ts`), then `normalize(ast, config)` in `lib/bibtex/normalizer.ts` returns the new text, which replaces the editor content. Author names and preserved names are handled in `lib/bibtex/names.ts`.
 
-The Find missing button does the same with the fields that `lib/web-lookup.ts` finds on Crossref for the entries that are still incomplete, one request at a time to respect its rate limit.
+The Find missing button does the same with the fields that `lib/web-lookup.ts` finds for the entries that are still incomplete. It searches doi.org (only with a DOI), Crossref and OpenAlex, in this order, and stops as soon as the entry is complete. A source that fails does not stop the others. Requests go one at a time, with a pause, to respect the rate limit of Crossref.
 
 `cli/main.ts` runs the same steps on files, always with `DEFAULT`, except that `--keep-fields` turns `clearEntries` off, and without the entry cache or the web lookup. `cli/index.ts` is only the entry point of the bundle. Code that the CLI imports must not depend on React or the DOM.
 
@@ -69,7 +69,7 @@ Development follows [GitHub flow](https://docs.github.com/en/get-started/using-g
 ## Pitfalls
 
 - Everything runs client-side. The static export allows no API routes, middleware or other server code at request time.
-- User bibliography content must not leave the browser, with one exception: Find missing sends the DOI, or the title and authors, of incomplete entries to Crossref, only on click and after the user accepts it. Do not add other exceptions or run it automatically. Analytics events (`lib/gtag.ts`) carry only fixed labels, counts and lengths; keep it that way.
+- User bibliography content must not leave the browser, with one exception: Find missing sends the DOI, or the title and authors, of incomplete entries to doi.org (which forwards the DOI to its registration agency), Crossref and OpenAlex, only on click and after the user accepts it. Do not add other exceptions, run it automatically or send an email or API key to the sources. If the sources change, change the consent text and its key, `LOOKUP_ACCEPTED_KEY`, too. Analytics events (`lib/gtag.ts`) carry only fixed labels, counts and lengths; keep it that way.
 - The base path is `/bibtex-normalizer` in production and empty in dev. Next adds it to its own links and routes, but plain `src` and `href` values need the `basePath` prefix, as in `pages/about.tsx`. A missing prefix only shows up in the production build.
 - `next.config.js` is imported by `pages/_app.tsx` and `pages/about.tsx`, so it is bundled for the browser. Keep Node-only code and secrets out of it.
 - `pages/editor/settings.tsx` is a component, not a page. Its `getStaticProps` returns `notFound` so that no route is exported; keep that function.
