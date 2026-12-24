@@ -28,7 +28,7 @@ Data flow, wired together in `pages/editor/index.tsx`:
 
 The Find missing button does the same with the fields that `lib/web-lookup.ts` finds on Crossref for the entries that are still incomplete, one request at a time to respect its rate limit.
 
-`cli/main.ts` runs the same steps on files, always with `DEFAULT` and without the entry cache or the web lookup. `cli/index.ts` is only the entry point of the bundle. Code that the CLI imports must not depend on React or the DOM.
+`cli/main.ts` runs the same steps on files, always with `DEFAULT`, except that `--keep-fields` turns `clearEntries` off, and without the entry cache or the web lookup. `cli/index.ts` is only the entry point of the bundle. Code that the CLI imports must not depend on React or the DOM.
 
 `npx github:hsborges/bibtex-normalizer` builds the bundle through `prepare` and installs only the `files` of `package.json`. Every package is a dev dependency, because the site and the CLI are both bundled: anything in `dependencies` would be installed by each `npx` user.
 

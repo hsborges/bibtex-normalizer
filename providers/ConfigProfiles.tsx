@@ -6,7 +6,7 @@ import type { BibtexNormalizerConfig } from './ConfigProvider';
 export const MINIMAL: BibtexNormalizerConfig = {
   normalizer: {
     useBraces: true,
-    clearEntries: false,
+    clearEntries: true,
     autoFormatFields: true,
     preserveNames: {
       enabled: true,

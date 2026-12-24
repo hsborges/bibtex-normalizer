@@ -5,10 +5,11 @@ import type { BibtexNormalizerConfig } from '../../providers/ConfigProvider';
 import normalize from './normalizer';
 import { generateAST } from './parser';
 
+// Without the cleanup, so that the tests can use any field.
 const run = (input: string, options: Partial<BibtexNormalizerConfig['normalizer']> = {}) =>
   normalize(generateAST(input), {
     ...DEFAULT,
-    normalizer: { ...DEFAULT.normalizer, ...options },
+    normalizer: { ...DEFAULT.normalizer, clearEntries: false, ...options },
   });
 
 /** Normalized value of a single field */
@@ -40,8 +41,15 @@ const NORMALIZED_ARTICLE = `@article {Smith2020,
 }`;
 
 describe('full output', () => {
-  test('article with the DEFAULT config', () => {
+  test('article with every field', () => {
     expect(run(ARTICLE)).toBe(NORMALIZED_ARTICLE);
+  });
+
+  test('the DEFAULT config removes unnecessary fields', () => {
+    const input = ARTICLE.replace('Title', 'abstract={a}, keywords={k}, file={f}, Title');
+    expect(normalize(generateAST(input), DEFAULT)).toBe(
+      NORMALIZED_ARTICLE.replace('  month        = jan,\n', '')
+    );
   });
 
   test('without config only layout, order, case and literal fields change', () => {
@@ -120,6 +128,19 @@ describe('options', () => {
   test('clearEntries keeps crossref', () => {
     expect(run('@misc{k, crossref={c}, note={n}}', { clearEntries: true })).toBe(
       '@misc {k,\n  crossref     = { c }\n}'
+    );
+  });
+
+  test('clearEntries keeps the archive of an eprint', () => {
+    const input = '@article{k, eprint={1706.03762}, archivePrefix={arXiv}, primaryClass={cs.CL}}';
+    expect(run(input, { clearEntries: true })).toBe(
+      '@article {k,\n  eprint       = { 1706.03762 },\n  archiveprefix = { arXiv },\n  primaryclass = { cs.CL }\n}'
+    );
+  });
+
+  test.each(['book', 'proceedings'])('clearEntries keeps the booktitle of a @%s', (type) => {
+    expect(run(`@${type}{k, booktitle={b}, note={n}}`, { clearEntries: true })).toBe(
+      `@${type} {k,\n  booktitle    = { b }\n}`
     );
   });
 

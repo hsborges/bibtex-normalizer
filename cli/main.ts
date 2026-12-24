@@ -6,14 +6,17 @@ import normalize from '../lib/bibtex/normalizer';
 import { BibTeXSyntaxError, generateAST } from '../lib/bibtex/parser';
 import { syntaxErrorCause } from '../lib/syntax-error';
 import { DEFAULT } from '../providers/ConfigProfiles';
+import type { BibtexNormalizerConfig } from '../providers/ConfigProvider';
 
-const USAGE = `Usage: bibtex-normalizer [--check | --write] <file.bib>...
+const USAGE = `Usage: bibtex-normalizer [--check | --write] [--keep-fields] <file.bib>...
 
-Prints the normalized files, using the default rules of the app.
+Prints the normalized files, using the default rules of the app. Fields that are not needed, such as
+abstract, note and month, are removed.
 
-  --check  List the problems instead, and fail if there are errors or a file is not normalized
-  --write  Save the normalized text in the files instead of printing it
-  --help   Show this message
+  --check        List the problems instead, and fail if there are errors or a file is not normalized
+  --write        Save the normalized text in the files instead of printing it
+  --keep-fields  Do not remove any field
+  --help         Show this message
 `;
 
 function parse(args: string[]) {
@@ -23,6 +26,7 @@ function parse(args: string[]) {
     options: {
       check: { type: 'boolean' },
       write: { type: 'boolean' },
+      'keep-fields': { type: 'boolean' },
       help: { type: 'boolean' },
     },
   });
@@ -33,13 +37,24 @@ function parse(args: string[]) {
 }
 
 /** Lists the problems of the file and tells whether it has no errors and is normalized */
-function check(file: string, text: string, normalized: string): boolean {
-  const problems = lint(generateAST(text), DEFAULT.entries).filter((p) => p.severity !== 'info');
+function check(
+  file: string,
+  text: string,
+  normalized: string,
+  { normalizer: { clearEntries }, entries }: BibtexNormalizerConfig
+): boolean {
+  // The infos are the fields to remove, which explain why a file is not normalized.
+  const problems = lint(generateAST(text), entries).filter(
+    (p) => clearEntries || p.severity !== 'info'
+  );
   for (const { from, severity, message } of problems) {
     const before = text.slice(0, from).split('\n');
     console.error(`${file}:${before.length}:${before.at(-1).length + 1}: ${severity}: ${message}`);
   }
-  if (text !== normalized) console.error(`${file}: error: not normalized, run with --write`);
+  if (text !== normalized)
+    console.error(
+      `${file}: error: not normalized, run with --write${clearEntries ? '' : ' --keep-fields'}`
+    );
   return text === normalized && !problems.some((p) => p.severity === 'error');
 }
 
@@ -55,6 +70,11 @@ export function main(args: string[]): number {
 
   if (options.help) process.stdout.write(USAGE);
 
+  const config: BibtexNormalizerConfig = {
+    ...DEFAULT,
+    normalizer: { ...DEFAULT.normalizer, clearEntries: !options['keep-fields'] },
+  };
+
   let exitCode = 0;
   const printed: string[] = [];
   for (const file of options.files) {
@@ -63,10 +83,10 @@ export function main(args: string[]): number {
       const text = new TextDecoder('utf-8', { fatal: true })
         .decode(readFileSync(file))
         .replace(/\r\n?/g, '\n');
-      const normalized = normalize(generateAST(text), DEFAULT);
+      const normalized = normalize(generateAST(text), config);
 
       if (options.check) {
-        if (!check(file, text, normalized)) exitCode = 1;
+        if (!check(file, text, normalized, config)) exitCode = 1;
       } else if (!options.write) printed.push(normalized);
       else if (text !== normalized) writeFileSync(file, normalized);
     } catch (error) {
