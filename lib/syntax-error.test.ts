@@ -21,15 +21,20 @@ test.each([
   ['@misc{k, a {x}}', 'missing "=" before "{"'],
   ['@misc{k, a={x}\n@misc{j}', 'missing "}" before "@"'],
   ['@misc{k, a={x},\n@misc{j}', 'missing "}" before "@misc"'],
+  ['@misc{k, a={x},\n% note\n@misc{j}', 'missing "}" before "@misc"'],
+  ['@misc(k, a={x}\n@misc(j)', 'missing ")" before "@"'],
+  ['@misc(k, a={x},\n@misc(j)', 'missing ")" before "@misc"'],
+  ['@misc{k, a={x}\n über={y}}', 'missing comma before "ü"'],
+  ['@misc{k, @a[1]={x}}', 'unexpected "["'],
   ['@misc{={x}}', 'unexpected "="'],
   ['@misc{k, {x}}', 'unexpected "{"'],
   ['@misc{k, a=={x}}', 'unexpected "="'],
   ['@misc{k, a={x} {y}}', 'unexpected "{"'],
   ['@misc{k, a="x}"}', 'unexpected "}"'],
 ])('the cause of the error in %j is %s', (input, cause) => {
-  expect(syntaxErrorMessage(syntaxError(input))).toMatch(
-    new RegExp(`^Syntax error at line \\d+, column \\d+: ${cause}$`)
-  );
+  expect(
+    syntaxErrorMessage(syntaxError(input)).replace(/^Syntax error at line \d+, column \d+: /, '')
+  ).toBe(cause);
 });
 
 describe('syntaxErrorDiagnostic', () => {

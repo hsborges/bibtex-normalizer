@@ -80,7 +80,9 @@ export class EntryNode {
   fields: FieldNode[];
   constructor(
     public init: number,
-    public parent: BlockNode
+    public parent: BlockNode,
+    /** Delimiter that matches the opening one */
+    public close: '}' | ')'
   ) {
     parent.block = this;
     this.fields = [];
@@ -242,7 +244,7 @@ export function generateAST(input: string): RootNode {
                 node = new CommentNode(i, node, raw, braces, parens);
                 break;
               default:
-                node = new EntryNode(i + 1, node);
+                node = new EntryNode(i + 1, node, char === '{' ? '}' : ')');
                 break;
             }
           }
