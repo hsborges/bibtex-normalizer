@@ -1,0 +1,22 @@
+name: Feature request
+description: A new rule, entry type, option or other improvement
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem would this solve?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What should the app do?
+      description: For a change in the output, show an entry before and after.
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Anything else?
+      description: Alternatives you tried, or links to the BibTeX or publisher rules behind the request.

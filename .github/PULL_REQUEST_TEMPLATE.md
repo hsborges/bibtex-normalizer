@@ -1,0 +1,16 @@
+<!-- The title follows Conventional Commits, such as "fix: accept keys with spaces". -->
+
+Closes #
+
+## What changed
+
+<!-- What is different for the user or the developer, and why. -->
+
+## Known limits
+
+<!-- What this does not cover, or "None". -->
+
+## Checks
+
+- [ ] `npm run lint`, `npm run typecheck`, `npm test` and `npm run build` pass
+- [ ] UI changes were checked in a browser (say which one, and what was not checked)
