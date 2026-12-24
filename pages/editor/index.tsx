@@ -8,7 +8,7 @@ import { type Diagnostic, linter, lintGutter, openLintPanel } from '@codemirror/
 import CodeMirror, { EditorView, type ReactCodeMirrorRef } from '@uiw/react-codemirror';
 import { countBy, isEqual } from 'lodash';
 import Head from 'next/head';
-import { type HTMLProps, useContext, useMemo, useRef, useState } from 'react';
+import { useContext, useMemo, useRef, useState } from 'react';
 import {
   IoBuildSharp,
   IoClose,
@@ -44,8 +44,6 @@ import Settings from './settings';
 const plural = (count: number, one: string, many = `${one}s`) =>
   `${count} ${count === 1 ? one : many}`;
 
-const SUMMARY_HEIGHT = '2.25em';
-
 const Grid = styled('div', {
   height: '100%',
   display: 'flex',
@@ -54,90 +52,59 @@ const Grid = styled('div', {
   width: 'calc(100% + 15px)',
 
   '@sm': { flexFlow: 'column' },
-  '@md': { paddingTop: '1em', paddingBottom: '2em' },
+  '@md': { paddingTop: '1em' },
 });
 
 const StyledCodeMirror = styled(CodeMirror, {
   // Out of the flow, so that long content scrolls inside instead of stretching the page.
   position: 'absolute',
-  inset: `0 0 ${SUMMARY_HEIGHT} 0`,
+  inset: 0,
   border: '1px solid $teal6',
 
   '& .cm-placeholder': { color: '$gray11' },
 });
 
-const CodeMirrorWraper = styled(
-  (
-    props: HTMLProps<HTMLDivElement> & {
-      error?: BibTeXSyntaxError;
-      infos?: number;
-      warnings?: number;
-      errors?: number;
-      onSummaryClick?: () => void;
-    }
-  ) => {
-    const { error, infos = 0, warnings = 0, errors = 0, onSummaryClick, ...divProps } = props;
-    return (
-      <div {...divProps} className={`${divProps.className} ${error ? 'has-syntax-error' : ''}`}>
-        {props.children}
-        <button
-          id="bn-editor-summary"
-          type="button"
-          title="Show the list of problems"
-          disabled={!error && !infos && !warnings && !errors}
-          onClick={onSummaryClick}
-        >
-          <span hidden={!error}>{error && syntaxErrorTitle(error)}</span>{' '}
-          <span hidden={!!error || !infos}>{plural(infos, 'info')}</span>{' '}
-          <span hidden={!!error || !warnings}>{plural(warnings, 'warning')}</span>{' '}
-          <span hidden={!!error || !errors}>{plural(errors, 'error')}</span>
-        </button>
-      </div>
-    );
+const CodeMirrorWraper = styled('div', {
+  flexGrow: 1,
+  position: 'relative',
+  border: '2px solid transparent',
+
+  variants: {
+    failed: { true: { borderColor: '$tomato8' } },
   },
-  {
-    flexGrow: 1,
-    position: 'relative',
-    border: '2px solid transparent',
+});
 
-    '&.has-syntax-error': {
-      border: '2px solid $tomato8',
-    },
+const Summary = styled('button', {
+  // Takes the width of the buttons above, so that a long text does not widen the column.
+  width: 0,
+  minWidth: '100%',
+  padding: '0.5em 0',
+  border: 'none',
+  backgroundColor: 'transparent',
+  font: 'inherit',
+  fontWeight: 'bolder',
 
-    '& > button': {
-      position: 'absolute',
-      bottom: 0,
-      left: 0,
-      width: '100%',
-      height: SUMMARY_HEIGHT,
-      border: 'none',
-      backgroundColor: 'transparent',
-      font: 'inherit',
-      fontWeight: 'bolder',
-      whiteSpace: 'nowrap',
-      overflow: 'hidden',
-      textOverflow: 'ellipsis',
+  '&:enabled': { cursor: 'pointer' },
+  '&:enabled:hover': { textDecoration: 'underline' },
+  '&:focus-visible': { outline: '2px solid $teal11', outlineOffset: -2 },
 
-      '&:enabled': { cursor: 'pointer' },
-      '&:enabled:hover': { textDecoration: 'underline' },
-      '&:focus-visible': { outline: '2px solid $teal11', outlineOffset: -2 },
+  '& > span:not([hidden])': { display: 'block' },
+  '& > span:nth-child(2)': { color: '$purple11' },
+  '& > span:nth-child(3)': { color: '$amber11' },
+  '& > span:nth-child(1), & > span:nth-child(4)': { color: '$tomato11' },
 
-      '& > span:nth-child(2)': {
-        color: '$purple11',
-      },
-      '& > span:nth-child(3)': {
-        color: '$amber11',
-      },
-      '& > span:nth-child(1), & > span:nth-child(4)': {
-        color: '$tomato11',
-      },
+  // One line between the editor and the buttons.
+  '@sm': {
+    order: -1,
+    height: '2.25em',
+    whiteSpace: 'nowrap',
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
 
-      '& > span + span': {
-        marginLeft: 10,
-      },
-    },
-  }
-);
+    '& > span:not([hidden])': { display: 'inline' },
+    '& > span + span': { marginLeft: 10 },
+  },
+});
 
 const ActionsMenu = styled('div', {
   display: 'flex',
@@ -145,14 +112,13 @@ const ActionsMenu = styled('div', {
   gap: 10,
 
   // Clear stands apart, so that it is not hit by mistake.
-  '& > :last-child': { marginTop: '1.5em' },
+  '& > #bn-editor-clear': { marginTop: '1.5em' },
 
   '@sm': {
-    marginTop: 15,
     gap: 6,
-    flexFlow: 'row',
+    flexFlow: 'row wrap',
 
-    '& > :last-child': { marginTop: 0, marginLeft: '1em' },
+    '& > #bn-editor-clear': { marginTop: 0, marginLeft: '1em' },
 
     justifyContent: 'center',
 
@@ -272,6 +238,7 @@ export default function SettingComponent() {
     warnings?: number;
     error?: BibTeXSyntaxError;
   }>({});
+  const { error, infos = 0, warnings = 0, errors = 0 } = resultsSummary;
 
   // The editor reconfigures itself whenever these or onChange change, so keep them stable.
   const extensions = useMemo(
@@ -404,11 +371,7 @@ export default function SettingComponent() {
           }}
         />
         <Grid>
-          <CodeMirrorWraper
-            {...resultsSummary}
-            id="bn-editor-codemirror"
-            onSummaryClick={() => openLintPanel(ref.current.view)}
-          >
+          <CodeMirrorWraper id="bn-editor-codemirror" failed={!!error}>
             <StyledCodeMirror
               ref={ref}
               height="100%"
@@ -610,6 +573,18 @@ export default function SettingComponent() {
             >
               <IoTrashBinOutline style={{ height: '1em', width: '1em' }} /> <span>Clear</span>
             </Button>
+            <Summary
+              id="bn-editor-summary"
+              type="button"
+              title="Show the list of problems"
+              disabled={!error && !infos && !warnings && !errors}
+              onClick={() => openLintPanel(ref.current.view)}
+            >
+              <span hidden={!error}>{error && syntaxErrorTitle(error)}</span>{' '}
+              <span hidden={!!error || !infos}>{plural(infos, 'info')}</span>{' '}
+              <span hidden={!!error || !warnings}>{plural(warnings, 'warning')}</span>{' '}
+              <span hidden={!!error || !errors}>{plural(errors, 'error')}</span>
+            </Summary>
           </ActionsMenu>
 
           <Toast.Root
