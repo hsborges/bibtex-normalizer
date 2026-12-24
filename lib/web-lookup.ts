@@ -1,12 +1,15 @@
 /**
  * @author Hudson Silva Borges
  */
-import { type FieldResolver, fieldValue } from './bibtex/crossref';
+import { compact } from 'lodash';
+
+import type { BibtexEntryConfig } from '../providers/ConfigProvider';
+import { createFieldResolver, type FieldResolver, fieldValue } from './bibtex/crossref';
 import type { BibtexEntryType, BibtexFieldType } from './bibtex/definitions';
 import { formatNames } from './bibtex/names';
-import type { EntryNode } from './bibtex/parser';
+import { BlockNode, EntryNode, type RootNode } from './bibtex/parser';
 import { DOI, MONTHS, writeDashes } from './bibtex/values';
-import { similarity } from './entry-cache';
+import { missingFields, restoreFields, similarity } from './entry-cache';
 
 const DOI_ORG = 'https://doi.org';
 const CROSSREF = 'https://api.crossref.org/works';
@@ -324,6 +327,9 @@ function toFields(work: Work): Partial<Record<BibtexFieldType, string>> {
   );
 }
 
+export const plural = (count: number, one: string, many = `${one}s`) =>
+  `${count} ${count === 1 ? one : many}`;
+
 /** Line with the first keys and the number of the others, or undefined without any */
 export function listEntries(label: string, entries: EntryNode[]): string | undefined {
   if (!entries.length) return undefined;
@@ -400,4 +406,83 @@ export async function searchWorks<T extends { urls: string[]; notFound: () => un
     }
   }
   return [...new Set(failures)];
+}
+
+/** Entries that the config normalizes, with what is needed to search for their missing fields */
+export function lookupEntries(
+  ast: RootNode,
+  config: BibtexEntryConfig[],
+  works: Map<string, Work[]>,
+  findCached: (entry: EntryNode) => Record<string, string> | undefined = () => undefined
+) {
+  const resolveField = createFieldResolver(ast);
+  return ast.children.flatMap((child) => {
+    const entry = child instanceof BlockNode && child.block;
+    if (!(entry instanceof EntryNode)) return [];
+    const rules = config.find((e) => e.entry === entry.parent.command.trim().toLowerCase());
+    if (!rules?.normalize) return [];
+    const { requiredFields } = rules;
+    const missing = () => missingFields(entry, requiredFields, resolveField);
+    const missingBefore = missing().length;
+    const cached = findCached(entry);
+    if (cached) restoreFields(entry, requiredFields, cached, resolveField);
+    const urls = lookupUrls(entry, resolveField);
+    const find = () => findAllFields(entry, urls, works, resolveField);
+    return {
+      entry,
+      urls,
+      missing,
+      find,
+      /** Missing fields that no answer has so far */
+      notFound: () => {
+        const fields = find() ?? {};
+        return missing().filter((names) => !names.some((name) => fields[name]));
+      },
+      /** Number of fields missing in the text, where the ones from the cache are not yet */
+      missingBefore,
+      restore: (fields: Record<string, string>) =>
+        restoreFields(entry, requiredFields, fields, resolveField),
+    };
+  });
+}
+
+/** Adds the fields in the answers to the entries, and tells how many and what is still missing */
+export function addFoundFields(
+  entries: ReturnType<typeof lookupEntries>,
+  works: Map<string, Work[]>
+): { added: number; summary: string[] } {
+  let added = 0;
+  let changed = 0;
+  const skipped: EntryNode[] = [];
+  const unmatched: EntryNode[] = [];
+  const partial: EntryNode[] = [];
+  const unfinished: EntryNode[] = [];
+  for (const { entry, urls, missing, missingBefore, find, restore } of entries) {
+    if (missing().length) {
+      const fields = find();
+      const answers = urls.filter((url) => works.has(url)).length;
+      if (fields) restore(fields);
+      if (!answers) skipped.push(entry);
+      else if (missing().length) {
+        if (answers < urls.length) unfinished.push(entry);
+        else (fields ? partial : unmatched).push(entry);
+      }
+    }
+    const count = missingBefore - missing().length;
+    added += count;
+    if (count) changed++;
+  }
+
+  return {
+    added,
+    summary: compact([
+      added
+        ? `${plural(added, 'field')} added to ${plural(changed, 'entry', 'entries')}`
+        : 'No fields added',
+      listEntries('Fields not found', partial),
+      listEntries('No match', unmatched),
+      listEntries('Not searched everywhere', unfinished),
+      listEntries('Not searched', skipped),
+    ]),
+  };
 }

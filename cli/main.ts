@@ -5,18 +5,23 @@ import lint from '../lib/bibtex/linter';
 import normalize from '../lib/bibtex/normalizer';
 import { BibTeXSyntaxError, generateAST } from '../lib/bibtex/parser';
 import { syntaxErrorCause } from '../lib/syntax-error';
+import { addFoundFields, lookupEntries, searchWorks, type Work } from '../lib/web-lookup';
 import { DEFAULT } from '../providers/ConfigProfiles';
 import type { BibtexNormalizerConfig } from '../providers/ConfigProvider';
 
-const USAGE = `Usage: bibtex-normalizer [--check | --write] [--keep-fields] <file.bib>...
+const USAGE = `Usage: bibtex-normalizer [--check | --write] [--find-missing] [--keep-fields] <file.bib>...
 
 Prints the normalized files, using the default rules of the app. Fields that are not needed, such as
 abstract, note and month, are removed.
 
-  --check        List the problems instead, and fail if there are errors or a file is not normalized
-  --write        Save the normalized text in the files instead of printing it
-  --keep-fields  Do not remove any field
-  --help         Show this message
+  --check         List the problems instead, and fail if there are errors or a file is not normalized
+  --write         Save the normalized text in the files instead of printing it
+  --find-missing  Search the web for the required fields that are missing and add them. For each
+                  incomplete entry, sends the DOI or, without one, the title and authors to doi.org
+                  (which forwards the DOI to the agency that registered it), Crossref and OpenAlex,
+                  in this order, until it is complete. Cannot be used with --check
+  --keep-fields   Do not remove any field
+  --help          Show this message
 `;
 
 function parse(args: string[]) {
@@ -26,14 +31,43 @@ function parse(args: string[]) {
     options: {
       check: { type: 'boolean' },
       write: { type: 'boolean' },
+      'find-missing': { type: 'boolean' },
       'keep-fields': { type: 'boolean' },
       help: { type: 'boolean' },
     },
   });
   if (values.help) return { ...values, files: [] };
   if (values.check && values.write) throw new Error('Use either --check or --write');
+  if (values.check && values['find-missing'])
+    throw new Error('--find-missing cannot be used with --check');
   if (!positionals.length) throw new Error('No file given');
   return { ...values, files: positionals };
+}
+
+// Fatal, or saving a file in another encoding would destroy its accented letters.
+const read = (file: string) =>
+  new TextDecoder('utf-8', { fatal: true }).decode(readFileSync(file)).replace(/\r\n?/g, '\n');
+
+/** Searches the web for the missing fields of all files and returns the answers by address */
+async function search(files: string[], { entries }: BibtexNormalizerConfig) {
+  const works = new Map<string, Work[]>();
+  const incomplete = files.flatMap((file) => {
+    try {
+      return lookupEntries(generateAST(read(file)), entries, works).filter((e) => e.missingBefore);
+    } catch {
+      return []; // Reported when the file is normalized.
+    }
+  });
+
+  let shown: number;
+  const { signal } = new AbortController();
+  const failed = await searchWorks(incomplete, works, signal, ({ entry }, index) => {
+    if (index === shown) return; // Another source for the same entry.
+    shown = index;
+    console.error(`Searching ${index + 1} of ${incomplete.length}: ${entry.key || '(no key)'}`);
+  });
+  if (failed.length) console.error(`No answer from ${failed.join(', ')}`);
+  return works;
 }
 
 /** Lists the problems of the file and tells whether it has no errors and is normalized */
@@ -59,7 +93,7 @@ function check(
 }
 
 /** Runs the command and returns its exit code */
-export function main(args: string[]): number {
+export async function main(args: string[]): Promise<number> {
   let options: ReturnType<typeof parse>;
   try {
     options = parse(args);
@@ -75,15 +109,20 @@ export function main(args: string[]): number {
     normalizer: { ...DEFAULT.normalizer, clearEntries: !options['keep-fields'] },
   };
 
+  const works = options['find-missing'] && (await search(options.files, config));
+
   let exitCode = 0;
   const printed: string[] = [];
   for (const file of options.files) {
     try {
-      // Fatal, or saving a file in another encoding would destroy its accented letters.
-      const text = new TextDecoder('utf-8', { fatal: true })
-        .decode(readFileSync(file))
-        .replace(/\r\n?/g, '\n');
-      const normalized = normalize(generateAST(text), config);
+      // Read again after a search, which may take minutes, so that edits made meanwhile are kept.
+      const text = read(file);
+      const ast = generateAST(text);
+      if (works) {
+        const { summary } = addFoundFields(lookupEntries(ast, config.entries, works), works);
+        for (const line of summary) console.error(`${file}: ${line}`);
+      }
+      const normalized = normalize(ast, config);
 
       if (options.check) {
         if (!check(file, text, normalized, config)) exitCode = 1;

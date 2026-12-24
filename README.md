@@ -75,6 +75,14 @@ node cli.mjs --check refs.bib   # list the problems and change nothing
 
 The command also removes the fields that are not required, `note`, `month` and `url` included, and `--write` cannot be undone. Add `--keep-fields` to any of these commands to keep them all.
 
+To search the web for the required fields that are missing, as **Find missing** does in the app, add `--find-missing` when printing or with `--write`:
+
+```bash
+node cli.mjs --find-missing --write refs.bib
+```
+
+This sends data of the incomplete entries to [other services](#privacy), without asking again. It waits a second between requests, up to three for each entry, so a large file may take minutes. The progress, the entries that are still incomplete and the services that did not answer are shown in the standard error, and do not change the exit code. Check the values it adds.
+
 Or let `npx` build it from this repository, without downloading anything by hand:
 
 ```bash
@@ -98,13 +106,13 @@ The download is always the latest version. To keep the results of a CI job stabl
 
 ## Privacy
 
-Files are processed in your browser and are never uploaded. The one exception is **Find missing**: for each entry with missing required fields, it sends the DOI or, without one, the title and authors to up to three services, one after the other, until the entry is complete:
+Files are processed in your browser, or on your machine by the command line, and are never uploaded. The one exception is **Find missing**: for each entry with missing required fields, it sends the DOI or, without one, the title and authors to up to three services, one after the other, until the entry is complete:
 
 1. [doi.org](https://www.doi.org), only for entries with a DOI. It forwards the DOI to the agency that registered it, such as [DataCite](https://datacite.org).
 2. [Crossref](https://www.crossref.org).
 3. [OpenAlex](https://openalex.org), except for arXiv preprints.
 
-It runs only when you click it, and asks for your permission the first time. Without a DOI, it does not search arXiv preprints, entry types such as `@misc`, or entries without a title and at least an author or a year.
+It runs only when you click it, and asks for your permission the first time. On the command line, it runs only with `--find-missing`. Without a DOI, it does not search arXiv preprints, entry types such as `@misc`, or entries without a title and at least an author or a year.
 
 The site uses Google Analytics to record page views and actions, such as a click on Normalize, along with counts and text lengths. It never receives the content of your references.
 
