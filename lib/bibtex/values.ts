@@ -1,0 +1,36 @@
+/** Three-letter macros that every BibTeX style defines */
+export const MONTHS = 'jan feb mar apr may jun jul aug sep oct nov dec'.split(' ');
+
+const MONTH_NAMES =
+  'january february march april may june july august september october november december'.split(
+    ' '
+  );
+
+export const DOI = /\b10\.\d{4,9}\/\S+/;
+
+// A page may have letters around it (e1234, 12B), or a section or article number (1.10, 23:1).
+const PAGE = String.raw`[a-z]*\d+(?:[.:]\d+)?[a-z]?`;
+const RANGE = String.raw`${PAGE}(?:\s*[-–—]+\s*${PAGE}|\+)?`;
+const PAGE_LIST = new RegExp(String.raw`^${RANGE}(?:\s*,\s*${RANGE})*$`, 'i');
+
+/** Macro of a month given by its name, abbreviation or number, or undefined when it is not one */
+export function monthMacro(text: string): string | undefined {
+  if (/^\d+$/.test(text)) return MONTHS[Number(text) - 1];
+  const name = text.toLowerCase().replace(/\.$/, '');
+  return MONTHS[
+    name === 'sept' ? 8 : MONTH_NAMES.findIndex((m) => m === name || m.slice(0, 3) === name)
+  ];
+}
+
+// The lookbehind keeps long runs of spaces from being searched again from each of them.
+export const writeDashes = (pages: string) => pages.replace(/(?:(?<!\s)\s+)?[-–—]+\s*/g, '--');
+
+/** Writes the ranges with "--", unless the dashes may be part of the page numbers, as in A-1 */
+export const formatPages = (pages: string) => (PAGE_LIST.test(pages) ? writeDashes(pages) : pages);
+
+/** Removes the address or the "doi:" before a DOI */
+export const formatDoi = (doi: string) =>
+  doi.replace(
+    new RegExp(String.raw`^(?:https?://(?:dx\.)?doi\.org/|doi:\s*)+(?=${DOI.source})`, 'i'),
+    ''
+  );

@@ -5,6 +5,7 @@ import { type FieldResolver, fieldValue } from './bibtex/crossref';
 import type { BibtexEntryType, BibtexFieldType } from './bibtex/definitions';
 import { formatNames } from './bibtex/names';
 import type { EntryNode } from './bibtex/parser';
+import { DOI, MONTHS, writeDashes } from './bibtex/values';
 import { similarity } from './entry-cache';
 
 const API = 'https://api.crossref.org/works';
@@ -49,8 +50,6 @@ const WORK_TYPES: Partial<Record<BibtexEntryType, string[]>> = {
   techreport: ['report'],
 };
 
-const MONTHS = 'jan feb mar apr may jun jul aug sep oct nov dec'.split(' ');
-
 /** Text of a Crossref value, which may have HTML in it */
 const withoutHtml = (text = '') =>
   text
@@ -74,7 +73,7 @@ const plain = (value = '') =>
 function doiOf(entry: EntryNode): string | undefined {
   const url = fieldValue(entry, 'url');
   const source = fieldValue(entry, 'doi') || (/\bdoi\.org\//i.test(url) ? url : '');
-  return source.replace(/[\\{}]/g, '').match(/\b10\.\d{4,9}\/\S+/)?.[0];
+  return source.replace(/[\\{}]/g, '').match(DOI)?.[0];
 }
 
 /** Address that searches the entry on Crossref, or undefined when it has too little to go by */
@@ -181,7 +180,7 @@ function toFields(work: Work): Partial<Record<BibtexFieldType, string>> {
     month: MONTHS[month - 1],
     volume: work.volume,
     number: work.issue,
-    pages: pages?.replace(/\s*[-–]+\s*/g, '--'),
+    pages: pages && writeDashes(pages),
     edition: work['edition-number'],
     publisher: work.publisher,
     address: work['publisher-location'],
