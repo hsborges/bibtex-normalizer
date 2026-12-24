@@ -95,6 +95,7 @@ describe('cache', () => {
     updateEntry(parse('@misc{k, title={T}, author={Borges, Hudson}, year=2019}'));
     expect(cachedFor('@misc{k, title={}, author={Hudson Borges}}')?.title).toBe('{T}');
     expect(cachedFor('@misc{k, author={Ana Li}, year=2019}')).toBeUndefined();
+    expect(cachedFor('@misc{k, url={https://example.com}}')).toBeUndefined();
   });
 
   test('entries without key are ignored', () => {

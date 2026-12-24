@@ -31,10 +31,11 @@ function similarity(a: string, b: string): number {
   return compareTwoStrings(simplify(a), simplify(b));
 }
 
-/** Entries may share a key: compare titles or, if one has none, look for contradicting fields. */
+/** Entries may share a key: compare titles or, if one has none, the fields that both have. */
 function isSameEntry(a: CachedEntry, b: CachedEntry): boolean {
   if (a.title && b.title) return similarity(a.title, b.title) > 0.9;
-  return Object.keys(a).every((name) => !b[name] || similarity(a[name], b[name]) > 0.5);
+  const shared = Object.keys(a).filter((name) => b[name]);
+  return shared.length > 0 && shared.every((name) => similarity(a[name], b[name]) > 0.5);
 }
 
 // The prefix keeps citation keys from colliding with other storage keys.
