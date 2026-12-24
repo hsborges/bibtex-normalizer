@@ -267,6 +267,14 @@ test('a known entry type without a rule in the config is not checked', () => {
   expect(run('@conference{k, title={t}, year={20}}', config)).toEqual([]);
 });
 
+test.each(['g', 'y'])('a validator with the "%s" flag gives the same result every time', (flag) => {
+  const config = DEFAULT.entries.map((entry) => ({
+    ...entry,
+    validators: { ...entry.validators, year: new RegExp('\\d{4}', flag) },
+  }));
+  for (let i = 0; i < 3; i++) expect(run(`@misc{k, ${MISC}}`, config)).toEqual([]);
+});
+
 test('the pages validator is fast on long invalid values', () => {
   const start = performance.now();
   for (const part of ['1', 'a', ' ', '1,', '1 , ', '1-2,', 'a1:1 - '])
