@@ -10,7 +10,8 @@
     "lint": "next lint",
     "commit": "cz",
     "prepare": "husky install",
-    "release": "standard-version"
+    "release": "standard-version",
+    "test": "vitest run"
   },
   "dependencies": {
     "@codemirror/language": "^0.20.0",
@@ -57,7 +58,8 @@
     "next-sitemap": "^2.5.20",
     "prettier": "^2.6.2",
     "standard-version": "^9.3.2",
-    "typescript": "^4.6.4"
+    "typescript": "^4.6.4",
+    "vitest": "^5.1.2"
   },
   "config": {
     "commitizen": {
