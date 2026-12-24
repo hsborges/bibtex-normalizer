@@ -33,22 +33,24 @@ import { styled } from '../../stitches.config';
 const Grid = styled('div', {
   display: 'flex',
   flexFlow: 'column',
-  justifyContent: 'center',
+  // Safe: when the panels do not fit, the top must stay reachable by scrolling.
+  justifyContent: 'safe center',
   alignItems: 'center',
   rowGap: 25,
-  fontSize: '0.9em',
+  padding: '4.5em 0 1em',
+  overflowY: 'auto',
 
   '& > *': { width: '60%' },
 
   '&.hidden': {
     width: 0,
     height: 0,
+    padding: 0,
     visibility: 'hidden',
     overflow: 'hidden',
   },
 
   '@md': { '& > *': { width: '95%' } },
-  '@sm': { fontSize: '0.75em' },
 });
 
 const CloseButton = styled(
@@ -59,16 +61,13 @@ const CloseButton = styled(
   ),
   {
     position: 'absolute',
-    width: 'min-content',
+    display: 'flex',
     cursor: 'pointer',
     right: '50%',
-    marginTop: '-1.5em',
+    bottom: '100%',
     transform: 'translateX(50%)',
     color: '$teal9',
     fontSize: '3.5em',
-
-    '@md': { top: '5vh' },
-    '@sm': { top: '2vh' },
   }
 );
 
@@ -116,7 +115,7 @@ const SettingsTitle = styled(
     height: '3em',
     fontWeight: 'bolder',
 
-    [`& ${Button}`]: { height: '25px', padding: '5px 10px' },
+    [`& ${Button}`]: { padding: '5px 10px' },
   }
 );
 
@@ -129,7 +128,7 @@ const SettingsFootnote = styled('div', {
   width: '90%',
   margin: 'auto',
   textAlign: 'center',
-  color: '$gray9',
+  color: '$gray11',
   padding: '10px 0',
 });
 
@@ -152,7 +151,7 @@ const BibtexFieldSelect = styled(
       outline: 'none',
     },
     '&:focus-visible': { outline: '2px solid $teal11', outlineOffset: 2 },
-    height: 25,
+    padding: '2px 0',
   }
 );
 
@@ -205,7 +204,7 @@ const RegExpInput = styled(
     );
   },
   {
-    color: '$gray8',
+    color: '$gray11',
     whiteSpace: 'nowrap',
     margin: '0 0.5em',
     '& > input': {
@@ -217,10 +216,10 @@ const RegExpInput = styled(
       '&:focus-visible': { outline: '2px solid $teal11', outlineOffset: 2 },
 
       '&:first-child': { marginRight: 5 },
-      '&:last-child': { maxWidth: 50 },
+      '&:last-child': { maxWidth: '4em' },
     },
 
-    '@sm': { display: 'inline-block' },
+    '@sm': { display: 'flex', '& > input:first-child': { width: '100%', minWidth: 0 } },
   }
 );
 
@@ -233,7 +232,7 @@ const Center = styled('div', {
 const EntrySelectComponent = styled('select', {
   border: 'none',
   backgroundColor: 'transparent',
-  color: '$teal9',
+  color: '$teal11',
   fontWeight: 'bolder',
   outline: 'none',
   '&:focus-visible': { outline: '2px solid $teal11', outlineOffset: 2 },
@@ -349,7 +348,7 @@ const EntriesSettings = styled(
             <div className="row">
               <span>Validators:</span>
               <div>
-                <div>
+                <div style={{ minWidth: 0 }}>
                   Validate
                   <BibtexFieldSelect
                     aria-label="Field to validate"
@@ -404,7 +403,7 @@ const EntriesSettings = styled(
         height: 'max-content',
 
         '& > span': {
-          width: 70,
+          width: '5.75em',
           fontWeight: 'bolder',
           marginRight: 10,
           display: 'flex',
@@ -412,6 +411,7 @@ const EntriesSettings = styled(
           justifyContent: 'flex-end',
         },
         '& > div': {
+          minWidth: 0,
           display: 'flex',
           alignItems: 'center',
           flexWrap: 'wrap',
@@ -546,8 +546,8 @@ const NormalizerSettings = styled(
           verticalAlign: 'middle',
           '&:nth-child(1)': {
             textAlign: 'right',
-            width: 150,
-            '@sm': { width: 100 },
+            width: '12em',
+            '@sm': { width: '8em' },
           },
           '&:nth-child(2)': {
             width: 60,

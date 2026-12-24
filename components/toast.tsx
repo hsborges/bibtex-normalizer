@@ -79,7 +79,7 @@ const StyledTitle = styled(ToastPrimitive.Title, {
 const StyledDescription = styled(ToastPrimitive.Description, {
   gridArea: 'description',
   margin: 0,
-  color: '$gray10',
+  color: '$gray11',
   fontSize: '0.9em',
   lineHeight: 1.3,
 });
