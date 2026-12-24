@@ -2,7 +2,6 @@
  * @author Hudson Silva Borges
  */
 
-/* eslint-disable @next/next/no-img-element */
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import type { FunctionComponent, HTMLAttributes } from 'react';
@@ -36,11 +35,11 @@ const Logo = styled(Link, {
   fontWeight: 'bolder',
   color: '$gray11',
 
-  [`& svg`]: { marginRight: '0.25em' },
+  '& svg': { marginRight: '0.25em' },
 
   '@sm': {
     '& > span': { display: 'none' },
-    [`& svg`]: { marginRight: 0, marginBottom: 5 },
+    '& svg': { marginRight: 0, marginBottom: 5 },
   },
 });
 

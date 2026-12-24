@@ -6,7 +6,7 @@ import { StreamLanguage } from '@codemirror/language';
 import { simpleMode } from '@codemirror/legacy-modes/mode/simple-mode';
 import { type Diagnostic, linter, lintGutter } from '@codemirror/lint';
 import CodeMirror, { type ReactCodeMirrorRef, type TransactionSpec } from '@uiw/react-codemirror';
-import { countBy, difference, flatten, isEqual, pick } from 'lodash';
+import { countBy, difference, flatten, isEqual } from 'lodash';
 import Head from 'next/head';
 import { type HTMLProps, useContext, useEffect, useRef, useState } from 'react';
 import {
@@ -22,11 +22,10 @@ import Button from '../../components/button';
 import * as Toast from '../../components/toast';
 import TourComponent from '../../components/tour';
 import lint from '../../lib/bibtex/linter';
-import toString from '../../lib/bibtex/normalizer';
+import normalize from '../../lib/bibtex/normalizer';
 import {
   BibTeXSyntaxError,
   BlockNode,
-  ConcatNode,
   EntryNode,
   FieldNode,
   generateAST,
@@ -416,7 +415,9 @@ export default function SettingComponent() {
                     c instanceof BlockNode && c.block instanceof EntryNode ? c.block : null
                   )
                   .filter((c) => c !== null)
-                  .forEach((entry) => updateEntry(entry));
+                  .forEach((entry) => {
+                    updateEntry(entry);
+                  });
 
                 for (const diagnostic of lint(ast, config.entries).filter(
                   (d) => d.type === 'MISSING_FIELD'
@@ -428,7 +429,7 @@ export default function SettingComponent() {
                   const titleField = entryNode.fields.find(
                     (f) => f.name.trim().toLowerCase() === 'title'
                   );
-                  const cache = findEntry(entryNode.key, titleField && toString(titleField.value));
+                  const cache = findEntry(entryNode.key, titleField && normalize(titleField.value));
 
                   if (!data || !cache) continue;
 
@@ -452,19 +453,20 @@ export default function SettingComponent() {
                     changes: {
                       from: 0,
                       to: ref.current.view.state.doc.length,
-                      insert: toString(ast, config),
+                      insert: normalize(ast, config),
                     },
                   } as TransactionSpec),
                 ]);
 
                 Object.entries(countBy(lint(ast, config.entries), 'severity')).forEach(
-                  ([label, value]) =>
+                  ([label, value]) => {
                     gtag.event({
                       action: 'normalize',
                       category: 'editor',
                       label,
                       value: Number(value).toString(),
-                    })
+                    });
+                  }
                 );
 
                 updateToast({

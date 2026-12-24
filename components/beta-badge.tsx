@@ -1,4 +1,3 @@
-import Link from 'next/link';
 import type { HTMLProps } from 'react';
 import { IoLogoGithub } from 'react-icons/io5';
 
@@ -6,7 +5,6 @@ import { styled } from '../stitches.config';
 
 export default styled(
   (props: HTMLProps<HTMLAnchorElement>) => (
-    // eslint-disable-next-line react/jsx-no-target-blank
     <a
       {...props}
       href="https://github.com/hsborges/bibtex-normalizer"

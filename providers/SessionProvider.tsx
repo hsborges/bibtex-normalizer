@@ -40,7 +40,7 @@ export const SessionProvider = ({ children }) => {
     return maxBy(parsedCache, (c) => compareTwoStrings(c.title ?? '', title));
   }
 
-  function updateEntry(entry: EntryNode, title?: string): void {
+  function updateEntry(entry: EntryNode): void {
     const cache = window.sessionStorage.getItem(entry.key);
 
     const entryData = entry.fields.reduce(

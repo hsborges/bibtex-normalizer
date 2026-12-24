@@ -157,7 +157,7 @@ const BibtexFieldSelect = styled(
 );
 
 const RegExpInput = styled(
-  (props: { disabled: boolean; regexp?: RegExp; onRegExpChange?: (regexp?: RegExp) => any }) => {
+  (props: { disabled: boolean; regexp?: RegExp; onRegExpChange?: (regexp?: RegExp) => void }) => {
     const { disabled, regexp, onRegExpChange, ...otherProps } = props;
 
     const regexRef = useRef<HTMLInputElement>(null);
@@ -182,10 +182,10 @@ const RegExpInput = styled(
           disabled={disabled}
           type="text"
           placeholder="regex"
-          onChange={(event) => {
+          onChange={() => {
             try {
               callback();
-            } catch (error) {}
+            } catch {}
           }}
         />
         /
@@ -199,7 +199,7 @@ const RegExpInput = styled(
             if (!accept.test(event.target?.value)) {
               try {
                 callback();
-              } catch (error) {}
+              } catch {}
             }
           }}
         />
@@ -293,7 +293,7 @@ const EntriesSettings = styled(
                 // TODO - alert('Save or discard changes before proceeding.');
               }}
             >
-              {Object.values(BibtexEntries).map((e, index) => (
+              {Object.values(BibtexEntries).map((e) => (
                 <option key={e.name} value={e.name} label={`@${e.name}`} />
               ))}
             </EntrySelectComponent>
@@ -338,7 +338,7 @@ const EntriesSettings = styled(
                           onCheckedChange={(checked) =>
                             updateSelectedEntry({
                               requiredFields: checked
-                                ? [...selectedEntry?.requiredFields, field]
+                                ? [...(selectedEntry?.requiredFields ?? []), field]
                                 : selectedEntry?.requiredFields.filter((rf) => !isEqual(rf, field)),
                             })
                           }
@@ -357,7 +357,7 @@ const EntriesSettings = styled(
                     value={field}
                     disabled={!selectedEntry?.normalize}
                     onChange={(el) => {
-                      setField((el.currentTarget.value as any) || '');
+                      setField(el.currentTarget.value as BibtexFieldType);
                       // TODO - alert('Save or discard changes before proceeding.');
                     }}
                   />

@@ -17,7 +17,7 @@ const MISC = 'author={a}, title={t}, year=2020';
 
 describe('diagnostics', () => {
   test.each([
-    ['clean article', '@article{k, journal={j}, pages={1--2}, volume=1, ' + MISC + '}', []],
+    ['clean article', `@article{k, journal={j}, pages={1--2}, volume=1, ${MISC}}`, []],
     ['clean misc', `@misc{k, ${MISC}}`, []],
     ['non-entry blocks', 'text\n@string{a="b"}\n@comment{c}\n@preamble{"p"}', []],
     ['NO_KEY', `@misc{, ${MISC}}`, [['NO_KEY', 'error', '', 6]]],

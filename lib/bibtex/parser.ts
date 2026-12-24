@@ -206,11 +206,11 @@ export function generateAST(input: string): RootNode {
           // everything prior to this was a comment
           const prevNode = node.parent.children[node.parent.children.length - 2];
           if (prevNode?.type === 'text') {
-            prevNode.text += '@' + node.command;
+            prevNode.text += `@${node.command}`;
           } else {
             // insert text node 1 from the end
             node.parent.children.pop();
-            new TextNode(i, node.parent, '@' + node.command);
+            new TextNode(i, node.parent, `@${node.command}`);
             node.parent.children.push(node);
           }
           node.command = '';
@@ -220,13 +220,13 @@ export function generateAST(input: string): RootNode {
             // A block without a command is invalid. It's sometimes used in comments though, e.g. @(#)
             // replace the block node
             node.parent.children.pop();
-            node = new TextNode(i, node.parent, '@' + node.command + char);
+            node = new TextNode(i, node.parent, `@${node.command}${char}`);
           } else {
             node.command = commandTrimmed;
             const command: string = node.command.toLowerCase();
 
             const [braces, parens] = char === '{' ? [1, 0] : [0, 1];
-            const raw = '@' + command + char;
+            const raw = `@${command}${char}`;
             switch (command) {
               case 'string':
                 node = new StringNode(i, node, raw, braces, parens);
@@ -245,7 +245,7 @@ export function generateAST(input: string): RootNode {
         } else if (char.match(/[=#,})[\]]/)) {
           // replace the block node
           node.parent.children.pop();
-          node = new TextNode(i, node.parent, '@' + node.command + char);
+          node = new TextNode(i, node.parent, `@${node.command}${char}`);
         } else {
           node.command += char;
         }

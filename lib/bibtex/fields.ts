@@ -83,6 +83,7 @@ export const Note: BibtexFieldDefinition = {
     'Any additional information that can help the reader. The first word should be capitalized.',
 };
 
+// biome-ignore lint/suspicious/noShadowRestrictedNames: fields are looked up by export name
 export const Number: BibtexFieldDefinition = {
   name: 'number',
   description:

@@ -10,7 +10,11 @@
   },
   "linter": {
     "rules": {
-      "correctness": { "useExhaustiveDependencies": "off" }
+      "correctness": { "useExhaustiveDependencies": "off" },
+      "performance": {
+        "noAccumulatingSpread": "off",
+        "noDynamicNamespaceImportAccess": "off"
+      }
     }
   }
 }
