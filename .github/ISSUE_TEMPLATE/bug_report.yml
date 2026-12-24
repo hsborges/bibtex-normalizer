@@ -1,0 +1,38 @@
+name: Bug report
+description: Something is reported, normalized or displayed wrongly
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Issues are public. Remove private notes, file paths and unpublished references from what you paste.
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Include the steps, any settings you changed and the error message, if there is one.
+    validations:
+      required: true
+  - type: textarea
+    id: bibtex
+    attributes:
+      label: BibTeX input
+      description: The smallest entry that shows the problem. Leave it empty if the problem does not depend on the text.
+      render: bibtex
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+      description: For a normalization problem, paste the output you got and the output you expected.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: App version
+      description: Shown at the bottom of every page.
+      placeholder: v3.1.0
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and system
+      placeholder: Firefox 140 on Windows 11

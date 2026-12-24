@@ -41,7 +41,7 @@ State lives in two React contexts, mounted in `pages/_app.tsx`:
 Development follows [GitHub flow](https://docs.github.com/en/get-started/using-github/github-flow). A ruleset protects `master` for everyone, admins included: changes land only through a pull request with the `ci` check passing, and force pushes and deletion are blocked.
 
 1. Update `master` and create a branch from it, named `<type>/<short-description>` with a Conventional Commits type (`fix/crossref-booktitle`). Keep one concern per branch.
-2. Commit on the branch and open a pull request against `master`, with a Conventional Commits title and a description of what changed and why.
+2. Commit on the branch and open a pull request against `master`, with a Conventional Commits title and the sections of `.github/PULL_REQUEST_TEMPLATE.md` filled in (`gh pr create --body` does not add them).
 3. Record review findings on the pull request before fixing them, and push the fixes to the same branch.
 4. Once `ci` passes and the review is settled, merge with a merge commit, so that the changelog sees each commit. GitHub then deletes the branch.
 
