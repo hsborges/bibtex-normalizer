@@ -48,7 +48,7 @@ Development follows [GitHub flow](https://docs.github.com/en/get-started/using-g
 `master` must always be releasable. To release:
 
 1. On a `chore/release` branch, run `npm run release`. It bumps the version, updates `CHANGELOG.md` and commits, without creating a tag. Merge it through a pull request like any other change.
-2. On the updated `master`, run `git tag -a v<version> -m "chore(release): <version>"` and `git push origin v<version>`. Pushing any tag deploys to production (`.github/workflows/deploy-gh-pages.yml`), so never tag a branch.
+2. After the merge, tag the release commit, not the merge commit: `git tag -a v<version> -m "chore(release): <version>" <release commit>`, then `git push origin v<version>`. Changes merged while the release was open are then left for the next release and its changelog. Pushing any tag deploys to production (`.github/workflows/deploy-gh-pages.yml`), so never tag before the merge.
 
 ## Conventions
 
