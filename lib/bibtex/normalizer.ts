@@ -41,8 +41,15 @@ function fieldSorter(entry: string, a: string, b: string): number {
 }
 
 export default function normalize(node: Node, config?: BibtexNormalizerConfig): string {
-  if (node instanceof RootNode) return node.children.map((c) => normalize(c, config)).join('\n');
-  else if (node instanceof TextNode) return node.text.trim();
+  if (node instanceof RootNode) {
+    return node.children
+      .map((child, i, { [i - 1]: previous }) => {
+        const text = normalize(child, config);
+        // Always a blank line, or a second run would add it: the line break is parsed as a text.
+        return previous instanceof BlockNode && text.startsWith('@') ? `\n${text}` : text;
+      })
+      .join('\n');
+  } else if (node instanceof TextNode) return node.text.trim();
   else if (node instanceof BlockNode) {
     // Only at the end of the input, where any "@" may turn out to be plain text.
     if (!node.block) return `@${node.command.trim()}`;

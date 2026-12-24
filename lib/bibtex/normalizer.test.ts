@@ -50,10 +50,17 @@ describe('full output', () => {
     );
   });
 
-  test('other blocks and text are joined by line breaks', () => {
-    expect(run(' hi \n@String{a = "x"}@preamble{"p"}@comment{ c }@misc{k}')).toBe(
-      'hi\n@string { a = "x" }\n@preamble { "p" }\n@comment { c }\n@misc {k,\n  \n}'
-    );
+  test('text is followed by a line break and blocks by a blank line', () => {
+    const output =
+      'hi\n@string { a = "x" }\n\n@preamble { "p" }\n\n@comment { c }\n\n@misc {k,\n  \n}';
+    expect(run(' hi \n@String{a = "x"}@preamble{"p"}\n@comment{ c }@misc{k}')).toBe(output);
+    expect(run(output)).toBe(output);
+  });
+
+  test('text that starts with "@" is separated like a block', () => {
+    const output = '@misc {k,\n  \n}\n\n@foo=1';
+    expect(run('@misc{k}@foo=1')).toBe(output);
+    expect(run(output)).toBe(output);
   });
 
   test('empty input', () => {
