@@ -4,7 +4,7 @@ import { describe, expect, test } from 'vitest';
 
 import { DEFAULT, MINIMAL } from '../../providers/ConfigProfiles';
 import * as BibtexEntries from './entries';
-import { Pages } from './fields';
+import { Chapter, Pages, Volume, Year } from './fields';
 import lint from './linter';
 import { generateAST } from './parser';
 
@@ -64,7 +64,7 @@ describe('diagnostics', () => {
     [
       'VALIDATION_ERROR',
       '@misc{k, author={a}, title={t}, year={20}, howpublished={h}}',
-      [['VALIDATION_ERROR', 'error', 'year', 32]],
+      [['VALIDATION_ERROR', 'warning', 'year', 32]],
     ],
     [
       'MISSING_FIELD',
@@ -310,14 +310,32 @@ describe('crossref', () => {
 describe('validators', () => {
   test.each([
     ['year', '2020', true],
+    ['year', '(about 1984)', true],
     ['year', '20', false],
+    ['year', '20201', false],
+    ['year', '1984a', false],
+    ['year', 'many', false],
     ['month', 'jan', true],
     ['month', 'Jan', true],
     ['month', 'January', false],
     ['volume', '12', true],
-    ['volume', '12a', false],
+    ['volume', 'abs/1706.03762', true],
+    ['volume', 'cs.DL/9901001', true],
+    ['volume', '12A', true],
+    ['volume', 'B12', true],
+    ['volume', '29-30', true],
+    ['volume', 'XII', true],
+    ['volume', 'many', false],
+    ['volume', '1,', false],
+    ['volume', '1-2-3', false],
+    ['volume', '1---2', false],
     ['chapter', '3', true],
-    ['chapter', 'III', false],
+    ['chapter', '1.2', true],
+    ['chapter', 'IV', true],
+    ['chapter', 'A', true],
+    ['chapter', 'many', false],
+    ['chapter', '1,', false],
+    ['chapter', '1.', false],
     ['pages', '1', true],
     ['pages', '1-2', true],
     ['pages', '1--2', true],
@@ -328,6 +346,10 @@ describe('validators', () => {
     ['pages', 'e1234', true],
     ['pages', 'S12--S20', true],
     ['pages', '1–2', true],
+    ['pages', 'xii--xv', true],
+    ['pages', '123a', true],
+    ['pages', '12B--14B', true],
+    ['pages', '1.1--1.10', true],
     ['pages', 'many', false],
     ['pages', '1-2-3', false],
     ['pages', '1---2', false],
@@ -336,6 +358,22 @@ describe('validators', () => {
     ['pages', '1 2', false],
   ])('%s = {%s} valid: %s', (field, value, valid) => {
     const types = run(`@misc{k, ${field}={${value}}}`).map(([type]) => type);
+    expect(types.includes('VALIDATION_ERROR')).toBe(!valid);
+  });
+
+  test.each([
+    ['volume=vol', true],
+    ['volume=vol # {,}', true],
+    ['volume=1 # {,}', false],
+    ['volume=12', true],
+    ['year=20', false],
+    ['month={10~} # jan', true],
+    ['month=jan # {~10}', true],
+    ['month=jan', true],
+    ['month=sept', false],
+    ['month={10~} # {jan}', false],
+  ])('macros are not validated, except as a month: %s valid: %s', (field, valid) => {
+    const types = run(`@string{vol="12"}\n@misc{k, ${field}}`).map(([type]) => type);
     expect(types.includes('VALIDATION_ERROR')).toBe(!valid);
   });
 });
@@ -364,12 +402,28 @@ test.each(['g', 'y'])('a validator with the "%s" flag gives the same result ever
   for (let i = 0; i < 3; i++) expect(run(`@misc{k, ${MISC}}`, config)).toEqual([]);
 });
 
-test('the pages validator is fast on long invalid values', () => {
-  const start = performance.now();
-  for (const part of ['1', 'a', ' ', '1,', '1 , ', '1-2,', 'a1:1 - '])
-    expect(Pages.validator.test(`1${part.repeat(10_000)}!`)).toBe(false);
-  expect(performance.now() - start).toBeLessThan(1000);
-});
+test.each([Chapter, Pages, Volume, Year])(
+  'the $name validator is fast on long invalid values',
+  ({ validator }) => {
+    const start = performance.now();
+    for (const part of [
+      '1',
+      'a',
+      'x',
+      ' ',
+      '1,',
+      '1 , ',
+      '1-2,',
+      'x-x,',
+      'a1:1 - ',
+      '.1',
+      'a/',
+      '1234 ',
+    ])
+      expect(validator.test(`1${part.repeat(10_000)}!a`)).toBe(false);
+    expect(performance.now() - start).toBeLessThan(1000);
+  }
+);
 
 test('config is needed when there is a known entry, although it is typed as optional', () => {
   expect(() => lint(generateAST('@misc{k}'))).toThrow(TypeError);
