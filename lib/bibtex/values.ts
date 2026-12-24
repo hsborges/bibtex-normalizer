@@ -30,7 +30,9 @@ export const formatPages = (pages: string) => (PAGE_LIST.test(pages) ? writeDash
 
 /** Removes the "Proceedings of the" that starts the name of an event, which may be in braces */
 export const formatBooktitle = (booktitle: string) =>
-  booktitle.replace(/^(\{*)(?:proceedings\s+of\s+the\s+)+(?=[^\s}])/i, '$1');
+  booktitle.replace(/^(?:\{*proceedings\s+of\s+the\s+)+(?=[^\s}])/i, (prefix) =>
+    prefix.replace(/[^{]/g, '')
+  );
 
 /** Removes the address or the "doi:" before a DOI */
 export const formatDoi = (doi: string) =>

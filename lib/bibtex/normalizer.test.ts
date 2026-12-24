@@ -245,6 +245,7 @@ test.each([
   ['booktitle={proceedings  of\nthe {ACM} Symposium}', '{ {ACM} Symposium }'],
   ['booktitle={{Proceedings of the 40th ICSE}}', '{ {40th ICSE} }'],
   ['booktitle={Proceedings of the Proceedings of the X}', '{ X }'],
+  ['booktitle={Proceedings of the {Proceedings of the X}}', '{ {X} }'],
   ['booktitle={Proceedings of the}', '{ Proceedings of the }'],
   ['booktitle={Companion Proceedings of the X}', '{ Companion Proceedings of the X }'],
   ['title={Proceedings of the X}', '{ Proceedings of the X }'],
