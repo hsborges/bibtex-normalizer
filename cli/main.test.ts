@@ -53,13 +53,37 @@ test('prints several files without joining their lines', () => {
   expect(stdout).toBe(`${CLEAN}% note\n${CLEAN}\n${CLEAN}`);
 });
 
-test('--check reads every file and ignores optional fields', () => {
-  const optional = join(dir, 'optional.bib');
+test('--check reads every file', () => {
+  const clean = join(dir, 'clean.bib');
   writeFileSync(file, MESSY);
-  writeFileSync(optional, CLEAN.replace('2020\n', '2020,\n  note         = { x }\n'));
-  expect(main(['--check', optional])).toBe(0);
+  writeFileSync(clean, CLEAN);
+  expect(main(['--check', clean])).toBe(0);
   expect(stderr).toBe('');
-  expect(main(['--check', file, optional])).toBe(1);
+  expect(main(['--check', file, clean])).toBe(1);
+});
+
+test('unnecessary fields are reported and removed, unless --keep-fields is given', () => {
+  const noted = CLEAN.replace('2020\n', '2020,\n  note         = { x }\n');
+  writeFileSync(file, noted);
+
+  expect(main(['--check', '--keep-fields', file])).toBe(0);
+  expect(main(['--write', '--keep-fields', file])).toBe(0);
+  expect(stderr).toBe('');
+  expect(readFileSync(file, 'utf8')).toBe(noted);
+
+  expect(main(['--check', file])).toBe(1);
+  expect(stderr).toBe(
+    `${file}:6:3: info: Field "note" is not mandatory on @misc\n` +
+      `${file}: error: not normalized, run with --write\n`
+  );
+  expect(main(['--write', file])).toBe(0);
+  expect(readFileSync(file, 'utf8')).toBe(CLEAN);
+});
+
+test('--check --keep-fields does not suggest a command that removes fields', () => {
+  writeFileSync(file, MESSY);
+  expect(main(['--check', '--keep-fields', file])).toBe(1);
+  expect(stderr).toContain('run with --write --keep-fields\n');
 });
 
 test('--check does not fail on a warning that normalizing leaves', () => {
@@ -90,7 +114,7 @@ test('--check fails until --write normalizes the file', () => {
 
 test('--check fails on errors that normalizing does not fix', () => {
   writeFileSync(file, CLEAN.replace('year         = 2020', 'foo          = { x }'));
-  expect(main(['--check', file])).toBe(1);
+  expect(main(['--check', '--keep-fields', file])).toBe(1);
   expect(stderr).toBe(
     `${file}:1:1: error: Entry missing required field(s) "year"\n` +
       `${file}:5:3: error: Unknown BibTeX field\n`

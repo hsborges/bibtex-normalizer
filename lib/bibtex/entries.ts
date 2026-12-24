@@ -16,7 +16,8 @@ export const Book: BibtexEntryDefinition = {
   description: 'A book with an explicit publisher.',
   requiredFields: [['author', 'editor'], 'title', 'publisher', 'year'],
   optionalFields: [['volume', 'number'], 'series', 'address', 'edition', 'month', 'note'],
-  keptFields: ['edition', 'volume', 'number', 'series'],
+  // Entries that point here with crossref inherit it.
+  keptFields: ['booktitle', 'edition', 'volume', 'number', 'series'],
 };
 
 export const Booklet: BibtexEntryDefinition = {
@@ -138,7 +139,8 @@ export const Proceedings: BibtexEntryDefinition = {
     'month',
     'organization',
   ],
-  keptFields: ['volume', 'number', 'series'],
+  // Entries that point here with crossref inherit it.
+  keptFields: ['booktitle', 'volume', 'number', 'series'],
 };
 
 export const Techreport: BibtexEntryDefinition = {

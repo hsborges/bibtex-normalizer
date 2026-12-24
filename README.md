@@ -48,7 +48,7 @@ After:
 - **Consistent formatting**: aligns and sorts fields, puts entry and field names in lowercase and replaces quotes with braces.
 - **Author names**: rewrites them as `Last, First`.
 - **Proper names in titles**: wraps names such as `GitHub` in braces, so that BibTeX styles keep their capitalization. You choose the list of names.
-- **Field cleanup** (off by default): removes the fields that are not required for the entry type, except for useful ones such as `doi`, `eprint` and the `number` of an article.
+- **Field cleanup**: removes the fields that are not required for the entry type, such as `abstract`, `keywords` and `file`, but keeps useful ones such as `doi`, `eprint` and the `number` of an article. You can turn it off in **Settings**.
 - **Custom rules**: sets the required fields and the validation patterns of each entry type.
 
 ## Usage
@@ -72,6 +72,8 @@ node cli.mjs refs.bib           # print the normalized text
 node cli.mjs --write refs.bib   # save it in the file
 node cli.mjs --check refs.bib   # list the problems and change nothing
 ```
+
+The command also removes the fields that are not required, `note`, `month` and `url` included, and `--write` cannot be undone. Add `--keep-fields` to any of these commands to keep them all.
 
 Or let `npx` build it from this repository, without downloading anything by hand:
 
