@@ -39,7 +39,7 @@ export const Booktitle: BibtexFieldDefinition = {
 export const Chapter: BibtexFieldDefinition = {
   name: 'chapter',
   description: 'A chapter (or section or whatever) number.',
-  validator: /^\d+$/,
+  validator: /^(\d+|[a-z]|[ivxlcdm]+)(\.\d+)*$/i,
 };
 
 export const Crossref: BibtexFieldDefinition = {
@@ -134,8 +134,10 @@ export const Pages: BibtexFieldDefinition = {
   name: 'pages',
   description:
     "One or more page numbers or range of numbers, such as 42-111 or 7,41,73-97 or 43+ (the `+' in this last example indicates pages following that don't form a simple range). To make it easier to maintain Scribe-compatible databases, the standard styles convert a single dash (as in 7-33) to the double dash used in TEX to denote number ranges (as in 7-33).",
-  // Comma-separated pages or ranges; a page may have a letter prefix (e1234) or an article number (23:1).
-  validator: /^([a-z]*\d+(:\d+)?(\s*(--?|–)\s*[a-z]*\d+(:\d+)?|\+)?(\s*,\s*(?!$)|$))+$/i,
+  // Comma-separated pages or ranges; a page may be a roman numeral, have letters around it (e1234, 12B),
+  // or follow the number of an article or chapter (23:1, 1.10).
+  validator:
+    /^(([a-z]*\d+[a-z]?([.:]\d+)?|[ivxlcdm]+)(\s*(--?|–)\s*([a-z]*\d+[a-z]?([.:]\d+)?|[ivxlcdm]+)|\+)?(\s*,\s*(?!$)|$))+$/i,
 };
 
 export const Primaryclass: BibtexFieldDefinition = {
@@ -182,12 +184,14 @@ export const Urldate: BibtexFieldDefinition = {
 export const Volume: BibtexFieldDefinition = {
   name: 'volume',
   description: 'The volume of a journal or multivolume book.',
-  validator: /^\d+$/,
+  // A number (12, 12A, B12, XII), a range of them, or an arXiv identifier as in DBLP (abs/1706.03762).
+  validator:
+    /^(([a-z]*\d+[a-z]?|[ivxlcdm]+)(\s*(--?|–)\s*([a-z]*\d+[a-z]?|[ivxlcdm]+))?|([a-z.-]+\/)+\d+(\.\d+)?)$/i,
 };
 
 export const Year: BibtexFieldDefinition = {
   name: 'year',
   description:
     "The year of publication or, for an unpublished work, the year it was written. Generally it should consist of four numerals, such as 1984, although the standard styles can handle any year whose last four nonpunctuation characters are numerals, such as `(about 1984)'.",
-  validator: /^\d{4}$/,
+  validator: /(^|\D)\d{4}\W*$/,
 };
