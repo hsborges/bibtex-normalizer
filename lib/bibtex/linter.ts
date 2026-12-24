@@ -6,13 +6,14 @@ import type { Action, Diagnostic } from '@codemirror/lint';
 import { capitalize } from 'lodash';
 
 import type { BibtexEntryConfig } from '../../providers/ConfigProvider';
-import { createFieldResolver } from './crossref';
+import { createFieldResolver, type FieldResolver } from './crossref';
 import type { BibtexFieldType } from './definitions';
 import * as BibtexEntries from './entries';
 import * as BibtexFields from './fields';
 import { isKeptField } from './kept-fields';
 import { hasBadSeparators } from './names';
 import { BlockNode, EntryNode, FieldNode, type Node, RootNode } from './parser';
+import { ARXIV } from './values';
 
 /** Range of the field at `from` and the comma before it, or null when its value is never closed */
 function fieldRange(text: string, from: number): { from: number; to: number } | null {
@@ -71,9 +72,29 @@ type DiagnosticType =
   | 'NOT_REQUIRED'
   | 'BAD_SEPARATORS'
   | 'VALIDATION_ERROR'
-  | 'MISSING_FIELD';
+  | 'MISSING_FIELD'
+  | 'PREPRINT';
 
 type ExtendedDiagnostic = Diagnostic & { type: DiagnosticType; node?: Node };
+
+/** Fields that a preprint only has after it is published */
+const PUBLICATION_FIELDS = [
+  'journal',
+  'booktitle',
+  'volume',
+  'number',
+  'pages',
+  'articleno',
+  'publisher',
+];
+
+/** Whether the entry is from arXiv, and not a published work that also tells its identifier there */
+function isPreprint(entry: EntryNode, resolveField: FieldResolver): boolean {
+  const textOf = (name: string) => resolveField(entry, name)?.replace(/[{}]/g, '').trim();
+  const venue = textOf('journal') || textOf('journaltitle') || textOf('booktitle');
+  const sources = venue ? [venue] : ['archiveprefix', 'eprinttype', 'doi'].map(textOf);
+  return sources.some((source) => ARXIV.test(source ?? ''));
+}
 
 /** Number of entries that the problems are in, as one entry may have several */
 export const countEntries = (problems: ExtendedDiagnostic[]) =>
@@ -126,20 +147,36 @@ export default function lint(node: Node, config?: BibtexEntryConfig[]): Array<Ex
             (ec) => ec.entry === node.command.trim().toLowerCase()
           );
 
+          const preprint = isPreprint(entry, resolveField);
+          const unpublished: string[] = [];
+
           for (const requiredField of data?.requiredFields ?? []) {
             const rfArray = typeof requiredField === 'string' ? [requiredField] : requiredField;
 
             if (!rfArray.some((name) => resolveField(entry, name))) {
+              const names = rfArray.map((v) => `"${v}"`).join(' or ');
+              if (preprint && rfArray.every((name) => PUBLICATION_FIELDS.includes(name))) {
+                unpublished.push(names);
+                continue;
+              }
               diagnostic.push({
                 ...pos,
-                message: `Entry missing required field(s) ${rfArray
-                  .map((v) => `"${v}"`)
-                  .join(' or ')}`,
+                message: `Entry missing required field(s) ${names}`,
                 severity: 'error',
                 type: 'MISSING_FIELD',
                 node,
               });
             }
+          }
+
+          if (unpublished.length) {
+            diagnostic.push({
+              ...pos,
+              message: `This arXiv preprint may be missing fields (${unpublished.join(', ')}). Check whether the work was published and, if so, cite the published version`,
+              severity: 'warning',
+              type: 'PREPRINT',
+              node,
+            });
           }
         }
       }

@@ -8,6 +8,9 @@ const MONTH_NAMES =
 
 export const DOI = /\b10\.\d{4,9}\/\S+/;
 
+/** Name of the archive, alone or in a longer text, or the name that DBLP gives to its journal */
+export const ARXIV = /\barxiv\b|^corr$/i;
+
 // A page may have letters around it (e1234, 12B), or a section or article number (1.10, 23:1).
 const PAGE = String.raw`[a-z]*\d+(?:[.:]\d+)?[a-z]?`;
 const RANGE = String.raw`${PAGE}(?:\s*[-–—]+\s*${PAGE}|\+)?`;

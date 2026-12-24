@@ -472,3 +472,43 @@ test('countEntries counts an entry once, wherever its problems are', () => {
   expect(countEntries(problems)).toBe(3);
   expect(countEntries([])).toBe(0);
 });
+
+describe('arXiv preprints', () => {
+  const WORK = 'author={a}, title={t}, year=2020';
+
+  test.each([
+    `@article{k, ${WORK}, journal={arXiv preprint arXiv:1706.03762}}`,
+    `@article{k, ${WORK}, journal={{CoRR}}, volume={abs/1706.03762}}`,
+    `@article{k, ${WORK}, eprint={1706.03762}, archiveprefix={arXiv}}`,
+    `@article{k, ${WORK}, eprint={1706.03762}, eprinttype={arxiv}}`,
+    `@article{k, ${WORK}, doi={10.48550/arXiv.1706.03762}}`,
+    `@inproceedings{k, ${WORK}, eprint={1706.03762}, archiveprefix={arXiv}}`,
+  ])('%s has a single warning', (input) => {
+    expect(run(input)).toEqual([['PREPRINT', 'warning', input.slice(0, input.indexOf('{')), 0]]);
+  });
+
+  test('the message names the fields and recommends to look for the published version', () => {
+    const input = `@article{k, ${WORK}, journal={arXiv preprint arXiv:1706.03762}}`;
+    expect(lint(generateAST(input), DEFAULT.entries).map((d) => d.message)).toEqual([
+      'This arXiv preprint may be missing fields ("pages" or "articleno", "volume"). Check whether the work was published and, if so, cite the published version',
+    ]);
+  });
+
+  test('fields that arXiv has are still required', () => {
+    expect(run('@article{k, title={t}, year=2020, journal={CoRR}}').map((d) => d[0])).toEqual([
+      'MISSING_FIELD',
+      'PREPRINT',
+    ]);
+  });
+
+  test.each([
+    `@article{k, ${WORK}, journal={Computer}, pages=1, archiveprefix={arXiv}}`,
+    `@inproceedings{k, ${WORK}, booktitle={ICSE}, doi={10.48550/arXiv.1706.03762}}`,
+  ])('%s is a published work, with an error', (input) => {
+    expect(run(input).map((d) => d[0])).toEqual(['MISSING_FIELD']);
+  });
+
+  test('complete entries have no warning', () => {
+    expect(run(`@misc{k, ${WORK}, eprint={1706.03762}, archiveprefix={arXiv}}`)).toEqual([]);
+  });
+});

@@ -8,7 +8,7 @@ import { createFieldResolver, type FieldResolver, fieldValue } from './bibtex/cr
 import type { BibtexEntryType, BibtexFieldType } from './bibtex/definitions';
 import { formatNames } from './bibtex/names';
 import { BlockNode, EntryNode, type RootNode } from './bibtex/parser';
-import { DOI, MONTHS, writeDashes } from './bibtex/values';
+import { ARXIV, DOI, MONTHS, writeDashes } from './bibtex/values';
 import { missingFields, restoreFields, similarity } from './entry-cache';
 
 const DOI_ORG = 'https://doi.org';
@@ -133,7 +133,7 @@ export function lookupUrls(entry: EntryNode, resolveField: FieldResolver = field
   if (!title || !(author || resolveField(entry, 'year'))) return [];
   if (!WORK_TYPES[entry.parent.command.trim().toLowerCase()]) return [];
   // Crossref has no preprints from arXiv, only the later version, and OpenAlex merges both.
-  if (archive.some((name) => /\barxiv\b|^corr$/i.test(name))) return [];
+  if (archive.some((name) => ARXIV.test(name))) return [];
 
   const query = `${title} ${author.slice(0, 100)}`.trim();
   // Only words, as punctuation is part of the syntax of the filter.

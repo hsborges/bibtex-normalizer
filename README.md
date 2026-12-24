@@ -43,7 +43,7 @@ After:
 
 ## Features
 
-- **Linting as you type**: reports missing required fields, unknown entry types and fields, duplicated keys and fields, and invalid values.
+- **Linting as you type**: reports missing required fields, unknown entry types and fields, duplicated keys and fields, and invalid values. For an arXiv preprint without fields such as `volume` and `pages`, it only recommends to check whether the work was published.
 - **Missing fields from the web** (only when you ask): searches [doi.org](https://www.doi.org), [Crossref](https://www.crossref.org) and [OpenAlex](https://openalex.org) for the required fields that an entry does not have.
 - **Consistent formatting**: aligns and sorts fields, puts entry and field names in lowercase and replaces quotes with braces.
 - **Author and editor names**: rewrites them as `Last, First`.
