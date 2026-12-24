@@ -78,16 +78,16 @@ const MobilePanel = styled(Panel, {
 const CodeEditorButton = styled(Button, {});
 
 const FileSubmitPanel = styled(Panel, {
-  '@sm': { display: 'none' },
-  '@md': { fontSize: '0.9em', width: 'min-content' },
+  '@md': { fontSize: '0.9em' },
 });
-const PanelSubmitSeparator = styled('span', { padding: '25px 0' });
+const PanelSubmitSeparator = styled('span', { padding: '25px 0', '@sm': { display: 'none' } });
 const PannelSubmitDropArea = styled('div', {
   padding: '2em 4em',
   border: '2px dashed $gray8',
   backgroundColor: '$teal2',
   color: '$gray11',
   borderRadius: '5px',
+  '@sm': { display: 'none' },
 
   '&:hover, &.hover': {
     borderColor: '$teal7',
