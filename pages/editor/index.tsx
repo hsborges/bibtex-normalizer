@@ -44,7 +44,6 @@ const Grid = styled('div', {
   display: 'flex',
   flexFlow: 'row',
   columnGap: '1em',
-  fontSize: '14px',
   width: 'calc(100% + 15px)',
 
   '@sm': { flexFlow: 'column' },
@@ -68,6 +67,7 @@ const StyledCodeMirror = styled(CodeMirror, {
   border: '1px solid $teal6',
 
   '& .cm-scroller': { overflow: 'scroll' },
+  '& .cm-placeholder': { color: '$gray11' },
 });
 
 const CodeMirrorWraper = styled(
@@ -95,8 +95,6 @@ const CodeMirrorWraper = styled(
   {
     flexGrow: 1,
     position: 'relative',
-    opacity: 0.75,
-    fontWeight: 'bolder',
     border: '2px solid transparent',
 
     '&.has-syntax-error': {
@@ -108,15 +106,17 @@ const CodeMirrorWraper = styled(
       bottom: 15,
       right: '50%',
       transform: 'translate(50%)',
+      fontWeight: 'bolder',
 
+      '& > span': { backgroundColor: 'White' },
       '& > span:nth-child(2)': {
-        color: '$purple8',
+        color: '$purple11',
       },
       '& > span:nth-child(3)': {
-        color: '$amber8',
+        color: '$amber11',
       },
       '& > span:nth-child(1), & > span:nth-child(4)': {
-        color: '$tomato8',
+        color: '$tomato11',
       },
 
       '& > span + span': {
@@ -151,7 +151,7 @@ const ActionsMenu = styled('div', {
     },
 
     [`& > ${Button} + ${Button}`]: {
-      marginLeft: '1em',
+      marginLeft: '0.5em',
     },
   },
 });
@@ -567,7 +567,7 @@ export default function SettingComponent() {
             onOpenChange={(opened) => setToast({ ...toast, opened })}
             duration={3000}
           >
-            <Toast.Title css={{ color: toast.failed ? '$tomato9' : '$teal9' }}>
+            <Toast.Title css={{ color: toast.failed ? '$tomato11' : '$teal11' }}>
               {toast.failed ? '✖' : '✔'} | {toast.title}
             </Toast.Title>
             <Toast.Description>{toast.description}</Toast.Description>

@@ -44,14 +44,14 @@ export default styled('button', {
         color: 'White',
       },
       primary: {
-        backgroundColor: '$teal9',
-        borderColor: '$teal10',
+        backgroundColor: '$teal11',
+        borderColor: '$teal11',
         color: 'White',
       },
       warning: {
         color: 'White',
-        border: '1px solid $tomato10',
-        backgroundColor: '$tomato10',
+        border: '1px solid $tomato11',
+        backgroundColor: '$tomato11',
         fontWeight: 'bolder',
       },
     },
@@ -76,12 +76,12 @@ export default styled('button', {
     {
       color: 'primary',
       bordered: true,
-      css: { color: '$teal9', borderColor: '$teal9' },
+      css: { color: '$teal11', borderColor: '$teal11' },
     },
     {
       color: 'warning',
       bordered: true,
-      css: { color: '$tomato10', borderColor: '$tomato10' },
+      css: { color: '$tomato11', borderColor: '$tomato11' },
     },
   ],
   defaultVariants: {
