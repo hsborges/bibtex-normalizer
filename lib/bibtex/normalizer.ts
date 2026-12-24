@@ -79,9 +79,14 @@ export default function normalize(node: Node, config?: BibtexNormalizerConfig): 
       )
       .join(',\n  ')}\n`;
   } else if (node instanceof ConcatNode) {
-    if (node.concat.length > 1) {
+    // The depth is above zero when the input ends before the value does.
+    const parts = node.concat.map((part) =>
+      part.type === 'literal' ? part : { ...part, value: part.value + '}'.repeat(part.depth) }
+    );
+
+    if (parts.length > 1) {
       // Padding or trimming the parts would change the spaces of the resulting value.
-      return node.concat
+      return parts
         .map(({ type, value }) => {
           if (type === 'literal') return value;
           return type === 'braced' || config?.normalizer.useBraces ? `{${value}}` : `"${value}"`;
@@ -89,8 +94,8 @@ export default function normalize(node: Node, config?: BibtexNormalizerConfig): 
         .join(' # ');
     }
 
-    const [part] = node.concat;
-    if (!part) return '';
+    const [part] = parts;
+    if (!part) return '{  }';
 
     const fieldName = node.parent.name.trim().toLowerCase();
     let fieldValue = part.value.trim();

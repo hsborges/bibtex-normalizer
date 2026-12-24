@@ -189,3 +189,13 @@ test.each([
   expect(run(input)).toBe(expected);
   expect(run(expected)).toBe(expected);
 });
+
+test.each([
+  ['field without value', '@misc{k, note}', '{  }'],
+  ['unterminated value', '@misc{k, note={a {b', '{ a {b} }'],
+  ['unterminated concatenation', '@misc{k, note="a" # "b {c', '{a} # {b {c}}'],
+])('%s is completed', (_, input, expected) => {
+  const output = `@misc {k,\n  note         = ${expected}\n}`;
+  expect(run(input)).toBe(output);
+  expect(run(output)).toBe(output);
+});
