@@ -28,7 +28,7 @@ const ARTICLE = `@Article{Smith2020,
 }`;
 
 const NORMALIZED_ARTICLE = `@article {Smith2020,
-  author       = { John Smith and Jane Doe },
+  author       = { Smith, John and Doe, Jane },
   title        = { Mining {GitHub} repositories },
   journal      = { J. Softw. },
   year         = 2020,
@@ -50,10 +50,17 @@ describe('full output', () => {
     );
   });
 
-  test('other blocks and text are joined by line breaks', () => {
-    expect(run(' hi \n@String{a = "x"}@preamble{"p"}@comment{ c }@misc{k}')).toBe(
-      'hi\n@string { a = "x" }\n@preamble { "p" }\n@comment { c }\n@misc {k,\n  \n}'
-    );
+  test('text is followed by a line break and blocks by a blank line', () => {
+    const output =
+      'hi\n@string { a = "x" }\n\n@preamble { "p" }\n\n@comment { c }\n\n@misc {k,\n  \n}';
+    expect(run(' hi \n@String{a = "x"}@preamble{"p"}\n@comment{ c }@misc{k}')).toBe(output);
+    expect(run(output)).toBe(output);
+  });
+
+  test('text that starts with "@" is separated like a block', () => {
+    const output = '@misc {k,\n  \n}\n\n@foo=1';
+    expect(run('@misc{k}@foo=1')).toBe(output);
+    expect(run(output)).toBe(output);
   });
 
   test('empty input', () => {
@@ -67,13 +74,17 @@ describe('options', () => {
     ['useBraces off, quoted', 'note="n"', { useBraces: false }, '"n"'],
     ['useBraces off, braced', 'note={n}', { useBraces: false }, '{ n }'],
     ['useBraces off, literal', 'note=n', { useBraces: false }, 'n'],
-    // Bug: bracing a literal turns an @string reference into plain text.
-    ['useBraces on, literal', 'note=n', { useBraces: true }, '{ n }'],
+    ['useBraces on, macro', 'journal=acm', { useBraces: true }, 'acm'],
+    ['useBraces on, macro in author', 'author=doe', { useBraces: true }, 'doe'],
+    ['useBraces on, macro in title', 'title=github', { useBraces: true }, 'github'],
+    ['useBraces on, number', 'note=12', { useBraces: true }, '{ 12 }'],
+    ['useBraces on, value without delimiters', 'pages=1--10', { useBraces: true }, '{ 1--10 }'],
+    ['useBraces off, number', 'note=12', { useBraces: false }, '12'],
     [
       'autoFormatFields on',
       'author={B, A and C  D}',
       { autoFormatFields: true },
-      '{ A B and C D }',
+      '{ B, A and D, C }',
     ],
     ['autoFormatFields off', 'author={B, A}', { autoFormatFields: false }, '{ B, A }'],
     ['preserveNames on', 'title={On GITHUB}', {}, '{ On {GitHub} }'],
@@ -97,16 +108,51 @@ describe('options', () => {
     expect(run(input, { clearEntries: false })).toContain('  note         = { n },\n');
   });
 
-  test('clearEntries drops every field of an unknown entry', () => {
-    // Bug: data loss, e.g. for biblatex types such as @online.
-    expect(run('@online{k, title={t}}', { clearEntries: true })).toBe('@online {k,\n  \n}');
+  test('clearEntries keeps crossref', () => {
+    expect(run('@misc{k, crossref={c}, note={n}}', { clearEntries: true })).toBe(
+      '@misc {k,\n  crossref     = { c }\n}'
+    );
+  });
+
+  test('clearEntries keeps every field of an unknown entry', () => {
+    expect(run('@online{k, title={t}}', { clearEntries: true })).toBe(
+      '@online {k,\n  title        = { t }\n}'
+    );
+  });
+
+  test('clearEntries keeps every field of an entry with normalize off', () => {
+    const output = normalize(generateAST('@misc{k, note={n}}'), {
+      normalizer: { ...DEFAULT.normalizer, clearEntries: true },
+      entries: DEFAULT.entries.map((e) => ({ ...e, normalize: e.entry !== 'misc' })),
+    });
+    expect(output).toBe('@misc {k,\n  note         = { n }\n}');
   });
 });
 
-test.each(['month', 'year', 'volume', 'number'])('%s is always literal unless empty', (name) => {
+test.each(['month', 'year', 'volume', 'number'])('%s loses the delimiters of a number', (name) => {
   expect(value(`${name}={ 1 }`)).toBe('1');
   expect(value(`${name}="1"`, { useBraces: false })).toBe('1');
   expect(value(`${name}={}`)).toBe('{  }');
+  expect(value(`${name}={1 a}`)).toBe('{ 1 a }');
+  expect(value(`${name}="1-2"`, { useBraces: false })).toBe('"1-2"');
+});
+
+test.each([
+  ['month={Jan}', 'Jan'],
+  ['month={January}', '{ January }'],
+  ['month=foo', 'foo'],
+  ['year={in press}', '{ in press }'],
+  ['year={jan}', '{ jan }'],
+  ['volume={abs/1706.03762}', '{ abs/1706.03762 }'],
+  ['number=3-4', '{ 3-4 }'],
+])('%s becomes %s', (field, expected) => {
+  expect(value(field)).toBe(expected);
+});
+
+test('a missing key is left empty', () => {
+  const output = run('@article{note={n}}');
+  expect(output).toBe('@article {,\n  note         = { n }\n}');
+  expect(run(output)).toBe(output);
 });
 
 test('unknown entries keep the field order', () => {
@@ -123,39 +169,48 @@ test.each([ARTICLE, 'hi\n\n@string{a = "x"}\n@misc{k, month={}, note=n}', '@onli
   }
 );
 
-describe('current behaviour that looks wrong', () => {
+describe('concatenation', () => {
   test.each([
-    // Bug: "#" is lost, the output is not valid BibTeX.
-    ['concatenation', 'note="a" # "b"', '{ a }{ b }'],
-    // Bug: a multi-word value without delimiters is not valid BibTeX.
-    ['multi-word literal', 'month={1 January}', '1 January'],
-    // Bug: a "Last, Jr., First" name changes again on the second run.
-    ['name with suffix', 'author={Smith, Jr., John}', '{ John Smith, Jr. }'],
-    // Bug: splits inside a braced name, leaving unbalanced braces.
-    ['braced author with comma', 'author={{Company, Inc.}}', '{ Inc.} {Company }'],
-    // Bug: "." does not match line breaks, so last and first name are not swapped.
-    ['author split over lines', 'author={Smith,\n John}', '{ Smith John }'],
-    // Bug: any braces around the name count as if they protected it.
-    ['name between braced words', 'title={{A} GitHub {B}}', '{ {A} GitHub {B} }'],
-  ])('%s', (_, field, expected) => {
-    expect(value(field)).toBe(expected);
+    ['parts are joined without padding', 'note="a" # { b}', {}, '{a} # { b}'],
+    ['quotes are kept with useBraces off', 'note="a "#{b}', { useBraces: false }, '"a " # {b}'],
+    ['literals stay bare', 'month="1~" # jan # 2', {}, '{1~} # jan # 2'],
+    ['names are not formatted', 'author="B, A and " # knuth', {}, '{B, A and } # knuth'],
+    ['titles are not formatted', 'title="on github  " # x', {}, '{on github  } # x'],
+  ])('%s', (_, field, options, expected) => {
+    expect(value(field, options)).toBe(expected);
+    expect(value(`note=${expected}`, options)).toBe(expected);
   });
+});
 
-  test('missing key is printed as "undefined"', () => {
-    expect(run('@misc{note={n}}')).toBe('@misc {undefined,\n  note         = { n }\n}');
-  });
+test.each([
+  ['multi-line string', '@STRING{\n a =\n  "x"\n}', '@string { a =\n  "x" }'],
+  ['multi-line comment', '@comment{a\n  b}', '@comment { a\n  b }'],
+  ['multi-line preamble', '@preamble{"a"\n # "b"}', '@preamble { "a"\n # "b" }'],
+  ['empty comment', '@comment{}', '@comment {  }'],
+  ['parenthesised string', '@string(a = "x")', '@string ( a = "x" )'],
+  ['parenthesised comment with a brace', '@comment(a } b)', '@comment ( a } b )'],
+  ['unterminated comment', '@comment{a {b', '@comment { a {b} }'],
+  ['unterminated parenthesised string', '@string(a = {x', '@string ( a = {x} )'],
+  ['unterminated quotes', '@string(a = "x :) {y', '@string ( a = "x :) {y}" )'],
+  ['command without body', 'hi @Misc ', 'hi\n@Misc'],
+])('%s', (_, input, expected) => {
+  expect(run(input)).toBe(expected);
+  expect(run(expected)).toBe(expected);
+});
 
-  test.each([
-    ['multi-line comment', '@comment{a\nb}', TypeError],
-    ['parenthesised string', '@string(a = "x")', TypeError],
-    ['command without body', '@misc', TypeError],
-  ])('%s throws', (_, input, error) => {
-    expect(() => run(input)).toThrow(error);
-  });
+test.each([
+  ['field without value', '@misc{k, note}', '{  }'],
+  ['unterminated field', '@misc{k, note\n', '{  }'],
+  ['unterminated value', '@misc{k, note={a {b', '{ a {b} }'],
+  ['unterminated concatenation', '@misc{k, note="a" # "b {c', '{a} # {b {c}}'],
+])('%s is completed', (_, input, expected) => {
+  const output = `@misc {k,\n  note         = ${expected}\n}`;
+  expect(run(input)).toBe(output);
+  expect(run(output)).toBe(output);
+});
 
-  test('preserved names are used as unescaped regular expressions', () => {
-    expect(() => value('title={x}', { preserveNames: { enabled: true, names: ['C++'] } })).toThrow(
-      SyntaxError
-    );
-  });
+test('a number used as title is protected on the first run', () => {
+  const options = { preserveNames: { enabled: true, names: ['1984'] } };
+  expect(value('title = 1984', options)).toBe('{ {1984} }');
+  expect(value('title = { {1984} }', options)).toBe('{ {1984} }');
 });

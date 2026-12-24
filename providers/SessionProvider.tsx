@@ -1,79 +1,61 @@
 /**
  * @author Hudson Silva Borges
  */
-import { maxBy } from 'lodash';
-import { createContext, useState } from 'react';
+import { createContext, useEffect, useState } from 'react';
 
-import type { BibtexFieldType } from '../lib/bibtex/definitions';
-import normalize from '../lib/bibtex/normalizer';
-import type { EntryNode } from '../lib/bibtex/parser';
-import { compareTwoStrings } from '../lib/similarity';
+import { findEntry, updateEntry } from '../lib/entry-cache';
 
-type EntryNodeRepresentation = Partial<Record<BibtexFieldType, string>>;
+const CONTENT_KEY = 'BN_EDITOR_CONTENT';
 
 const SessionContext = createContext<{
   content: string;
   updateContent?: (content: string) => void;
-  findEntry?: (key: string, title?: string) => EntryNodeRepresentation | null;
-  updateEntry?: (entry: EntryNode) => void;
+  findEntry?: typeof findEntry;
+  updateEntry?: typeof updateEntry;
 }>({ content: '' });
 
-function localTitleNormalizer(arg = '') {
-  return arg
-    .toLowerCase()
-    .split('')
-    .filter((c) => /[\w\s]/g.test(c))
-    .join('')
-    .replaceAll(/\s+/g, ' ')
-    .trim();
+function readContent(): string {
+  try {
+    return window.sessionStorage.getItem(CONTENT_KEY) ?? '';
+  } catch {
+    return '';
+  }
+}
+
+function saveContent(content: string): void {
+  try {
+    // Remove first: if the new text does not fit, the old one must not come back.
+    window.sessionStorage.removeItem(CONTENT_KEY);
+    if (content) window.sessionStorage.setItem(CONTENT_KEY, content);
+  } catch {
+    // Storage full or blocked: the text stays in memory only.
+  }
 }
 
 export const SessionProvider = ({ children }) => {
-  const [content, setContent] = useState('');
+  // null until the stored text is read, which has to wait for hydration.
+  const [content, setContent] = useState<string | null>(null);
 
-  function findEntry(key: string, title = ''): EntryNodeRepresentation | null {
-    const cache = window.sessionStorage.getItem(key);
+  useEffect(() => setContent((current) => current ?? readContent()), []);
 
-    if (!cache) return null;
+  useEffect(() => {
+    if (content === null) return;
 
-    const parsedCache: [EntryNodeRepresentation] = JSON.parse(cache);
-    return maxBy(parsedCache, (c) => compareTwoStrings(c.title ?? '', title));
-  }
+    const save = () => saveContent(content);
 
-  function updateEntry(entry: EntryNode): void {
-    const cache = window.sessionStorage.getItem(entry.key);
-
-    const entryData = entry.fields.reduce(
-      (memo, field) => ({ ...memo, [field.name.trim().toLowerCase()]: normalize(field.value) }),
-      {} as EntryNodeRepresentation
-    );
-
-    if (!cache) {
-      window.sessionStorage.setItem(entry.key, JSON.stringify([entryData]));
-    } else {
-      const parsedCache: [EntryNodeRepresentation] = JSON.parse(cache);
-
-      const [similar, similarity] = parsedCache.reduce<null | [EntryNodeRepresentation, number]>(
-        (similar, c) => {
-          const value = compareTwoStrings(
-            localTitleNormalizer(c.title),
-            localTitleNormalizer(entryData.title)
-          );
-          if (!similar || similar[1] < value) return [c, value];
-          else return similar;
-        },
-        null
-      );
-
-      if (similarity > 0.9) Object.assign(similar, entryData);
-      else parsedCache.push(entryData);
-
-      window.sessionStorage.setItem(entry.key, JSON.stringify(parsedCache));
-    }
-  }
+    // Both: a background tab that the browser discards never gets a pagehide.
+    window.addEventListener('pagehide', save);
+    document.addEventListener('visibilitychange', save);
+    return () => {
+      window.removeEventListener('pagehide', save);
+      document.removeEventListener('visibilitychange', save);
+    };
+  }, [content]);
 
   return (
-    <SessionContext.Provider value={{ content, updateContent: setContent, findEntry, updateEntry }}>
+    <SessionContext.Provider
+      value={{ content: content ?? '', updateContent: setContent, findEntry, updateEntry }}
+    >
       {children}
     </SessionContext.Provider>
   );

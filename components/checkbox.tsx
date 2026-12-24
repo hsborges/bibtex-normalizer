@@ -21,6 +21,7 @@ const CheckboxRoot = styled(Checkbox.Root, {
   justifyContent: 'center',
   boxShadow: '0 2px 10px $teal9',
   '&:hover': { backgroundColor: '$teal2' },
+  '&:focus-visible': { outline: '2px solid $teal11', outlineOffset: 2 },
   '&[disabled]': { backgroundColor: '$teal3', color: '$teal8', borderColor: '$teal8' },
 });
 const CheckboxIndicator = styled(Checkbox.Indicator, { display: 'flex', alignItems: 'center' });

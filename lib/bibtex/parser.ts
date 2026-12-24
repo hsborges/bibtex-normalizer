@@ -34,6 +34,7 @@ export class BlockNode {
 
 export class CommentNode {
   type = 'comment' as const;
+  quoted = false; // Never set: quotes mean nothing in a comment.
   constructor(
     public init: number,
     public parent: BlockNode,
@@ -47,6 +48,7 @@ export class CommentNode {
 
 export class PreambleNode {
   type = 'preamble' as const;
+  quoted = false;
   constructor(
     public init: number,
     public parent: BlockNode,
@@ -60,6 +62,7 @@ export class PreambleNode {
 
 export class StringNode {
   type = 'string' as const;
+  quoted = false;
   constructor(
     public init: number,
     public parent: BlockNode,
@@ -180,8 +183,9 @@ export function generateAST(input: string): RootNode {
     if (char === '\n') {
       line++;
       column = 0;
+    } else {
+      column++;
     }
-    column++;
 
     switch (node.type) {
       case 'root': {
@@ -255,14 +259,15 @@ export function generateAST(input: string): RootNode {
       case 'comment':
       case 'string':
       case 'preamble':
+        // Inside quotes or braces, which includes any block opened with one, parentheses are plain text.
         if (char === '{') {
           node.braces++;
-        } else if (char === '}') {
+        } else if (char === '}' && node.braces > 0) {
           node.braces--;
-        } else if (char === '(') {
-          node.parens++;
-        } else if (char === ')') {
-          node.parens--;
+        } else if (node.braces === 0) {
+          if (char === '"' && node.type !== 'comment') node.quoted = !node.quoted;
+          else if (char === '(' && !node.quoted) node.parens++;
+          else if (char === ')' && !node.quoted) node.parens--;
         }
         node.raw += char;
         if (node.braces === 0 && node.parens === 0) {
@@ -280,12 +285,13 @@ export function generateAST(input: string): RootNode {
           if (!node.key) {
             throw new BibTeXSyntaxError(input, node, i, line, column);
           }
-          const field: FieldNode = new FieldNode(i + 1, node, node.key);
+          const field: FieldNode = new FieldNode(node.init, node, node.key);
           node.fields.push(field);
           node.key = undefined;
           node = field.value;
         } else if (isWhitespace(char)) {
-          //TODO
+          // Point at the key (or the first field name), not at the whitespace before it.
+          if (!node.key) node.init = i + 1;
         } else if (char.match(/[=#,{}()[\]]/)) {
           throw new BibTeXSyntaxError(input, node, i, line, column);
         } else {
@@ -355,7 +361,7 @@ export function generateAST(input: string): RootNode {
           node = node.parent;
         } else if (char === ',') {
           node = new FieldNode(i + 1, node.parent.parent.parent);
-        } else if (char === '}') {
+        } else if (char === '}' || char === ')') {
           node = node.parent.parent.parent.parent.parent; // root
         } else if (char === '#') {
           node = node.parent;
@@ -413,7 +419,7 @@ export class BibTeXSyntaxError extends Error {
   constructor(
     input: string,
     public node: Node,
-    pos: number,
+    public pos: number,
     public line: number,
     public column: number
   ) {

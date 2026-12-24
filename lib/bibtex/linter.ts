@@ -3,13 +3,37 @@
  */
 
 import type { Action, Diagnostic } from '@codemirror/lint';
-import { capitalize, flatten, intersection } from 'lodash';
+import { capitalize, flatten } from 'lodash';
 
 import type { BibtexEntryConfig } from '../../providers/ConfigProvider';
+import { createFieldResolver } from './crossref';
 import type { BibtexFieldType } from './definitions';
 import * as BibtexEntries from './entries';
 import * as BibtexFields from './fields';
 import { BlockNode, EntryNode, FieldNode, type Node, RootNode } from './parser';
+
+/** Range of the field at `from` and the comma before it, or null when its value is never closed */
+function fieldRange(text: string, from: number): { from: number; to: number } | null {
+  let depth = 0;
+  let quoted = false;
+  let end = from;
+
+  for (; end < text.length; end++) {
+    const char = text[end];
+    if (depth === 0 && !quoted && /[,})]/.test(char)) break;
+    if (char === '{') depth++;
+    else if (char === '}') depth--;
+    else if (char === '"' && depth === 0) quoted = !quoted;
+  }
+
+  if (depth > 0 || quoted) return null;
+
+  const before = text.slice(0, from).trimEnd();
+  return {
+    from: before.endsWith(',') ? before.slice(0, -1).trimEnd().length : before.length,
+    to: from + text.slice(from, end).trimEnd().length,
+  };
+}
 
 const Actions = {
   TO_LOWER_CASE: {
@@ -29,16 +53,8 @@ const Actions = {
   REMOVE_FIELD: {
     name: 'remove',
     apply(view, from) {
-      const content = view.state.doc.toJSON().join('\n');
-      view.update([
-        view.state.update({
-          changes: {
-            from: content.substring(0, from).trimEnd().length,
-            to: content.indexOf('\n', from),
-            insert: '',
-          },
-        }),
-      ]);
+      const changes = fieldRange(view.state.doc.toString(), from);
+      if (changes) view.update([view.state.update({ changes })]);
     },
   } as Action,
 };
@@ -59,6 +75,8 @@ type ExtendedDiagnostic = Diagnostic & { type: DiagnosticType; node?: Node };
 export default function lint(node: Node, config?: BibtexEntryConfig[]): Array<ExtendedDiagnostic> {
   const keys: Set<string> = new Set();
   const diagnostic: Array<ExtendedDiagnostic> = [];
+
+  const resolveField = createFieldResolver(node);
 
   (function validate(node: Node): void {
     const additionalEntries = ['string', 'comment', 'preamble'];
@@ -91,19 +109,15 @@ export default function lint(node: Node, config?: BibtexEntryConfig[]): Array<Ex
         }
 
         if (node.block instanceof EntryNode) {
+          const entry = node.block;
           const data: BibtexEntryConfig | undefined = config.find(
             (ec) => ec.entry === node.command.trim().toLowerCase()
           );
 
-          for (const requiredField of data.requiredFields) {
+          for (const requiredField of data?.requiredFields ?? []) {
             const rfArray = typeof requiredField === 'string' ? [requiredField] : requiredField;
 
-            if (
-              intersection(
-                node.block.fields.map((f) => f.name.trim().toLowerCase()),
-                rfArray
-              ).length === 0
-            ) {
+            if (!rfArray.some((name) => resolveField(entry, name))) {
               diagnostic.push({
                 ...pos,
                 message: `Entry missing required field(s) ${rfArray
@@ -187,7 +201,11 @@ export default function lint(node: Node, config?: BibtexEntryConfig[]): Array<Ex
           });
         }
 
-        if (data?.normalize && !flatten(data.requiredFields).includes(normalizedFieldName)) {
+        if (
+          data?.normalize &&
+          normalizedFieldName !== 'crossref' &&
+          !flatten(data.requiredFields).includes(normalizedFieldName)
+        ) {
           diagnostic.push({
             ...pos,
             message: `Field "${node.name.trim()}" is not mandatory on @${node.parent.parent.command.toLocaleLowerCase()}`,
@@ -201,7 +219,9 @@ export default function lint(node: Node, config?: BibtexEntryConfig[]): Array<Ex
 
       if (data?.validators) {
         const validator = data.validators?.[normalizedFieldName];
-        if (validator && !validator.test(node.value.toString())) {
+        const value = node.value.toString();
+        // Unlike test(), search() ignores the lastIndex that "g" and "y" expressions keep between calls.
+        if (value && validator && value.search(validator) === -1) {
           diagnostic.push({
             from: node.init,
             to: node.init + node.name.length,

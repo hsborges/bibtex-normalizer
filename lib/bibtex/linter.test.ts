@@ -1,6 +1,9 @@
+import { EditorState } from '@codemirror/state';
+import type { EditorView } from '@codemirror/view';
 import { describe, expect, test } from 'vitest';
 
 import { DEFAULT, MINIMAL } from '../../providers/ConfigProfiles';
+import { Pages } from './fields';
 import lint from './linter';
 import { generateAST } from './parser';
 
@@ -33,10 +36,9 @@ describe('diagnostics', () => {
       [['DUPLICATED_KEY', 'error', 'k', 49]],
     ],
     [
-      // Bug: the range ignores the whitespace before the key.
       'DUPLICATED_KEY after whitespace',
       `@misc{kk, ${MISC}}\n@misc{ kk, ${MISC}}`,
-      [['DUPLICATED_KEY', 'error', ' k', 50]],
+      [['DUPLICATED_KEY', 'error', 'kk', 51]],
     ],
     [
       'DUPLICATED_FIELD, ignoring case',
@@ -52,7 +54,7 @@ describe('diagnostics', () => {
       '@online{k, title={t}}',
       [['UNKNOWN_ENTRY', 'error', '@online', 0]],
     ],
-    ['UNKNOWN_FIELD', `@misc{k, ${MISC}, doi={d}}`, [['UNKNOWN_FIELD', 'error', 'doi', 43]]],
+    ['UNKNOWN_FIELD', `@misc{k, ${MISC}, foo={d}}`, [['UNKNOWN_FIELD', 'error', 'foo', 43]]],
     ['NOT_REQUIRED', `@misc{k, ${MISC}, note={n}}`, [['NOT_REQUIRED', 'info', 'note', 43]]],
     [
       'VALIDATION_ERROR',
@@ -66,13 +68,77 @@ describe('diagnostics', () => {
 
   test('messages and actions', () => {
     const [missing, unknown] = lint(
-      generateAST('@misc{k, author={a}, year=2020, doi={d}}'),
+      generateAST('@misc{k, author={a}, year=2020, foo={d}}'),
       DEFAULT.entries
     );
     expect(missing.message).toBe('Entry missing required field(s) "title"');
     expect(missing.actions).toBeUndefined();
     expect(unknown.message).toBe('Unknown bibtex field');
     expect(unknown.actions.map((a) => a.name)).toEqual(['remove']);
+  });
+});
+
+test.each([
+  'abstract',
+  'archiveprefix',
+  'doi',
+  'eprint',
+  'isbn',
+  'issn',
+  'keywords',
+  'primaryclass',
+  'url',
+  'urldate',
+])('%s is a known field', (field) => {
+  expect(run(`@misc{k, ${MISC}, ${field}={x}}`)).toEqual([['NOT_REQUIRED', 'info', field, 43]]);
+});
+
+describe('remove action', () => {
+  /** Applies the "remove" action of the field called "foo" */
+  const remove = (doc: string) => {
+    const { from, to, actions } = lint(generateAST(doc), DEFAULT.entries).find(
+      (d) => d.type === 'UNKNOWN_FIELD' && doc.startsWith('foo', d.from)
+    );
+    const view = {
+      state: EditorState.create({ doc }),
+      update([transaction]) {
+        this.state = transaction.state;
+      },
+    };
+    actions[0].apply(view as unknown as EditorView, from, to);
+    return view.state.doc.toString();
+  };
+
+  test.each([
+    ['first', '@misc{k,\n  foo={1},\n  note={n}\n}\n', '@misc{k,\n  note={n}\n}\n'],
+    [
+      'middle',
+      '@misc{k,\n  note={n},\n  foo={1},\n  year=2020\n}',
+      '@misc{k,\n  note={n},\n  year=2020\n}',
+    ],
+    ['last', '@misc{k,\n  note={n},\n  foo={1}\n}\n', '@misc{k,\n  note={n}\n}\n'],
+    ['last, trailing comma', '@misc{k,\n  note={n},\n  foo=1,\n}', '@misc{k,\n  note={n},\n}'],
+    ['only', '@misc{k,\n  foo={1}\n}', '@misc{k\n}'],
+    ['same line', '@misc{k, title={T}, foo={1}, note={n}}', '@misc{k, title={T}, note={n}}'],
+    ['closing brace on the line', '@misc{k,\n  note={n},\n  foo={1}}', '@misc{k,\n  note={n}}'],
+    ['literal before a brace', '@misc{k, note={n}, foo=1}', '@misc{k, note={n}}'],
+    ['parentheses', '@misc(k, note={n}, foo={1})', '@misc(k, note={n})'],
+    ['leading commas', '@misc{k\n  , foo={1}\n  , note={n}\n}', '@misc{k\n  , note={n}\n}'],
+    ['multi-line', '@misc{k,\n  foo = {a,\n    b\n  },\n  note={n}\n}', '@misc{k,\n  note={n}\n}'],
+    ['concatenation', '@misc{k, foo = "a, b" # c # {d, e}, note={n}}', '@misc{k, note={n}}'],
+    ['nested braces', '@misc{k, foo={a {b}, c}, note={n}}', '@misc{k, note={n}}'],
+    ['quote in braces', '@misc{k, foo={a " b}, note={n}}', '@misc{k, note={n}}'],
+    ['brace and quote in quotes', '@misc{k, foo="a {b}, {"} c", note={n}}', '@misc{k, note={n}}'],
+    ['no value', '@misc{k, foo, note={n}}', '@misc{k, note={n}}'],
+    ['other entries', '@misc{k, foo={1}}\n@misc{l, note={n}}', '@misc{k}\n@misc{l, note={n}}'],
+  ])('%s', (_, input, expected) => {
+    expect(remove(input)).toBe(expected);
+    expect(() => generateAST(expected)).not.toThrow();
+  });
+
+  test('keeps the text when the value is never closed', () => {
+    const input = '@misc{k,\n  foo={{1,\n  note={n}\n}\n\n@misc{l, note={n}}';
+    expect(remove(input)).toBe(input);
   });
 });
 
@@ -90,11 +156,83 @@ describe('"a or b" required fields', () => {
   });
 });
 
+describe('empty values', () => {
+  test.each(['year={}', 'year={  }', 'year=""', 'year'])('%s is a missing field', (year) => {
+    expect(run(`@misc{k, author={a}, title={t}, ${year}}`)).toEqual([
+      ['MISSING_FIELD', 'error', '@misc', 0],
+    ]);
+  });
+
+  test('do not count for "a or b" fields, unless the other one is filled', () => {
+    const book = (names: string) => `@book{k, ${names}, title={t}, publisher={p}, year=2020}`;
+    expect(run(book('author={}, editor={}'), MINIMAL.entries)).toHaveLength(1);
+    expect(run(book('author={}, editor={e}'), MINIMAL.entries)).toEqual([]);
+  });
+});
+
+describe('crossref', () => {
+  const PARENT = '@proceedings{Conf, title={P}, year=2020}';
+  const missing = (input: string) =>
+    lint(generateAST(input), MINIMAL.entries)
+      .filter((d) => d.type === 'MISSING_FIELD')
+      .map((d) => d.message.replace('Entry missing required field(s) ', ''));
+
+  test.each([
+    [
+      'inherits year, and booktitle from title',
+      `@inproceedings{k, author={a}, title={t}, crossref={conf}}\n${PARENT}`,
+      [],
+    ],
+    [
+      'still reports what neither entry has',
+      `@inproceedings{k, title={t}, crossref={Conf}}\n${PARENT}`,
+      ['"author"'],
+    ],
+    [
+      'does not inherit a field that is present but empty',
+      `@inproceedings{k, author={a}, title={t}, year={}, crossref={Conf}}\n${PARENT}`,
+      ['"year"'],
+    ],
+    [
+      'does not inherit empty values',
+      '@inproceedings{k, author={a}, title={t}, crossref={p}}\n@misc{p, title={}, year=2020}',
+      ['"booktitle"'],
+    ],
+    [
+      'uses the first of the entries sharing the key',
+      `@inproceedings{k, author={a}, title={t}, crossref={Conf}}\n${PARENT}\n@misc{Conf}`,
+      [],
+    ],
+    [
+      'falls back to title when the booktitle of the parent is empty',
+      '@inproceedings{k, author={a}, title={t}, crossref={p}}\n@misc{p, title={P}, booktitle={}, year=2020}',
+      [],
+    ],
+    [
+      'an entry does not inherit from itself',
+      '@inproceedings{k, author={a}, title={t}, year=2020, crossref={k}}',
+      ['"booktitle"'],
+    ],
+    [
+      'unknown parent',
+      '@inproceedings{k, author={a}, title={t}, crossref={x}}',
+      ['"booktitle"', '"year"'],
+    ],
+  ])('%s', (_, input, expected) => {
+    expect(missing(input)).toEqual(expected);
+  });
+
+  test('is never reported as not required', () => {
+    expect(run(`@misc{k, ${MISC}, crossref={x}}`)).toEqual([]);
+  });
+});
+
 describe('validators', () => {
   test.each([
     ['year', '2020', true],
     ['year', '20', false],
     ['month', 'jan', true],
+    ['month', 'Jan', true],
     ['month', 'January', false],
     ['volume', '12', true],
     ['volume', '12a', false],
@@ -104,12 +242,53 @@ describe('validators', () => {
     ['pages', '1-2', true],
     ['pages', '1--2', true],
     ['pages', '43+', true],
-    // Bug: the description of the field lists this form as valid.
-    ['pages', '7,41,73-97', false],
+    ['pages', '7,41,73-97', true],
+    ['pages', '7, 41, 73 -- 97', true],
+    ['pages', '23:1--23:30', true],
+    ['pages', 'e1234', true],
+    ['pages', 'S12--S20', true],
+    ['pages', '1–2', true],
+    ['pages', 'many', false],
+    ['pages', '1-2-3', false],
+    ['pages', '1---2', false],
+    ['pages', '1,', false],
+    ['pages', ',1', false],
+    ['pages', '1 2', false],
   ])('%s = {%s} valid: %s', (field, value, valid) => {
     const types = run(`@misc{k, ${field}={${value}}}`).map(([type]) => type);
     expect(types.includes('VALIDATION_ERROR')).toBe(!valid);
   });
+});
+
+test('@conference has the same rules as @inproceedings', () => {
+  const messages = (type: string, config = DEFAULT.entries) =>
+    lint(generateAST(`@${type}{k, title={t}, note={n}}`), config).map((d) =>
+      d.message.replace(type, '')
+    );
+  expect(messages('conference')).toEqual(messages('inproceedings'));
+  expect(messages('conference', MINIMAL.entries)).toEqual(
+    messages('inproceedings', MINIMAL.entries)
+  );
+});
+
+test('a known entry type without a rule in the config is not checked', () => {
+  const config = DEFAULT.entries.filter((e) => e.entry !== 'conference');
+  expect(run('@conference{k, title={t}, year={20}}', config)).toEqual([]);
+});
+
+test.each(['g', 'y'])('a validator with the "%s" flag gives the same result every time', (flag) => {
+  const config = DEFAULT.entries.map((entry) => ({
+    ...entry,
+    validators: { ...entry.validators, year: new RegExp('\\d{4}', flag) },
+  }));
+  for (let i = 0; i < 3; i++) expect(run(`@misc{k, ${MISC}}`, config)).toEqual([]);
+});
+
+test('the pages validator is fast on long invalid values', () => {
+  const start = performance.now();
+  for (const part of ['1', 'a', ' ', '1,', '1 , ', '1-2,', 'a1:1 - '])
+    expect(Pages.validator.test(`1${part.repeat(10_000)}!`)).toBe(false);
+  expect(performance.now() - start).toBeLessThan(1000);
 });
 
 test('config is needed when there is a known entry, although it is typed as optional', () => {

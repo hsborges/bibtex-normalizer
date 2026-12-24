@@ -17,6 +17,7 @@ const StyledSwitch = styled(ReactSwitch.Root, {
   boxShadow: `0 2px 10px $teal9`,
   WebkitTapHighlightColor: 'rgba(0, 0, 0, 0)',
   '&:focus': { boxShadow: `0 0 0 2px transparent` },
+  '&:focus-visible': { outline: '2px solid $teal11', outlineOffset: 2 },
   '&[data-state="checked"]': { backgroundColor: 'White', border: '1px solid $teal9' },
   '&[data-disabled]': { border: '1px solid $teal6' },
 });

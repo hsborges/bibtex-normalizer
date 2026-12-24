@@ -1,4 +1,4 @@
-import { type Driver, type DriveStep, driver } from 'driver.js';
+import type { Driver, DriveStep } from 'driver.js';
 import 'driver.js/dist/driver.css';
 import { useEffect, useEffectEvent } from 'react';
 
@@ -11,7 +11,7 @@ export default function TourComponent(props: {
 
   // Effect events read the latest props without restarting the tour when the parent re-renders.
   const beforeChange = useEffectEvent((index: number) => props.onBeforeChange?.(index));
-  const createTour = useEffectEvent(() =>
+  const createTour = useEffectEvent(({ driver }: typeof import('driver.js')) =>
     driver({
       steps: props.steps,
       popoverClass: 'bn-tour',
@@ -39,12 +39,17 @@ export default function TourComponent(props: {
     }
 
     let tour: Driver | undefined;
-    const timer = setTimeout(() => {
-      tour = createTour();
+    let unmounted = false;
+    const timer = setTimeout(async () => {
+      // Most visits never show the tour. If it fails to load, the editor works without it.
+      const library = await import('driver.js').catch(() => null);
+      if (!library || unmounted) return;
+      tour = createTour(library);
       tour.drive();
     }, 500);
 
     return () => {
+      unmounted = true;
       clearTimeout(timer);
       tour?.destroy();
     };

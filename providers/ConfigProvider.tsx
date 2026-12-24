@@ -2,10 +2,10 @@
  * @author Hudson Silva Borges
  */
 import { createContext, useEffect, useState } from 'react';
-import regexParser from 'regex-parser';
 
 import type { BibtexEntryType, BibtexFieldType } from '../lib/bibtex/definitions';
 import * as ConfigProfiles from './ConfigProfiles';
+import { loadConfig, saveConfig } from './ConfigStorage';
 
 export type BibtexEntryConfig = {
   entry: BibtexEntryType;
@@ -38,34 +38,22 @@ const ConfigContext = createContext<{
 export const ConfigProvider = ({ children }) => {
   const [config, setConfig] = useState<BibtexNormalizerConfig>(ConfigProfiles.DEFAULT);
 
+  // Not read during the first render, which has to match the prerendered HTML.
+  useEffect(() => setConfig(loadConfig()), []);
+
+  const updateConfig = (data: BibtexNormalizerConfig) => {
+    setConfig(data);
+    saveConfig(data);
+  };
+
   const updateEntryConfig = (data: BibtexEntryConfig) =>
-    setConfig({
+    updateConfig({
       ...config,
       entries: [...config.entries.filter((e) => e.entry !== data.entry), data],
     });
 
   const updateNormalizerConfig = (data: NormalizerCofig) =>
-    setConfig({ ...config, normalizer: data });
-
-  useEffect(
-    () =>
-      localStorage.setItem(
-        'BN_NORMALIZER_CONFIG',
-        JSON.stringify(config, (_key, value) =>
-          value instanceof RegExp ? { $regexp: value.toString() } : value
-        )
-      ),
-    [config]
-  );
-
-  useEffect(() => {
-    const lsConfig = localStorage.getItem('BN_NORMALIZER_CONFIG');
-    if (lsConfig) {
-      setConfig(
-        JSON.parse(lsConfig, (_key, value) => (value.$regexp ? regexParser(value.$regexp) : value))
-      );
-    }
-  }, []);
+    updateConfig({ ...config, normalizer: data });
 
   return (
     <ConfigContext.Provider value={{ config, updateEntryConfig, updateNormalizerConfig }}>

@@ -6,7 +6,7 @@ import { flatten } from 'lodash';
 import type { BibtexNormalizerConfig } from '../../providers/ConfigProvider';
 import type { BibtexEntryType, BibtexFieldType } from './definitions';
 import * as BibtexEntries from './entries';
-import * as BibtexFields from './fields';
+import { formatNames, protectNames } from './names';
 import {
   BlockNode,
   CommentNode,
@@ -20,8 +20,7 @@ import {
 } from './parser';
 
 function padEndBibtexField(field: string): string {
-  const maxTabSize = Math.max(...Object.keys(BibtexFields).map((bf) => bf.length));
-  return field.padEnd(maxTabSize, ' ');
+  return field.padEnd(12, ' ');
 }
 
 function fieldSorter(entry: string, a: string, b: string): number {
@@ -42,86 +41,98 @@ function fieldSorter(entry: string, a: string, b: string): number {
 }
 
 export default function normalize(node: Node, config?: BibtexNormalizerConfig): string {
-  function valueFormater(value: string, type: 'literal' | 'braced' | 'quoted'): string {
-    if (type === 'braced') return `{ ${value} }`;
-    if (type === 'quoted') return `"${value}"`;
-    return value;
-  }
-
-  if (node instanceof RootNode) return node.children.map((c) => normalize(c, config)).join('\n');
-  else if (node instanceof TextNode) return node.text.trim();
+  if (node instanceof RootNode) {
+    return node.children
+      .map((child, i, { [i - 1]: previous }) => {
+        const text = normalize(child, config);
+        // Always a blank line, or a second run would add it: the line break is parsed as a text.
+        return previous instanceof BlockNode && text.startsWith('@') ? `\n${text}` : text;
+      })
+      .join('\n');
+  } else if (node instanceof TextNode) return node.text.trim();
   else if (node instanceof BlockNode) {
-    return `@${node.command.toLowerCase()} {${normalize(node.block, config)}}`;
+    // Only at the end of the input, where any "@" may turn out to be plain text.
+    if (!node.block) return `@${node.command.trim()}`;
+
+    const block = normalize(node.block, config);
+    return `@${node.command.toLowerCase()} ${node.block instanceof EntryNode ? `{${block}}` : block}`;
   } else if (
     node instanceof CommentNode ||
     node instanceof PreambleNode ||
     node instanceof StringNode
   ) {
-    const [, row] = node.raw.trim().match(/^@\w+[{"](.*)[}"]$/i);
-    return ` ${row.trim()} `;
+    // The counters are above zero when the input ends before the block does.
+    const raw =
+      node.raw + '}'.repeat(node.braces) + (node.quoted ? '"' : '') + ')'.repeat(node.parens);
+    const start = node.type.length + 1;
+    return `${raw[start]} ${raw.slice(start + 1, -1).trim()} ${raw.at(-1)}`;
   } else if (node instanceof EntryNode) {
-    return `${node.key},\n  ${node.fields
+    return `${node.key ?? ''},\n  ${node.fields
       .sort((a, b) => fieldSorter(node.parent.command as BibtexEntryType, a.name, b.name))
       .filter((field) => {
         if (!config?.normalizer.clearEntries) return true;
-        const entryConfig = config?.entries.find(
+        const entryConfig = config.entries.find(
           (ce) => ce.entry === field.parent.parent.command.trim().toLowerCase()
         );
+        if (!entryConfig?.normalize) return true;
 
-        return flatten(entryConfig?.requiredFields || []).includes(
-          field.name.trim().toLowerCase() as BibtexFieldType
+        // Without crossref, the entry would lose the fields it inherits.
+        return ['crossref', ...flatten(entryConfig.requiredFields)].includes(
+          field.name.trim().toLowerCase()
         );
       })
       .map(
         (field) =>
-          `${padEndBibtexField(field.name.toLowerCase())} = ${normalize(field.value, config)}`
+          `${padEndBibtexField(field.name.trim().toLowerCase())} = ${normalize(field.value, config)}`
       )
       .join(',\n  ')}\n`;
   } else if (node instanceof ConcatNode) {
-    return node.concat
-      .map((cv) => {
-        let fieldValue = cv.value.trim();
+    // The depth is above zero when the input ends before the value does.
+    const parts = node.concat.map((part) =>
+      part.type === 'literal' ? part : { ...part, value: part.value + '}'.repeat(part.depth) }
+    );
 
-        const type =
-          ['month', 'year', 'volume', 'number'].includes(node.parent.name.trim().toLowerCase()) &&
-          fieldValue !== ''
-            ? 'literal'
-            : config?.normalizer.useBraces
-              ? 'braced'
-              : cv.type;
+    if (parts.length > 1) {
+      // Padding or trimming the parts would change the spaces of the resulting value.
+      return parts
+        .map(({ type, value }) => {
+          if (type === 'literal') return value;
+          return type === 'braced' || config?.normalizer.useBraces ? `{${value}}` : `"${value}"`;
+        })
+        .join(' # ');
+    }
 
-        if (
-          node.parent.name.trim().toLowerCase() === 'title' &&
-          config?.normalizer.preserveNames.enabled
-        ) {
-          config.normalizer.preserveNames.names.forEach((name) => {
-            if (new RegExp(`{.*${name}.*?}`, 'gi').test(fieldValue)) return;
+    const [part] = parts;
+    if (!part) return '{  }';
 
-            fieldValue = ` ${fieldValue} `
-              .replaceAll(new RegExp(`${name}`, 'gi'), `{${name}}`)
-              .replaceAll(/\s+/g, ' ')
-              .trim();
-          });
-        }
+    const fieldName = node.parent.name.trim().toLowerCase();
+    let fieldValue = part.value.trim();
 
-        if (
-          node.parent.name.trim().toLowerCase() === 'author' &&
-          config?.normalizer.autoFormatFields
-        ) {
-          fieldValue = fieldValue
-            .split(/\sand\s/i)
-            .map((author) =>
-              author
-                .replace(/(.*),(.*)/, '$2 $1')
-                .replaceAll(/\s+/g, ' ')
-                .trim()
-            )
-            .join(' and ');
-        }
+    if (
+      (['month', 'year', 'volume', 'number'].includes(fieldName) && /^\d+$/.test(fieldValue)) ||
+      (fieldName === 'month' &&
+        /^(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)$/i.test(fieldValue))
+    ) {
+      return fieldValue;
+    }
 
-        return valueFormater(fieldValue, type);
-      })
-      .join('');
+    if (part.type === 'literal') {
+      // Macro names cannot start with a digit, so 12 and 1--10 are values, not @string references.
+      const isMacro = !/^\d[^{"#]*$/.test(fieldValue);
+      if (isMacro || !config?.normalizer.useBraces) return fieldValue;
+    }
+
+    if (fieldName === 'title' && config?.normalizer.preserveNames.enabled) {
+      fieldValue = protectNames(fieldValue, config.normalizer.preserveNames.names);
+    }
+
+    if (fieldName === 'author' && config?.normalizer.autoFormatFields) {
+      fieldValue = formatNames(fieldValue);
+    }
+
+    return part.type === 'braced' || config?.normalizer.useBraces
+      ? `{ ${fieldValue} }`
+      : `"${fieldValue}"`;
   }
 
   throw new Error(`Unknown Bibtex AST Node (${node.type})`);

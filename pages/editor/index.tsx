@@ -6,9 +6,9 @@ import { StreamLanguage } from '@codemirror/language';
 import { simpleMode } from '@codemirror/legacy-modes/mode/simple-mode';
 import { type Diagnostic, linter, lintGutter } from '@codemirror/lint';
 import CodeMirror, { type ReactCodeMirrorRef, type TransactionSpec } from '@uiw/react-codemirror';
-import { countBy, difference, flatten, isEqual } from 'lodash';
+import { countBy, isEqual } from 'lodash';
 import Head from 'next/head';
-import { type HTMLProps, useContext, useEffect, useRef, useState } from 'react';
+import { type HTMLProps, useContext, useMemo, useRef, useState } from 'react';
 import {
   IoBuildSharp,
   IoClose,
@@ -21,17 +21,19 @@ import {
 import Button from '../../components/button';
 import * as Toast from '../../components/toast';
 import TourComponent from '../../components/tour';
+import { createFieldResolver } from '../../lib/bibtex/crossref';
 import lint from '../../lib/bibtex/linter';
 import normalize from '../../lib/bibtex/normalizer';
 import {
   BibTeXSyntaxError,
   BlockNode,
   EntryNode,
-  FieldNode,
   generateAST,
-  LiteralNode,
+  type RootNode,
 } from '../../lib/bibtex/parser';
+import { restoreFields } from '../../lib/entry-cache';
 import * as gtag from '../../lib/gtag';
+import { syntaxErrorDiagnostic, syntaxErrorTitle } from '../../lib/syntax-error';
 import ConfigContext from '../../providers/ConfigProvider';
 import SessionContext from '../../providers/SessionProvider';
 import { styled } from '../../stitches.config';
@@ -60,8 +62,9 @@ const StyledSettings = styled(Settings, {
 });
 
 const StyledCodeMirror = styled(CodeMirror, {
-  width: '100%',
-  maxHeight: '100%',
+  // Out of the flow, so that long content scrolls inside instead of stretching the page.
+  position: 'absolute',
+  inset: 0,
   border: '1px solid $teal6',
 
   '& .cm-scroller': { overflow: 'scroll' },
@@ -81,7 +84,7 @@ const CodeMirrorWraper = styled(
       <div {...divProps} className={`${divProps.className} ${error ? 'has-syntax-error' : ''}`}>
         {props.children}
         <span id="bn-editor-summary">
-          <span hidden={!error}>Syntax Error!</span>
+          <span hidden={!error}>{error && syntaxErrorTitle(error)}</span>
           <span hidden={!!error || !infos}>{infos} info(s)</span>
           <span hidden={!!error || !warnings}>{warnings} warning(s)</span>
           <span hidden={!!error || !errors}>{errors} error(s)</span>
@@ -90,9 +93,8 @@ const CodeMirrorWraper = styled(
     );
   },
   {
-    display: 'flex',
+    flexGrow: 1,
     position: 'relative',
-    width: '100%',
     opacity: 0.75,
     fontWeight: 'bolder',
     border: '2px solid transparent',
@@ -129,8 +131,6 @@ const CodeMirrorWraper = styled(
         textAlign: 'center',
       },
     },
-
-    '@sm': { height: '100%' },
   }
 );
 
@@ -217,6 +217,8 @@ const bibtexSyntaxHighlight = {
   ],
 };
 
+const bibtexLanguage = StreamLanguage.define(simpleMode(bibtexSyntaxHighlight));
+
 export default function SettingComponent() {
   const { config } = useContext(ConfigContext);
   const { content, updateContent, updateEntry, findEntry } = useContext(SessionContext);
@@ -225,23 +227,18 @@ export default function SettingComponent() {
   const normalizeButtonRef = useRef<HTMLButtonElement>(null);
 
   const [showSettings, setShowSettings] = useState<boolean>(false);
-  const [height, setHeight] = useState<number>(null);
-  const [width, setWidth] = useState<number>(null);
 
-  const [toast, setToast] = useState<{ opened: boolean; title?: string; description?: string }>({
-    opened: false,
-  });
+  const [toast, setToast] = useState<{
+    opened: boolean;
+    failed?: boolean;
+    title?: string;
+    description?: string;
+  }>({ opened: false });
 
   const updateToast = (status: typeof toast) => {
     setToast({ opened: false });
     setTimeout(() => setToast(status), 250);
   };
-
-  useEffect(() => {
-    const el = document.getElementById('bn-editor-codemirror').children[0];
-    setHeight(el?.clientHeight);
-    setWidth(el?.clientWidth);
-  }, []);
 
   const [resultsSummary, setResultsSummary] = useState<{
     infos?: number;
@@ -249,6 +246,39 @@ export default function SettingComponent() {
     warnings?: number;
     error?: BibTeXSyntaxError;
   }>({});
+
+  // The editor reconfigures itself whenever these or onChange change, so keep them stable.
+  const extensions = useMemo(
+    () => [
+      linter((view) => {
+        let lintError: BibTeXSyntaxError;
+        let diagnotic: Diagnostic[] = [];
+
+        try {
+          diagnotic = lint(generateAST(view.state.doc.toJSON().join('\n')), config.entries);
+        } catch (error) {
+          if (error instanceof BibTeXSyntaxError) {
+            lintError = error;
+            diagnotic = [syntaxErrorDiagnostic(error, view.state.doc.length)];
+          } else console.error(error);
+        }
+
+        const data = {
+          infos: diagnotic.filter((d) => d.severity === 'info').length,
+          warnings: diagnotic.filter((d) => d.severity === 'warning').length,
+          errors: diagnotic.filter((d) => d.severity === 'error').length,
+          error: lintError,
+        };
+
+        setResultsSummary((current) => (isEqual(data, current) ? current : data));
+
+        return diagnotic;
+      }),
+      lintGutter(),
+      bibtexLanguage,
+    ],
+    [config.entries]
+  );
 
   return (
     <>
@@ -358,43 +388,12 @@ export default function SettingComponent() {
           <CodeMirrorWraper {...resultsSummary} id="bn-editor-codemirror">
             <StyledCodeMirror
               ref={ref}
-              height={height ? `${height}px` : '100%'}
-              maxHeight={height ? `${height}px` : '100%'}
-              width={width ? `${width}px` : '100%'}
-              maxWidth={width ? `${width}px` : '100%'}
+              height="100%"
               basicSetup
               placeholder={`// Paste your bibtex content and click on "Normalize"`}
               value={content || ''}
-              extensions={[
-                linter((view) => {
-                  let lintError: BibTeXSyntaxError;
-                  let diagnotic: Diagnostic[] = [];
-
-                  try {
-                    diagnotic = lint(
-                      generateAST(view.state.doc.toJSON().join('\n')),
-                      config.entries
-                    );
-                  } catch (error) {
-                    if (error instanceof BibTeXSyntaxError) lintError = error;
-                    console.error(error);
-                  }
-
-                  const data = {
-                    infos: diagnotic.filter((d) => d.severity === 'info').length,
-                    warnings: diagnotic.filter((d) => d.severity === 'warning').length,
-                    errors: diagnotic.filter((d) => d.severity === 'error').length,
-                    error: lintError,
-                  };
-
-                  if (!isEqual(data, resultsSummary)) setResultsSummary(data);
-
-                  return diagnotic;
-                }),
-                lintGutter(),
-                StreamLanguage.define(simpleMode(bibtexSyntaxHighlight)),
-              ]}
-              onChange={(value) => updateContent(value)}
+              extensions={extensions}
+              onChange={updateContent}
             />
           </CodeMirrorWraper>
 
@@ -407,45 +406,33 @@ export default function SettingComponent() {
               onClick={() => {
                 if (content.length === 0) return;
 
-                const currentBibtex = ref.current.view.state.doc.toString();
-                const ast = generateAST(currentBibtex);
-
-                ast.children
-                  .map((c) =>
-                    c instanceof BlockNode && c.block instanceof EntryNode ? c.block : null
-                  )
-                  .filter((c) => c !== null)
-                  .forEach((entry) => {
-                    updateEntry(entry);
+                let ast: RootNode;
+                try {
+                  ast = generateAST(ref.current.view.state.doc.toString());
+                } catch (error) {
+                  if (!(error instanceof BibTeXSyntaxError)) throw error;
+                  updateToast({
+                    opened: true,
+                    failed: true,
+                    title: 'Not normalized',
+                    description: syntaxErrorTitle(error),
                   });
+                  return;
+                }
 
-                for (const diagnostic of lint(ast, config.entries).filter(
-                  (d) => d.type === 'MISSING_FIELD'
-                )) {
-                  const node = diagnostic.node as BlockNode;
-                  const entryNode = node.block as unknown as EntryNode;
+                const entries = ast.children
+                  .map((c) => c instanceof BlockNode && c.block)
+                  .filter((block) => block instanceof EntryNode);
 
-                  const data = config.entries.find((e) => e.entry === node.command.toLowerCase());
-                  const titleField = entryNode.fields.find(
-                    (f) => f.name.trim().toLowerCase() === 'title'
+                entries.forEach(updateEntry);
+
+                const resolveField = createFieldResolver(ast);
+                for (const entry of entries) {
+                  const rules = config.entries.find(
+                    (e) => e.entry === entry.parent.command.trim().toLowerCase()
                   );
-                  const cache = findEntry(entryNode.key, titleField && normalize(titleField.value));
-
-                  if (!data || !cache) continue;
-
-                  const requiredFields = flatten(data.requiredFields);
-                  const missingFields = difference(
-                    requiredFields as string[],
-                    entryNode.fields.map((f) => f.name.trim().toLowerCase())
-                  );
-
-                  for (const field of missingFields) {
-                    if (cache?.[field] !== undefined) {
-                      const newNode = new FieldNode(NaN, entryNode, field);
-                      entryNode.fields.push(newNode);
-                      new LiteralNode(NaN, newNode.value, cache?.[field]);
-                    }
-                  }
+                  const cached = rules?.normalize && findEntry(entry);
+                  if (cached) restoreFields(entry, rules.requiredFields, cached, resolveField);
                 }
 
                 ref.current.view.update([
@@ -580,7 +567,9 @@ export default function SettingComponent() {
             onOpenChange={(opened) => setToast({ ...toast, opened })}
             duration={3000}
           >
-            <Toast.Title css={{ color: '$teal9' }}>✔ | {toast.title}</Toast.Title>
+            <Toast.Title css={{ color: toast.failed ? '$tomato9' : '$teal9' }}>
+              {toast.failed ? '✖' : '✔'} | {toast.title}
+            </Toast.Title>
             <Toast.Description>{toast.description}</Toast.Description>
             <Toast.Action asChild altText="Close">
               <Button color="transparent">

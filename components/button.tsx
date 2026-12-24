@@ -14,6 +14,7 @@ export default styled('button', {
   fontWeight: 'bolder',
   cursor: 'pointer',
   outline: 'none',
+  '&:focus-visible': { outline: '2px solid $teal11', outlineOffset: 2 },
   variants: {
     rounded: {
       true: {

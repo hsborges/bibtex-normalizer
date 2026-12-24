@@ -1,11 +1,10 @@
 /**
  * @author Hudson Silva Borges
  */
-import { capitalize, flatten, isEqual } from 'lodash';
+import { capitalize, flatten, isEqual, omit } from 'lodash';
 import {
   type HTMLAttributes,
   type HTMLProps,
-  useCallback,
   useContext,
   useEffect,
   useMemo,
@@ -44,8 +43,8 @@ const Grid = styled('div', {
   '&.hidden': {
     width: 0,
     height: 0,
-    opacity: 0,
-    zIndex: -9999,
+    visibility: 'hidden',
+    overflow: 'hidden',
   },
 
   '@md': { '& > *': { width: '95%' } },
@@ -152,6 +151,7 @@ const BibtexFieldSelect = styled(
       borderColor: '$gray9',
       outline: 'none',
     },
+    '&:focus-visible': { outline: '2px solid $teal11', outlineOffset: 2 },
     height: 25,
   }
 );
@@ -162,17 +162,24 @@ const RegExpInput = styled(
 
     const regexRef = useRef<HTMLInputElement>(null);
     const flagsRef = useRef<HTMLInputElement>(null);
+    const typedRegExp = useRef<RegExp>(undefined);
 
     useEffect(() => {
+      // Rewriting what the user has just typed would move the caret.
+      if (regexp !== undefined && regexp === typedRegExp.current) return;
       regexRef.current.value = regexp?.source || '';
       flagsRef.current.value = regexp?.flags || '';
     }, [regexp]);
 
-    const callback = useCallback(() => {
-      const value = regexRef.current?.value?.trim();
-      const flags = flagsRef.current?.value?.trim();
-      if (onRegExpChange) onRegExpChange(value ? new RegExp(value, flags) : null);
-    }, [regexRef, flagsRef, onRegExpChange]);
+    const applyTyped = () => {
+      const value = regexRef.current.value.trim();
+      try {
+        typedRegExp.current = value ? new RegExp(value, flagsRef.current.value.trim()) : null;
+      } catch {
+        return; // Still incomplete, such as an open group.
+      }
+      onRegExpChange?.(typedRegExp.current);
+    };
 
     return (
       <span {...otherProps}>
@@ -182,11 +189,8 @@ const RegExpInput = styled(
           disabled={disabled}
           type="text"
           placeholder="regex"
-          onChange={() => {
-            try {
-              callback();
-            } catch {}
-          }}
+          aria-label="Validation pattern (regular expression)"
+          onChange={applyTyped}
         />
         /
         <input
@@ -194,14 +198,8 @@ const RegExpInput = styled(
           disabled={disabled}
           type="text"
           placeholder="flags"
-          onChange={(event) => {
-            const accept = /^[gimuy]$/i;
-            if (!accept.test(event.target?.value)) {
-              try {
-                callback();
-              } catch {}
-            }
-          }}
+          aria-label="Regular expression flags"
+          onChange={applyTyped}
         />
       </span>
     );
@@ -216,6 +214,7 @@ const RegExpInput = styled(
       borderBottom: '1px solid $gray8',
       padding: '0 0.5em',
       lineHeight: 1.25,
+      '&:focus-visible': { outline: '2px solid $teal11', outlineOffset: 2 },
 
       '&:first-child': { marginRight: 5 },
       '&:last-child': { maxWidth: 50 },
@@ -237,6 +236,7 @@ const EntrySelectComponent = styled('select', {
   color: '$teal9',
   fontWeight: 'bolder',
   outline: 'none',
+  '&:focus-visible': { outline: '2px solid $teal11', outlineOffset: 2 },
 });
 
 const EntriesSettings = styled(
@@ -251,8 +251,7 @@ const EntriesSettings = styled(
     const [entry, setEntry] = useState<BibtexEntryDefinition>();
     const [field, setField] = useState<BibtexFieldType>();
 
-    const [selectedEntry, setSelectedEntry] = useState<BibtexEntryConfig>();
-    useEffect(() => setSelectedEntry(config.find((c) => c.entry === entry?.name)), [entry]);
+    const selectedEntry = config.find((c) => c.entry === entry?.name);
 
     const resetComponent = (name: BibtexEntryType = Object.values(BibtexEntries)[0].name) => {
       const entryDefinition = BibtexEntries?.[capitalize(name)];
@@ -260,10 +259,8 @@ const EntriesSettings = styled(
       setField(flatten([...entryDefinition.requiredFields, ...entryDefinition.optionalFields])[0]);
     };
 
-    const updateSelectedEntry = (update: Partial<BibtexEntryConfig>) => {
-      setSelectedEntry({ ...selectedEntry, ...update });
+    const updateSelectedEntry = (update: Partial<BibtexEntryConfig>) =>
       onConfigUpdate({ ...selectedEntry, ...update });
-    };
 
     const changed = useMemo(
       () =>
@@ -287,6 +284,7 @@ const EntriesSettings = styled(
           >
             Entry:
             <EntrySelectComponent
+              aria-label="Entry type"
               value={entry.name}
               onChange={(event) => {
                 resetComponent(event.currentTarget.value as BibtexEntryType);
@@ -302,6 +300,7 @@ const EntriesSettings = styled(
             <div className="row">
               <span>Normalize:</span>
               <Switch
+                aria-label="Normalize"
                 checked={selectedEntry?.normalize}
                 onCheckedChange={(val) => updateSelectedEntry({ normalize: val })}
               />
@@ -325,7 +324,7 @@ const EntriesSettings = styled(
               <span>Optional:</span>
               <div>
                 {entry.optionalFields.length
-                  ? entry.optionalFields
+                  ? [...entry.optionalFields]
                       .sort((a, b) => a.length - b.length)
                       .map((field) => (
                         <Checkbox
@@ -353,6 +352,7 @@ const EntriesSettings = styled(
                 <div>
                   Validate
                   <BibtexFieldSelect
+                    aria-label="Field to validate"
                     entry={entry}
                     value={field}
                     disabled={!selectedEntry?.normalize}
@@ -363,11 +363,16 @@ const EntriesSettings = styled(
                   />
                   using the pattern
                   <RegExpInput
+                    key={`${entry.name}.${field}`}
                     disabled={!selectedEntry?.normalize}
                     regexp={selectedEntry?.validators?.[field]}
                     onRegExpChange={(regexp) => {
                       updateSelectedEntry({
-                        validators: { ...selectedEntry?.validators, [field]: regexp },
+                        // Without a pattern there is no key, as in the default config.
+                        validators: {
+                          ...omit(selectedEntry?.validators, field),
+                          ...(regexp && { [field]: regexp }),
+                        } as BibtexEntryConfig['validators'],
                       });
                     }}
                   />
@@ -434,14 +439,13 @@ const NormalizerSettings = styled(
     const updateConfig = (values: Partial<NormalizerCofig>) =>
       onConfigUpdate({ ...config, ...values });
 
-    const ref = useRef<HTMLTextAreaElement>(null);
+    const names = config?.preserveNames.names;
+    const namesRef = useRef<HTMLTextAreaElement>(null);
+    const typedNames = useRef<string[]>(null);
     useEffect(() => {
-      const timeout = setTimeout(
-        () => (ref.current.value = config?.preserveNames?.names.join(' ')),
-        500
-      );
-      return () => clearTimeout(timeout);
-    }, [config?.preserveNames?.names]);
+      // Rewriting what the user has just typed would drop a trailing space and move the caret.
+      if (names !== typedNames.current) namesRef.current.value = names.join(' ');
+    }, [names]);
 
     return (
       <SettingsRoot {...tableProps}>
@@ -508,13 +512,15 @@ const NormalizerSettings = styled(
                 </td>
                 <td>
                   <textarea
-                    ref={ref}
+                    ref={namesRef}
+                    aria-label="Proper names to preserve, separated by spaces"
                     rows={2}
                     disabled={!config?.preserveNames.enabled}
-                    defaultValue={config?.preserveNames.names.join(' ')}
                     onChange={(event) => {
-                      const names = event.target.value.trim().replaceAll(/\s+/g, ' ').split(' ');
-                      updateConfig({ preserveNames: { ...config?.preserveNames, names } });
+                      typedNames.current = event.target.value.split(/\s+/).filter(Boolean);
+                      updateConfig({
+                        preserveNames: { ...config?.preserveNames, names: typedNames.current },
+                      });
                     }}
                   ></textarea>
                 </td>

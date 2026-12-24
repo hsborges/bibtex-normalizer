@@ -45,6 +45,23 @@ describe('blocks', () => {
     expect(blocks(input)[0].block).toMatchObject({ type, raw: input });
   });
 
+  test.each([
+    '@string{x = "a :) b"}',
+    '@string{x = "a :( b"}',
+    '@comment{1) a {b)} (}',
+    '@string(x = {a :) b})',
+    '@preamble("a (b) c")',
+    '@string(x = "a :) b")',
+    '@string(x = "a :( b")',
+    '@preamble("{"} :)" # {"})',
+    '@comment(5" wide)',
+    '@comment(a } b)',
+  ])('%s ends at its own delimiter', (input) => {
+    const [first, second] = blocks(`${input}\n@misc{k}`);
+    expect(first.block).toMatchObject({ raw: input });
+    expect(second.block).toMatchObject({ key: 'k' });
+  });
+
   test('raw text gets a lower-cased command while the block keeps the original case', () => {
     const [block] = blocks('@String {a = "x"}');
     expect(block.command).toBe('String');
@@ -81,15 +98,17 @@ describe('entries', () => {
     ]);
   });
 
-  test('missing key: the first field starts after the "=" instead of at its name', () => {
-    // Bug: field.init should be 6, the linter underlines the wrong text.
-    const node = entry('@misc{note = {a}}');
-    expect(node.key).toBeUndefined();
-    expect(node.fields).toMatchObject([{ name: 'note', init: 12 }]);
-  });
+  test.each(['@misc{note = {a}}', '@misc{\n  note={a}}', '@misc {\r\n\tnote\n = {a}}'])(
+    'missing key: the first field starts at its name in %j',
+    (input) => {
+      const node = entry(input);
+      expect(node.key).toBeUndefined();
+      expect(node.fields).toMatchObject([{ name: 'note', init: input.indexOf('note') }]);
+    }
+  );
 
   test('whitespace inside a key is dropped', () => {
-    expect(entry('@misc{ a b }')).toMatchObject({ key: 'ab', init: 6 });
+    expect(entry('@misc{ a b }')).toMatchObject({ key: 'ab', init: 7 });
   });
 
   test('a field without value is kept with an empty concat', () => {
@@ -101,9 +120,10 @@ describe('entries', () => {
     expect(entry('@misc{k, a = {x').fields[0].value.toString()).toBe('x');
   });
 
-  test('parenthesised entry swallows ")" into a trailing literal', () => {
-    // Bug: the literal state only ends on "}", so the entry is never closed.
-    expect(entry('@misc(k, year = 2020)').fields[0].value.toString()).toBe('2020)');
+  test('")" ends a trailing literal and the entry', () => {
+    const { children } = generateAST('@misc(k, year = 2020)\n@misc{j, title={T}}');
+    expect(children.map((c) => c.type)).toEqual(['block', 'text', 'block']);
+    expect(entry('@misc(k, year = 2020)').fields[0].value.toString()).toBe('2020');
   });
 });
 
@@ -114,8 +134,8 @@ describe('BibTeXSyntaxError', () => {
     ['@misc{k, a[=1}', 'field', '[', 1, 11],
     ['@misc{k, a=}', 'concat', '}', 1, 12],
     ['@misc{k, a={x} y}', 'concat', 'y', 1, 16],
-    // Bug: columns are one too high after the first line (the real column is 6).
-    ['@misc{k,\n a="x}"}', 'quoted', '}', 2, 7],
+    ['@misc{k,\n a="x}"}', 'quoted', '}', 2, 6],
+    ['@misc{k,\n\n[', 'field', '[', 3, 1],
   ])('%j', (input, type, char, line, column) => {
     let error: BibTeXSyntaxError;
     try {
