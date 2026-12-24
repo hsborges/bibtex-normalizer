@@ -7,7 +7,7 @@ export const Article: BibtexEntryDefinition = {
   name: 'article',
   description: 'An article from a journal or magazine.',
   requiredFields: ['author', 'title', 'journal', 'year'],
-  optionalFields: ['volume', 'number', 'pages', 'month', 'note'],
+  optionalFields: ['volume', 'number', 'pages', ['pages', 'articleno'], 'month', 'note'],
   keptFields: ['number'],
 };
 
@@ -33,7 +33,7 @@ export const Inbook: BibtexEntryDefinition = {
   description: 'A part of a book, e.g., a chpater, section, or whatever and/or a range of pages.',
   requiredFields: [['author', 'editor'], 'title', ['chapter', 'pages'], 'publisher', 'year'],
   optionalFields: [['volume', 'number'], 'series', 'type', 'address', 'edition', 'month', 'note'],
-  keptFields: ['edition', 'volume', 'number', 'series'],
+  keptFields: ['type', 'edition', 'volume', 'number', 'series'],
 };
 
 export const Incollection: BibtexEntryDefinition = {
@@ -52,7 +52,7 @@ export const Incollection: BibtexEntryDefinition = {
     'month',
     'note',
   ],
-  keptFields: ['edition', 'volume', 'number', 'series'],
+  keptFields: ['type', 'edition', 'volume', 'number', 'series'],
 };
 
 export const Inproceedings: BibtexEntryDefinition = {
@@ -64,6 +64,7 @@ export const Inproceedings: BibtexEntryDefinition = {
     ['volume', 'number'],
     'series',
     'pages',
+    ['pages', 'articleno'],
     'address',
     'month',
     'organization',
@@ -100,6 +101,7 @@ export const Mastersthesis: BibtexEntryDefinition = {
   description: "A master's thesis.",
   requiredFields: ['author', 'title', 'school', 'year'],
   optionalFields: ['type', 'address', 'month', 'note'],
+  keptFields: ['type'],
 };
 
 export const Misc: BibtexEntryDefinition = {
@@ -123,6 +125,7 @@ export const Phdthesis: BibtexEntryDefinition = {
   description: 'A Ph.D. thesis.',
   requiredFields: ['author', 'title', 'school', 'year'],
   optionalFields: ['type', 'address', 'month', 'note'],
+  keptFields: ['type'],
 };
 
 export const Proceedings: BibtexEntryDefinition = {
@@ -149,7 +152,7 @@ export const Techreport: BibtexEntryDefinition = {
     'A report published by a school or other institution, usually numbered within a series.',
   requiredFields: ['author', 'title', 'institution', 'year'],
   optionalFields: ['type', 'number', 'address', 'month', 'note'],
-  keptFields: ['number'],
+  keptFields: ['type', 'number'],
 };
 
 export const Unpublished: BibtexEntryDefinition = {

@@ -3,7 +3,8 @@ import type { EditorView } from '@codemirror/view';
 import { describe, expect, test } from 'vitest';
 
 import { DEFAULT, MINIMAL } from '../../providers/ConfigProfiles';
-import { Pages } from './fields';
+import * as BibtexEntries from './entries';
+import { Chapter, Pages, Volume, Year } from './fields';
 import lint from './linter';
 import { generateAST } from './parser';
 
@@ -45,6 +46,11 @@ describe('diagnostics', () => {
       [['DUPLICATED_KEY', 'error', 'kk', 69]],
     ],
     [
+      'DUPLICATED_KEY, ignoring case',
+      `@misc{Doe2020, ${MISC}}\n@misc{doe2020, ${MISC}}`,
+      [['DUPLICATED_KEY', 'error', 'doe2020', 73]],
+    ],
+    [
       'DUPLICATED_FIELD, ignoring case',
       `@misc{k, ${MISC}, YEAR=2021}`,
       [
@@ -63,7 +69,7 @@ describe('diagnostics', () => {
     [
       'VALIDATION_ERROR',
       '@misc{k, author={a}, title={t}, year={20}, howpublished={h}}',
-      [['VALIDATION_ERROR', 'error', 'year', 32]],
+      [['VALIDATION_ERROR', 'warning', 'year', 32]],
     ],
     [
       'MISSING_FIELD',
@@ -97,6 +103,9 @@ describe('default rules', () => {
   test.each([
     ['inproceedings', PAPER],
     ['conference', PAPER],
+    ['article', 'author={a}, title={t}, journal={j}, year=2020, volume=4, articleno={23}'],
+    ['inproceedings', PAPER.replace('pages={1--2}', 'articleno={23}')],
+    ['conference', PAPER.replace('pages={1--2}', 'articleno={23}')],
     ['proceedings', 'title={t}, year=2020'],
     ['book', BOOK],
     ['inbook', `${BOOK}, chapter=1`],
@@ -113,6 +122,19 @@ describe('default rules', () => {
   test.each([
     ['@misc{k, author={a}, title={t}, year=2020}', '"howpublished" or "eprint" or "doi" or "url"'],
     ['@manual{k, title={t}, year=2020}', '"author" or "organization"'],
+    [
+      '@article{k, author={a}, title={t}, journal={j}, year=2020, volume=4}',
+      '"pages" or "articleno"',
+    ],
+    [
+      '@article{k, author={a}, title={t}, journaltitle={j}, year=2020, volume=4, pages=1}',
+      '"journal"',
+    ],
+    ['@article{k, author={a}, title={t}, journal={j}, date={2020}, volume=4, pages=1}', '"year"'],
+    [
+      '@incollection{k, author={a}, title={t}, booktitle={b}, publisher={p}, year=2020, articleno=1}',
+      '"pages"',
+    ],
   ])('%s needs %s', (input, names) => {
     expect(lint(generateAST(input), DEFAULT.entries).map((d) => d.message)).toEqual([
       `Entry missing required field(s) ${names}`,
@@ -124,7 +146,14 @@ describe('default rules', () => {
     ...['inproceedings', 'conference', 'proceedings'].map((t) => [t, 'volume number series']),
     ...['book', 'inbook', 'incollection'].map((t) => [t, 'edition volume number series']),
     ['techreport', 'number'],
-    ...DEFAULT.entries.map(({ entry }) => [entry, 'doi eprint archiveprefix primaryclass']),
+    ...['techreport', 'phdthesis', 'mastersthesis', 'inbook', 'incollection'].map((t) => [
+      t,
+      'type',
+    ]),
+    ...DEFAULT.entries.map(({ entry }) => [
+      entry,
+      'doi eprint archiveprefix primaryclass eprinttype eprintclass articleno date journaltitle',
+    ]),
   ])('@%s may have %s', (type, names) => {
     const fields = names.split(' ').map((name) => `${name}={1}`);
     const types = run(`@${type}{k, ${fields}}`).map(([type]) => type);
@@ -132,8 +161,51 @@ describe('default rules', () => {
     expect(types).not.toContain('UNKNOWN_FIELD');
   });
 
+  test('type is still not expected in other entries', () => {
+    expect(run('@article{k, type={x}}')).toContainEqual(['NOT_REQUIRED', 'info', 'type', 12]);
+  });
+
+  test('a group that is required can be turned off in the settings', () => {
+    for (const { entry, requiredFields } of DEFAULT.entries) {
+      const definition = Object.values(BibtexEntries).find(({ name }) => name === entry);
+      for (const field of requiredFields)
+        expect([...definition.requiredFields, ...definition.optionalFields]).toContainEqual(field);
+    }
+  });
+
   test('url is only expected in @misc', () => {
     expect(run('@article{k, url={u}}')).toContainEqual(['NOT_REQUIRED', 'info', 'url', 12]);
+  });
+});
+
+describe('names', () => {
+  const names = (field: string) =>
+    run(`@book{k, title={t}, ${field}}`, MINIMAL.entries).filter(([t]) => t === 'BAD_SEPARATORS');
+
+  test.each([
+    ['author', 'author={J. Smith; K. Doe}'],
+    ['editor', 'editor="Smith, J. and Doe, K., and Roe, R."'],
+    ['Author', 'Author={Smith, J., Doe, K.}'],
+  ])('%s is reported once in %s', (name, field) => {
+    expect(names(field)).toEqual([['BAD_SEPARATORS', 'warning', name, 20]]);
+  });
+
+  test.each([
+    'author={Smith, Jr., John}',
+    'author={{Barnes; Noble, Inc.}}',
+    'author=smith;doe',
+    'author="J. Smith; " # doe',
+    'author={}',
+    'author',
+    'publisher={A; B, C, D, E,}',
+  ])('%s is not reported', (field) => {
+    expect(names(field)).toEqual([]);
+  });
+
+  test('message', () => {
+    expect(
+      lint(generateAST(`@misc{k, ${MISC.replace('{a}', '{a; b}')}}`), DEFAULT.entries)
+    ).toMatchObject([{ message: 'Names should be separated by "and"' }]);
   });
 });
 
@@ -274,14 +346,32 @@ describe('crossref', () => {
 describe('validators', () => {
   test.each([
     ['year', '2020', true],
+    ['year', '(about 1984)', true],
     ['year', '20', false],
+    ['year', '20201', false],
+    ['year', '1984a', false],
+    ['year', 'many', false],
     ['month', 'jan', true],
     ['month', 'Jan', true],
     ['month', 'January', false],
     ['volume', '12', true],
-    ['volume', '12a', false],
+    ['volume', 'abs/1706.03762', true],
+    ['volume', 'cs.DL/9901001', true],
+    ['volume', '12A', true],
+    ['volume', 'B12', true],
+    ['volume', '29-30', true],
+    ['volume', 'XII', true],
+    ['volume', 'many', false],
+    ['volume', '1,', false],
+    ['volume', '1-2-3', false],
+    ['volume', '1---2', false],
     ['chapter', '3', true],
-    ['chapter', 'III', false],
+    ['chapter', '1.2', true],
+    ['chapter', 'IV', true],
+    ['chapter', 'A', true],
+    ['chapter', 'many', false],
+    ['chapter', '1,', false],
+    ['chapter', '1.', false],
     ['pages', '1', true],
     ['pages', '1-2', true],
     ['pages', '1--2', true],
@@ -292,6 +382,10 @@ describe('validators', () => {
     ['pages', 'e1234', true],
     ['pages', 'S12--S20', true],
     ['pages', '1–2', true],
+    ['pages', 'xii--xv', true],
+    ['pages', '123a', true],
+    ['pages', '12B--14B', true],
+    ['pages', '1.1--1.10', true],
     ['pages', 'many', false],
     ['pages', '1-2-3', false],
     ['pages', '1---2', false],
@@ -300,6 +394,22 @@ describe('validators', () => {
     ['pages', '1 2', false],
   ])('%s = {%s} valid: %s', (field, value, valid) => {
     const types = run(`@misc{k, ${field}={${value}}}`).map(([type]) => type);
+    expect(types.includes('VALIDATION_ERROR')).toBe(!valid);
+  });
+
+  test.each([
+    ['volume=vol', true],
+    ['volume=vol # {,}', true],
+    ['volume=1 # {,}', false],
+    ['volume=12', true],
+    ['year=20', false],
+    ['month={10~} # jan', true],
+    ['month=jan # {~10}', true],
+    ['month=jan', true],
+    ['month=sept', false],
+    ['month={10~} # {jan}', false],
+  ])('macros are not validated, except as a month: %s valid: %s', (field, valid) => {
+    const types = run(`@string{vol="12"}\n@misc{k, ${field}}`).map(([type]) => type);
     expect(types.includes('VALIDATION_ERROR')).toBe(!valid);
   });
 });
@@ -328,12 +438,28 @@ test.each(['g', 'y'])('a validator with the "%s" flag gives the same result ever
   for (let i = 0; i < 3; i++) expect(run(`@misc{k, ${MISC}}`, config)).toEqual([]);
 });
 
-test('the pages validator is fast on long invalid values', () => {
-  const start = performance.now();
-  for (const part of ['1', 'a', ' ', '1,', '1 , ', '1-2,', 'a1:1 - '])
-    expect(Pages.validator.test(`1${part.repeat(10_000)}!`)).toBe(false);
-  expect(performance.now() - start).toBeLessThan(1000);
-});
+test.each([Chapter, Pages, Volume, Year])(
+  'the $name validator is fast on long invalid values',
+  ({ validator }) => {
+    const start = performance.now();
+    for (const part of [
+      '1',
+      'a',
+      'x',
+      ' ',
+      '1,',
+      '1 , ',
+      '1-2,',
+      'x-x,',
+      'a1:1 - ',
+      '.1',
+      'a/',
+      '1234 ',
+    ])
+      expect(validator.test(`1${part.repeat(10_000)}!a`)).toBe(false);
+    expect(performance.now() - start).toBeLessThan(1000);
+  }
+);
 
 test('config is needed when there is a known entry, although it is typed as optional', () => {
   expect(() => lint(generateAST('@misc{k}'))).toThrow(TypeError);
