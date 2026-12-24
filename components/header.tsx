@@ -28,7 +28,7 @@ const Header = styled('header', {
 });
 
 const Logo = styled(Link, {
-  fontSize: '2.5em',
+  fontSize: '3.5em',
   display: 'flex',
   alignItems: 'center',
   cursor: 'pointer',
@@ -37,9 +37,17 @@ const Logo = styled(Link, {
 
   '& svg': { marginRight: '0.25em' },
 
+  // Clears the beta badge on narrow screens.
+  '@md': { fontSize: '2.5em' },
+
   '@sm': {
     '& > span': { display: 'none' },
     '& svg': { marginRight: 0, marginBottom: 5 },
+  },
+
+  variants: {
+    // Leaves more room for the editor.
+    small: { true: { fontSize: '1.75em', '@sm': { fontSize: '2.5em' } } },
   },
 });
 
@@ -75,9 +83,9 @@ export default function HeaderComponemt(props: HTMLAttributes<HTMLDivElement>) {
 
   return (
     <Header {...props}>
-      <Logo href="/">
+      <Logo href="/" small={router.pathname === '/editor'}>
         <IoBook />
-        <span>Bibtex-normalizer</span>
+        <span>BibTeX Normalizer</span>
       </Logo>
       <Menu>
         <MenuItem

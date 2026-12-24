@@ -2,10 +2,11 @@
  * @author Hudson Silva Borges
  */
 import { useRouter } from 'next/router';
-import { type DragEventHandler, type HTMLProps, useContext, useRef } from 'react';
+import { type DragEventHandler, type LiHTMLAttributes, useContext, useRef } from 'react';
 import { IoArrowForwardOutline, IoCheckmarkSharp, IoCloudUploadOutline } from 'react-icons/io5';
 
 import Button from '../components/button';
+import FileButton from '../components/file-button';
 import * as gtag from '../lib/gtag';
 import EditorConfig from '../providers/SessionProvider';
 import { styled } from './../stitches.config';
@@ -17,6 +18,7 @@ const MainComponent = styled('section', {
   height: '90%',
   minHeight: 350,
   width: '80%',
+  maxWidth: 1100,
   margin: 'auto',
 
   '@sm': {
@@ -49,12 +51,14 @@ const PanelTitle = styled('h1', {
   '@sm': { fontSize: '1.75em' },
 });
 
+const FeatureList = styled('ul', { listStyle: 'none', margin: 0, padding: 0, textAlign: 'left' });
+
 const FeatureItem = styled(
-  (props: HTMLProps<HTMLSpanElement>) => (
-    <span {...props}>
+  (props: LiHTMLAttributes<HTMLLIElement>) => (
+    <li {...props}>
       <IoCheckmarkSharp />
       {props.children}
-    </span>
+    </li>
   ),
   {
     display: 'flex',
@@ -80,25 +84,27 @@ const CodeEditorButton = styled(Button, {});
 const FileSubmitPanel = styled(Panel, {
   '@md': { fontSize: '0.9em' },
 });
-const PanelSubmitSeparator = styled('span', { padding: '25px 0', '@sm': { display: 'none' } });
-const PannelSubmitDropArea = styled('div', {
-  padding: '2em 4em',
+const DropArea = styled('div', {
+  padding: '2em 3em',
   border: '2px dashed $gray8',
   backgroundColor: '$teal2',
   color: '$gray11',
   borderRadius: '5px',
-  '@sm': { display: 'none' },
 
-  '&:hover, &.hover': {
-    borderColor: '$teal7',
-    color: '$teal12',
-    cursor: 'pointer',
+  '&.hover': { borderColor: '$teal9', backgroundColor: '$teal4' },
+  '& > p': { margin: '1em 0 0' },
+
+  // Phones have nothing to drag from, so only the button is left.
+  '@sm': {
+    padding: 0,
+    border: 'none',
+    backgroundColor: 'transparent',
+    '& > p': { display: 'none' },
   },
 });
-const OpenFileButton = styled(Button, {});
+const PrivacyNote = styled('p', { margin: '1.5em 1em 0', fontSize: '0.9em', color: '$gray11' });
 
 export default function Home() {
-  const inputRef = useRef<HTMLInputElement>(null);
   const dragRef = useRef<HTMLDivElement>(null);
 
   const router = useRouter();
@@ -117,25 +123,54 @@ export default function Home() {
       func2(event);
     };
 
-  const fileHandler = (file: File) => {
-    const reader = new FileReader();
-    reader.onload = (e) => {
-      updateContent(e.target.result.toString());
-      router.push({ pathname: '/editor' });
-    };
-    reader.readAsText(file);
+  const openFile = async (file: File) => {
+    updateContent(await file.text());
+    router.push({ pathname: '/editor' });
   };
 
   return (
     <MainComponent>
       <PanelFeatures>
         <PanelTitle>Normalize your .bib</PanelTitle>
-        <FeatureItem>Remove unnecessary fields</FeatureItem>
-        <FeatureItem>Get warnings on missing fields</FeatureItem>
-        <FeatureItem>Check formatting</FeatureItem>
-        <FeatureItem>Auto-formatting basic fields</FeatureItem>
-        <FeatureItem>Custom validation rules</FeatureItem>
+        <FeatureList>
+          <FeatureItem>Remove unnecessary fields</FeatureItem>
+          <FeatureItem>Get warnings on missing fields</FeatureItem>
+          <FeatureItem>Check formatting</FeatureItem>
+          <FeatureItem>Auto-formatting basic fields</FeatureItem>
+          <FeatureItem>Custom validation rules</FeatureItem>
+        </FeatureList>
       </PanelFeatures>
+      <FileSubmitPanel>
+        <DropArea
+          ref={dragRef}
+          onDragEnter={composer(disable, () => dragRef.current.classList.add('hover'))}
+          onDragLeave={composer(disable, (event) => {
+            // Moving onto the button inside also fires this.
+            if (!dragRef.current.contains(event.relatedTarget as Node))
+              dragRef.current.classList.remove('hover');
+          })}
+          onDragOver={disable}
+          onDrop={composer(disable, (event) => {
+            dragRef.current.classList.remove('hover');
+            gtag.event({ action: 'file_drop', category: 'index' });
+            const [file] = event.dataTransfer.files;
+            if (file) openFile(file);
+          })}
+        >
+          <FileButton
+            size="large"
+            onClick={() => gtag.event({ action: 'file_button_click', category: 'index' })}
+            onFile={(file) => {
+              gtag.event({ action: 'file_submission', category: 'index' });
+              openFile(file);
+            }}
+          >
+            <IoCloudUploadOutline style={{ marginRight: 5 }} /> Choose a BibTeX file
+          </FileButton>
+          <p>or drop it here</p>
+        </DropArea>
+        <PrivacyNote>Your references never leave your browser.</PrivacyNote>
+      </FileSubmitPanel>
       <MobilePanel>
         <CodeEditorButton
           size="large"
@@ -147,46 +182,6 @@ export default function Home() {
           Open editor <IoArrowForwardOutline />
         </CodeEditorButton>
       </MobilePanel>
-      <FileSubmitPanel>
-        <input
-          ref={inputRef}
-          type="file"
-          accept=".bib"
-          hidden
-          onInput={(event) => {
-            event.preventDefault();
-            gtag.event({ action: 'file_submission', category: 'index' });
-            fileHandler((event.target as HTMLInputElement).files[0]);
-          }}
-        />
-        <OpenFileButton
-          size="large"
-          onClick={() => {
-            inputRef.current.click();
-            gtag.event({ action: 'file_button_click', category: 'index' });
-          }}
-        >
-          <IoCloudUploadOutline style={{ marginRight: 5 }} /> Choose a bibtex file
-        </OpenFileButton>
-        <PanelSubmitSeparator>-- or --</PanelSubmitSeparator>
-        <PannelSubmitDropArea
-          ref={dragRef}
-          onClick={() => {
-            inputRef.current.click();
-            gtag.event({ action: 'file_drop_click', category: 'index' });
-          }}
-          onDragEnter={composer(disable, () => dragRef.current.classList.add('hover'))}
-          onDragLeave={composer(disable, () => dragRef.current.classList.remove('hover'))}
-          onDragOver={disable}
-          onDrop={composer(disable, (event) => {
-            gtag.event({ action: 'file_drop', category: 'index' });
-            if (event.dataTransfer.files && event.dataTransfer.files.length > 0)
-              fileHandler(event.dataTransfer.files[0]);
-          })}
-        >
-          Drop your file here
-        </PannelSubmitDropArea>
-      </FileSubmitPanel>
     </MainComponent>
   );
 }
