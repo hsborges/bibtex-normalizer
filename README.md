@@ -3,7 +3,7 @@
 [![CI](https://github.com/hsborges/bibtex-normalizer/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/hsborges/bibtex-normalizer/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/github/license/hsborges/bibtex-normalizer)](LICENSE)
 
-A web app that checks BibTeX entries for problems and rewrites them in one consistent format. There is nothing to install, and your references never leave the browser.
+A web app that checks BibTeX entries for problems and rewrites them in one consistent format. There is nothing to install, and your references never leave the browser. It also runs from the [command line](#command-line).
 
 **[Open the app](https://hsborges.github.io/bibtex-normalizer)**
 
@@ -58,6 +58,39 @@ After:
 4. **Copy** the result or **Download** it as a `.bib` file, named after the file you opened (`refs.bib` becomes `refs-normalized.bib`).
 
 Use **Settings** to change the rules. They are saved in your browser.
+
+## Command line
+
+The same checks run without the browser, on your machine or in a CI job. Download [`cli.mjs`](https://hsborges.github.io/bibtex-normalizer/cli.mjs), a single file that needs only [Node.js](https://nodejs.org) 24 or later:
+
+```bash
+curl -fsSLO https://hsborges.github.io/bibtex-normalizer/cli.mjs
+
+node cli.mjs refs.bib           # print the normalized text
+node cli.mjs --write refs.bib   # save it in the file
+node cli.mjs --check refs.bib   # list the problems and change nothing
+```
+
+Or let `npx` build it from this repository, without downloading anything by hand:
+
+```bash
+npx github:hsborges/bibtex-normalizer --check refs.bib
+```
+
+The first run takes a while, because npm installs the development tools to build the command. Since version 12, npm blocks packages from git unless you add `--allow-git=all` right after `npx`. For CI jobs, prefer the download.
+
+`--check` exits with code 1 if a file has errors or is not normalized, so it can fail a CI job. In GitHub Actions:
+
+```yaml
+- uses: actions/setup-node@v7
+  with:
+    node-version: 24
+- run: |
+    curl -fsSLO https://hsborges.github.io/bibtex-normalizer/cli.mjs
+    node cli.mjs --check refs.bib
+```
+
+The download is always the latest version. To keep the results of a CI job stable, commit `cli.mjs` to your repository instead. The command line uses the default rules, not the ones you set in the app, and reads UTF-8 files only.
 
 ## Privacy
 
