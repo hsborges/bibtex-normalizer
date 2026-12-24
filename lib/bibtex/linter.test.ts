@@ -86,12 +86,9 @@ describe('diagnostics', () => {
   });
 });
 
-test.each(['abstract', 'archiveprefix', 'isbn', 'issn', 'keywords', 'primaryclass', 'urldate'])(
-  '%s is a known field',
-  (field) => {
-    expect(run(`@misc{k, ${MISC}, ${field}={x}}`)).toEqual([['NOT_REQUIRED', 'info', field, 61]]);
-  }
-);
+test.each(['abstract', 'isbn', 'issn', 'keywords', 'urldate'])('%s is a known field', (field) => {
+  expect(run(`@misc{k, ${MISC}, ${field}={x}}`)).toEqual([['NOT_REQUIRED', 'info', field, 61]]);
+});
 
 describe('default rules', () => {
   const PAPER = 'author={a}, title={t}, booktitle={b}, year=2020, pages={1--2}';
@@ -127,11 +124,12 @@ describe('default rules', () => {
     ...['inproceedings', 'conference', 'proceedings'].map((t) => [t, 'volume number series']),
     ...['book', 'inbook', 'incollection'].map((t) => [t, 'edition volume number series']),
     ['techreport', 'number'],
-    ...DEFAULT.entries.map(({ entry }) => [entry, 'doi eprint']),
+    ...DEFAULT.entries.map(({ entry }) => [entry, 'doi eprint archiveprefix primaryclass']),
   ])('@%s may have %s', (type, names) => {
     const fields = names.split(' ').map((name) => `${name}={1}`);
     const types = run(`@${type}{k, ${fields}}`).map(([type]) => type);
     expect(types).not.toContain('NOT_REQUIRED');
+    expect(types).not.toContain('UNKNOWN_FIELD');
   });
 
   test('url is only expected in @misc', () => {

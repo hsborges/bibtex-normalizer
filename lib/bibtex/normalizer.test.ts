@@ -131,6 +131,13 @@ describe('options', () => {
     );
   });
 
+  test('clearEntries keeps the archive of an eprint', () => {
+    const input = '@article{k, eprint={1706.03762}, archivePrefix={arXiv}, primaryClass={cs.CL}}';
+    expect(run(input, { clearEntries: true })).toBe(
+      '@article {k,\n  eprint       = { 1706.03762 },\n  archiveprefix = { arXiv },\n  primaryclass = { cs.CL }\n}'
+    );
+  });
+
   test.each(['book', 'proceedings'])('clearEntries keeps the booktitle of a @%s', (type) => {
     expect(run(`@${type}{k, booktitle={b}, note={n}}`, { clearEntries: true })).toBe(
       `@${type} {k,\n  booktitle    = { b }\n}`
