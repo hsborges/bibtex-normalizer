@@ -62,6 +62,7 @@ Development follows [GitHub flow](https://docs.github.com/en/get-started/using-g
 
 - Commit messages follow Conventional Commits. A husky `commit-msg` hook runs commitlint; the changelog is generated from them.
 - Tests sit next to the code as `*.test.ts`.
+- `public/llms.txt` tells agents how to use the site and the CLI, and repeats part of `README.md` and of the `--help` text in `cli/main.ts`. Update them together.
 - Biome is the only linter and formatter. Do not add ESLint or Prettier.
 - Style with `styled` from `stitches.config.ts` and its Radix color tokens (`$teal9`). `@sm` and `@md` are max-width queries, so base styles are for desktop.
 - Stitches is unmaintained and kept on purpose. Do not replace it without a decision from the maintainers.
@@ -69,7 +70,7 @@ Development follows [GitHub flow](https://docs.github.com/en/get-started/using-g
 ## Pitfalls
 
 - Everything runs client-side. The static export allows no API routes, middleware or other server code at request time.
-- User bibliography content must not leave the browser, or the machine that runs the CLI, with one exception: Find missing sends the DOI, or the title and authors, of incomplete entries to doi.org (which forwards the DOI to its registration agency), Crossref and OpenAlex, only on click and after the user accepts it or, in the CLI, only with `--find-missing`. Do not add other exceptions, run it automatically or send an email or API key to the sources. If the sources change, change the consent text and its key, `LOOKUP_ACCEPTED_KEY`, in `components/lookup-dialog.tsx`, and the `--help` text in `cli/main.ts` too. Analytics events (`lib/gtag.ts`) carry only fixed labels, counts and lengths; keep it that way.
+- User bibliography content must not leave the browser, or the machine that runs the CLI, with one exception: Find missing sends the DOI, or the title and authors, of incomplete entries to doi.org (which forwards the DOI to its registration agency), Crossref and OpenAlex, only on click and after the user accepts it or, in the CLI, only with `--find-missing`. Do not add other exceptions, run it automatically or send an email or API key to the sources. If the sources change, change the consent text and its key, `LOOKUP_ACCEPTED_KEY`, in `components/lookup-dialog.tsx`, the `--help` text in `cli/main.ts` and `public/llms.txt` too. Analytics events (`lib/gtag.ts`) carry only fixed labels, counts and lengths; keep it that way.
 - The base path is `/bibtex-normalizer` in production and empty in dev. Next adds it to its own links and routes, but plain `src` and `href` values need the `basePath` prefix, as in `pages/about.tsx`. A missing prefix only shows up in the production build.
 - `next.config.js` is imported by `pages/_app.tsx` and `pages/about.tsx`, so it is bundled for the browser. Keep Node-only code and secrets out of it.
 - `pages/editor/settings.tsx` is a component, not a page. Its `getStaticProps` returns `notFound` so that no route is exported; keep that function.

@@ -1,0 +1,53 @@
+# BibTeX Normalizer
+
+> Checks BibTeX entries for problems, such as missing required fields, and rewrites them in one consistent format. It is available as a web app and as a command for Node.js, with the same rules.
+
+Use the command line if you can run commands and have the file. Use the site if you control a browser or are guiding a person. There is no API to send references to: the site does everything in the browser.
+
+### Care with the user's data
+
+- By default, normalizing removes the fields that are not required for the entry type, such as `abstract`, `keywords` and `note`. Tell the user before replacing their file.
+- On the command line, `--write` overwrites the file and cannot be undone. Add `--keep-fields` to keep all the fields.
+- **Find missing** on the site and `--find-missing` on the command line send the DOI of each incomplete entry or, without one, its title and authors to doi.org (which forwards the DOI to the agency that registered it), Crossref and OpenAlex. Ask the user before using either. The site shows a dialog to confirm this: do not accept it on your own.
+- The values found on the web may be wrong. Check them, or ask the user to.
+
+### Command line
+
+It needs Node.js 24 or later. Download the command, a single file, and run it:
+
+```bash
+curl -fsSLO https://hsborges.github.io/bibtex-normalizer/cli.mjs
+
+node cli.mjs --check refs.bib                # list the problems and change nothing
+node cli.mjs --keep-fields refs.bib          # print the normalized text, with all the fields
+node cli.mjs --write --keep-fields refs.bib  # save it in the file
+```
+
+- Without `--check` or `--write`, it prints the normalized text and leaves the file alone.
+- `--check` lists the problems as `file:line:column: severity: message` in the standard error. It cannot be used with `--write` or `--find-missing`.
+- `--write` saves the normalized text in the file.
+- `--keep-fields` does not remove any field. Use it with `--check` too if you will use it with `--write`.
+- `--find-missing` searches the web for the required fields that are missing and adds them. It may take minutes in a large file. Ask the user first.
+- The exit code is 0 on success. It is 1 if the arguments are wrong, if a file cannot be read, parsed or saved or, with `--check`, if a file has errors or is not normalized. Fields that are still missing change it only with `--check`.
+- It uses the default rules, not the ones in **Settings** on the site, and reads only UTF-8 files.
+
+### Site
+
+1. Go to the [editor](https://hsborges.github.io/bibtex-normalizer/editor). On the first visit, a guided tour opens and adds an example to the empty editor: close the tour and delete the example.
+2. Click **Open** to choose a `.bib` file, which replaces the text of the editor, or paste the references.
+3. Review the problems marked in the editor. Click the issue counts to list them all.
+4. Click **Normalize**.
+5. Fix what is left by hand. If the user agrees, **Find missing** searches the web for the required fields that are missing.
+6. **Copy** the result or **Download** it as a `.bib` file.
+
+**Settings** changes the required fields and the validation patterns of each entry type, and turns on or off the removal of fields, the use of braces instead of quotes, the formatting of names and the protection of proper names in titles. The rules are saved only in that browser.
+
+## Documentation
+
+- [README](https://raw.githubusercontent.com/hsborges/bibtex-normalizer/master/README.md): features, an example, use in CI jobs and privacy, in Markdown
+- [Changelog](https://raw.githubusercontent.com/hsborges/bibtex-normalizer/master/CHANGELOG.md): what changed in each version, in Markdown
+
+## Project
+
+- [Source code](https://github.com/hsborges/bibtex-normalizer): the repository on GitHub, under the MIT license
+- [Issues](https://github.com/hsborges/bibtex-normalizer/issues): where to report problems and suggest features
