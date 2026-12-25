@@ -40,9 +40,10 @@ export default function TourComponent(props: {
 
     let tour: Driver | undefined;
     let unmounted = false;
+    // Most visits never show the tour. If it fails to load, the editor works without it.
+    const loading = import('driver.js').catch(() => null);
     const timer = setTimeout(async () => {
-      // Most visits never show the tour. If it fails to load, the editor works without it.
-      const library = await import('driver.js').catch(() => null);
+      const library = await loading;
       if (!library || unmounted) return;
       tour = createTour(library);
       tour.drive();

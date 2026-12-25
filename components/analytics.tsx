@@ -5,8 +5,9 @@ import { GA_TRACKING_ID } from '../lib/gtag';
 export default function Analytics() {
   return (
     <>
+      {/* Only the queue below is needed early: the library sends what is there once it loads. */}
       <Script
-        strategy="afterInteractive"
+        strategy="lazyOnload"
         src={`https://www.googletagmanager.com/gtag/js?id=${GA_TRACKING_ID}`}
       />
       <Script
