@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file. See [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) for commit guidelines.
 
+## [3.8.1](https://github.com/hsborges/bibtex-normalizer/compare/v3.8.0...v3.8.1) (2026-12-25)
+
+### Bug Fixes
+
+* add the file that verifies the site in Google Search Console ([437cf1a](https://github.com/hsborges/bibtex-normalizer/commit/437cf1aa91f58eb667811550728ae51d4c5afc4f))
+
 ## [3.8.0](https://github.com/hsborges/bibtex-normalizer/compare/v3.7.0...v3.8.0) (2026-12-25)
 
 ### Features
