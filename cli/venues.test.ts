@@ -56,6 +56,12 @@ test('swaps values and keeps characters that are special in a replacement', () =
   );
 });
 
+test('accepts a form that does not repeat the year', () => {
+  expect(
+    renameVenues('@article{a, journal={2020 X (X 2020)}}', { '2020 X (X 2020)': '2020 X' })
+  ).toBe('@article{a, journal={2020 X}}');
+});
+
 test.each([
   ['a value that is not in the file', { 'ICSME 32': 'ICSME 32nd' }, 'No booktitle or journal'],
   ['another edition', { [SHORT]: LONG.replace('32', '33') }, 'same numbers'],

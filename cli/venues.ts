@@ -31,7 +31,8 @@ const venues = (ast: RootNode) =>
 const content = (ast: RootNode) =>
   JSON.stringify(ast, (name, value) => (['parent', 'init'].includes(name) ? undefined : value));
 
-const numbers = (value: string) => (value.match(/\d+/g) ?? []).sort().join();
+/** The different numbers of a value: a form may repeat the year, as in "2020 IEEE S&P (SP 2020)" */
+const numbers = (value: string) => [...new Set(value.match(/\d+/g))].sort().join();
 
 export function listVenues(text: string): Record<string, string[]> {
   const keys = new Map<string, string[]>();

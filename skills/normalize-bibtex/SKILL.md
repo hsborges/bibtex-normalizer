@@ -30,9 +30,9 @@ Two commands do the work, both in the folder of this file (`<skill>` below):
 | `--keep-fields`            | With any of them, does not remove or report the fields not needed |
 | `--find-missing`           | Searches the web for missing required fields. Not with `--check`  |
 
-- `--write` **removes the fields that are not required**, such as `abstract`, `note`, `month` and `url`, unless `--keep-fields` is given.
+- `--write` **removes the fields that are not required**, such as `abstract`, `note`, `month` and `url`, and the ones it does not know, such as `biburl`, unless `--keep-fields` is given.
 - `--check` exits with code 1 when there are errors or the file is not normalized. In step 1 this is expected.
-- `--find-missing` sends the DOI or, without one, the title and authors of the incomplete entries to doi.org, Crossref and OpenAlex. Use it only after the user agrees to this. It may take minutes.
+- `--find-missing` sends the DOI or, without one, the title and authors of the incomplete entries to doi.org (which forwards the DOI to the agency that registered it), Crossref and OpenAlex. Use it only after the user agrees to this. It may take minutes.
 
 ## Steps
 
@@ -50,7 +50,7 @@ If it reports a syntax error, stop and show it to the user.
 
 ### 2. Normalize
 
-Before changing the file, tell the user that `--write` cannot be undone, where the copy is, and which fields will be removed (the `info` lines of step 1). Unless the user has already decided, ask:
+Before changing the file, tell the user that `--write` cannot be undone, where the copy is, and which fields will be removed (the `info` lines and the `Unknown BibTeX field` errors of step 1, which give the line of each field). Unless the user has already decided, ask:
 
 - if there are fields to remove, whether to keep them, with `--keep-fields`;
 - if required fields are missing, whether to search for them, with `--find-missing`, and say what it sends and to whom.
@@ -74,6 +74,7 @@ It prints each value with the citation keys that use it. Values made with `@stri
 Look for values that name the same venue and differ in abbreviations, acronyms, "Proc. of the", upper and lower case, publisher names such as IEEE and ACM, or the position of the year or edition.
 
 - Use a form that is already in the file: the most complete one, or the abbreviated one if the user asks for it. If none is suitable, ask the user.
+- A new `booktitle` must not start with `Proceedings of the`: the command line removes it, so step 6 would fail.
 - Keep the year and the edition of each entry. For another edition of the same venue, change only the rest of the name. Never add or work out a year or an edition that the value does not have.
 - Leave a venue alone when it is written in only one way, even if it is abbreviated.
 - Do not merge venues that only look alike, such as a conference and its workshops or companion proceedings, or journals of the same series.

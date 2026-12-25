@@ -365,7 +365,8 @@ const venues = (ast) => ast.children.flatMap((child) => {
 	});
 });
 const content = (ast) => JSON.stringify(ast, (name, value) => ["parent", "init"].includes(name) ? void 0 : value);
-const numbers = (value) => (value.match(/\d+/g) ?? []).sort().join();
+/** The different numbers of a value: a form may repeat the year, as in "2020 IEEE S&P (SP 2020)" */
+const numbers = (value) => [...new Set(value.match(/\d+/g))].sort().join();
 function listVenues(text) {
 	const keys = /* @__PURE__ */ new Map();
 	for (const { key, part } of venues(generateAST(text))) {
