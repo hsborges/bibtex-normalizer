@@ -50,7 +50,7 @@ import {
 } from '../../lib/web-lookup';
 import ConfigContext from '../../providers/ConfigProvider';
 import SessionContext from '../../providers/SessionProvider';
-import { styled } from '../../stitches.config';
+import { styled, visuallyHidden } from '../../stitches.config';
 import Settings from './settings';
 
 const Grid = styled('div', {
@@ -135,14 +135,7 @@ const ActionsMenu = styled('div', {
     [`& > ${Button}`]: {
       display: 'inline-flex',
       padding: '0.5em 0.6em',
-      // Hidden from view only: the text is still the name of the button for screen readers.
-      '& > span': {
-        position: 'absolute',
-        width: 1,
-        height: 1,
-        overflow: 'hidden',
-        clipPath: 'inset(50%)',
-      },
+      '& > span': visuallyHidden,
     },
   },
 });
@@ -426,6 +419,7 @@ export default function SettingComponent() {
       }),
       lintGutter(),
       EditorView.lineWrapping,
+      EditorView.contentAttributes.of({ 'aria-label': 'BibTeX editor' }),
       bibtexLanguage,
     ],
     [config.entries]
