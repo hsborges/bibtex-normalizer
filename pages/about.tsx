@@ -2,7 +2,6 @@
  * @author Hudson Silva Borges
  */
 
-import * as Avatar from '@radix-ui/react-avatar';
 import Head from 'next/head';
 import type { HTMLAttributes } from 'react';
 
@@ -12,7 +11,12 @@ import { styled } from '../stitches.config';
 const MemberComponent = styled(
   ({ member, ...props }: HTMLAttributes<HTMLDivElement> & { member: MemberInfoType }) => (
     <div {...props}>
-      <ImageComponent src={`${basePath || ''}/images/${member.photo}`} />
+      <Photo
+        src={`${basePath}/images/${member.photo}`}
+        alt={`Photo of ${member.name}`}
+        width={300}
+        height={350}
+      />
       <span>{member.name}</span>
       <span>{member.email}</span>
     </div>
@@ -77,23 +81,15 @@ const teamInfo: MemberInfoType[] = [
   },
 ];
 
-const ImageComponent = styled(
-  ({ src, ...props }: HTMLAttributes<HTMLSpanElement> & { src: string }) => (
-    <Avatar.Root {...props}>
-      <Avatar.Image src={src} className="image" />
-    </Avatar.Root>
-  ),
-  {
-    '& > .image': {
-      height: 125,
-      padding: 4,
-      margin: 4,
-      border: '1px solid $gray6',
+const Photo = styled('img', {
+  width: 'auto',
+  height: 125,
+  padding: 4,
+  margin: 4,
+  border: '1px solid $gray6',
 
-      '@sm': { height: 115 },
-    },
-  }
-);
+  '@sm': { height: 115 },
+});
 
 const SpacedGrid = styled('div', {
   display: 'flex',
