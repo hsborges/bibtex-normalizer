@@ -2,6 +2,17 @@
 
 All notable changes to this project will be documented in this file. See [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) for commit guidelines.
 
+## [3.9.0](https://github.com/hsborges/bibtex-normalizer/compare/v3.8.1...v3.9.0) (2026-12-25)
+
+### Features
+
+* show on the home page how to use the app with coding agents ([c87a247](https://github.com/hsborges/bibtex-normalizer/commit/c87a247936b2148b048bafe8ade6e946b35e427d))
+
+### Bug Fixes
+
+* include the button styles in the first HTML ([83b0395](https://github.com/hsborges/bibtex-normalizer/commit/83b03957b154957b53910abf5e2075f56d54791b))
+* tell screen readers when the copy of the command is blocked ([1f12933](https://github.com/hsborges/bibtex-normalizer/commit/1f12933980ffb849c50005cea84b008b00fd6604))
+
 ## [3.8.1](https://github.com/hsborges/bibtex-normalizer/compare/v3.8.0...v3.8.1) (2026-12-25)
 
 ### Bug Fixes
