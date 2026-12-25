@@ -3,9 +3,9 @@
  */
 
 import * as Avatar from '@radix-ui/react-avatar';
-import Head from 'next/head';
 import type { HTMLAttributes } from 'react';
 
+import PageHead from '../components/page-head';
 import { basePath } from '../next.config';
 import { styled } from '../stitches.config';
 
@@ -102,13 +102,25 @@ const SpacedGrid = styled('div', {
   gap: '1.5em 1em',
 });
 
+const Title = styled('h1', {
+  margin: 0,
+  fontSize: '1.75em',
+  lineHeight: 1.2,
+  textAlign: 'center',
+  color: '$teal11',
+  '@sm': { marginTop: '0.5em' },
+});
+
 export default function SettingComponent() {
   return (
     <>
-      <Head>
-        <title>BibTeX Normalizer - About</title>
-      </Head>
+      <PageHead
+        title="About - BibTeX Normalizer"
+        description="Who maintains BibTeX Normalizer, a free online tool that checks and formats BibTeX references."
+        path="/about"
+      />
       <Grid>
+        <Title>About BibTeX Normalizer</Title>
         <div className="section">
           BibTeX Normalizer is maintained by{' '}
           <abbr title="Laboratório de Desenvolvimento de Software">LEDES</abbr>, from Federal

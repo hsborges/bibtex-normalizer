@@ -66,6 +66,7 @@ Development follows [GitHub flow](https://docs.github.com/en/get-started/using-g
 
 - Commit messages follow Conventional Commits. A husky `commit-msg` hook runs commitlint; the changelog is generated from them.
 - Tests sit next to the code as `*.test.ts`.
+- Every page renders `PageHead` (`components/page-head.tsx`), with its own title, description and path, and has one `h1`.
 - `public/llms.txt` tells agents how to use the site and the CLI, and repeats part of `README.md` and of the `--help` text in `cli/main.ts`, as `skills/normalize-bibtex/SKILL.md` also does. Update them together.
 - Biome is the only linter and formatter. Do not add ESLint or Prettier.
 - Style with `styled` from `stitches.config.ts` and its Radix color tokens (`$teal9`). `@sm` and `@md` are max-width queries, so base styles are for desktop.

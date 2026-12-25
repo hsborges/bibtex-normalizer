@@ -7,6 +7,7 @@ import { IoArrowForwardOutline, IoCheckmarkSharp, IoCloudUploadOutline } from 'r
 
 import Button from '../components/button';
 import FileButton from '../components/file-button';
+import PageHead from '../components/page-head';
 import * as gtag from '../lib/gtag';
 import EditorConfig from '../providers/SessionProvider';
 import { styled } from './../stitches.config';
@@ -49,6 +50,12 @@ const PanelTitle = styled('h1', {
   marginBottom: 15,
   color: '$teal11',
   '@sm': { fontSize: '1.75em' },
+});
+
+const Intro = styled('p', {
+  maxWidth: '30em',
+  margin: '0 1em 1.5em',
+  lineHeight: 1.5,
 });
 
 const FeatureList = styled('ul', { listStyle: 'none', margin: 0, padding: 0, textAlign: 'left' });
@@ -104,6 +111,20 @@ const DropArea = styled('div', {
 });
 const PrivacyNote = styled('p', { margin: '1.5em 1em 0', fontSize: '0.9em', color: '$gray11' });
 
+const description =
+  'Free online BibTeX formatter and checker. It finds missing fields and errors in your .bib file and rewrites the entries in one consistent format for LaTeX.';
+
+const structuredData = {
+  '@context': 'https://schema.org',
+  '@type': 'WebApplication',
+  name: 'BibTeX Normalizer',
+  url: 'https://hsborges.github.io/bibtex-normalizer/',
+  description,
+  applicationCategory: 'UtilitiesApplication',
+  operatingSystem: 'Any',
+  offers: { '@type': 'Offer', price: 0, priceCurrency: 'USD' },
+};
+
 export default function Home() {
   const dragRef = useRef<HTMLDivElement>(null);
 
@@ -131,8 +152,18 @@ export default function Home() {
 
   return (
     <MainComponent>
+      <PageHead
+        title="BibTeX Normalizer - Check and format .bib files online"
+        description={description}
+        path="/"
+      />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }}
+      />
       <PanelFeatures>
-        <PanelTitle>Normalize your .bib</PanelTitle>
+        <PanelTitle>Normalize your BibTeX files</PanelTitle>
+        <Intro>{description}</Intro>
         <FeatureList>
           <FeatureItem>Remove unnecessary fields</FeatureItem>
           <FeatureItem>Get warnings on missing fields</FeatureItem>
