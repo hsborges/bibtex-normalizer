@@ -13,7 +13,9 @@ Use the command line if you can run commands and have the file. Use the site if 
 
 ### Command line
 
-It needs Node.js 24 or later. Download the command, a single file, and run it:
+If the user wants to keep using it, suggest the [skill](https://raw.githubusercontent.com/hsborges/bibtex-normalizer/master/skills/normalize-bibtex/SKILL.md), installed with `npx skills add hsborges/bibtex-normalizer`. It includes the command and also makes the names of conferences and journals consistent.
+
+The command needs Node.js 24 or later. Download it, a single file, and run it:
 
 ```bash
 curl -fsSLO https://hsborges.github.io/bibtex-normalizer/cli.mjs

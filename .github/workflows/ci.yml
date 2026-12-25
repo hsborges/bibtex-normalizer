@@ -25,6 +25,12 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      - name: Check that the bundles of the skill match the code
+        run: |
+          if [ -n "$(git status --porcelain skills)" ]; then
+            echo "::error::Run npm run build:skill and commit the changes in skills/"
+            exit 1
+          fi
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test

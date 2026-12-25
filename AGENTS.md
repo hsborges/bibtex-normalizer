@@ -6,15 +6,16 @@ Stack: Next.js 16 (pages router, static export), React 19, TypeScript 7 (non-str
 
 ## Commands
 
-| Command             | What it does                                                         |
-| ------------------- | -------------------------------------------------------------------- |
-| `npm run dev`       | Dev server at http://localhost:3000 (no base path)                   |
-| `npm run build`     | Static export to `out/`, then `next-sitemap` and `build:cli`         |
-| `npm run build:cli` | Bundle `cli/` into `out/cli.mjs`; also runs on `npm ci` (`prepare`)  |
-| `npm run lint`      | Biome lint and format check; warnings fail                           |
-| `npm run format`    | Apply Biome formatting and safe fixes                                |
-| `npm run typecheck` | `next typegen`, then `tsc --noEmit`                                  |
-| `npm test`          | All tests once; one file: `npx vitest run lib/bibtex/parser.test.ts` |
+| Command               | What it does                                                         |
+| --------------------- | -------------------------------------------------------------------- |
+| `npm run dev`         | Dev server at http://localhost:3000 (no base path)                   |
+| `npm run build`       | Static export to `out/`, then `next-sitemap` and `build:cli`         |
+| `npm run build:cli`   | Bundle `cli/` into `out/cli.mjs`; also runs on `npm ci` (`prepare`)  |
+| `npm run build:skill` | Bundle `cli/` into `skills/`; also runs with `build:cli`             |
+| `npm run lint`        | Biome lint and format check; warnings fail                           |
+| `npm run format`      | Apply Biome formatting and safe fixes                                |
+| `npm run typecheck`   | `next typegen`, then `tsc --noEmit`                                  |
+| `npm test`            | All tests once; one file: `npx vitest run lib/bibtex/parser.test.ts` |
 
 CI (`.github/workflows/ci.yml`) runs lint, typecheck, test and build on pull requests and on pushes to `master`.
 
@@ -31,6 +32,8 @@ The Find missing button does the same with the fields that `lib/web-lookup.ts` f
 `cli/main.ts` runs the same steps on files, always with `DEFAULT`, except that `--keep-fields` turns `clearEntries` off, and without the entry cache. It searches the web only with `--find-missing`. `cli/index.ts` is only the entry point of the bundle. Code that the CLI imports must not depend on React or the DOM.
 
 `npx github:hsborges/bibtex-normalizer` builds the bundle through `prepare` and installs only the `files` of `package.json`. Every package is a dev dependency, because the site and the CLI are both bundled: anything in `dependencies` would be installed by each `npx` user.
+
+`skills/normalize-bibtex/` is an agent skill ([Agent Skills](https://agentskills.io/specification)), and `plugin.json` makes the repository an [agent plugin](https://github.com/agentplugins/agent-plugins-spec). The skill is installed straight from `master`, without a build step, so its bundles are in git: `assets/cli.mjs`, from `cli/index.ts`, and `scripts/venues.mjs`, from `cli/venues-index.ts`. Do not edit them. `npm ci`, `npm run build` and `npm run build:skill` write them again; commit the result with the change, dependency updates included, or CI fails. To solve a merge conflict in them, build again. `cli/venues.ts` replaces the `booktitle` and `journal` values chosen by the agent and must refuse any other change.
 
 State lives in two React contexts, mounted in `pages/_app.tsx`:
 
@@ -62,7 +65,7 @@ Development follows [GitHub flow](https://docs.github.com/en/get-started/using-g
 
 - Commit messages follow Conventional Commits. A husky `commit-msg` hook runs commitlint; the changelog is generated from them.
 - Tests sit next to the code as `*.test.ts`.
-- `public/llms.txt` tells agents how to use the site and the CLI, and repeats part of `README.md` and of the `--help` text in `cli/main.ts`. Update them together.
+- `public/llms.txt` tells agents how to use the site and the CLI, and repeats part of `README.md` and of the `--help` text in `cli/main.ts`, as `skills/normalize-bibtex/SKILL.md` also does. Update them together.
 - Biome is the only linter and formatter. Do not add ESLint or Prettier.
 - Style with `styled` from `stitches.config.ts` and its Radix color tokens (`$teal9`). `@sm` and `@md` are max-width queries, so base styles are for desktop.
 - Stitches is unmaintained and kept on purpose. Do not replace it without a decision from the maintainers.
@@ -70,7 +73,7 @@ Development follows [GitHub flow](https://docs.github.com/en/get-started/using-g
 ## Pitfalls
 
 - Everything runs client-side. The static export allows no API routes, middleware or other server code at request time.
-- User bibliography content must not leave the browser, or the machine that runs the CLI, with one exception: Find missing sends the DOI, or the title and authors, of incomplete entries to doi.org (which forwards the DOI to its registration agency), Crossref and OpenAlex, only on click and after the user accepts it or, in the CLI, only with `--find-missing`. Do not add other exceptions, run it automatically or send an email or API key to the sources. If the sources change, change the consent text and its key, `LOOKUP_ACCEPTED_KEY`, in `components/lookup-dialog.tsx`, the `--help` text in `cli/main.ts` and `public/llms.txt` too. Analytics events (`lib/gtag.ts`) carry only fixed labels, counts and lengths; keep it that way.
+- User bibliography content must not leave the browser, or the machine that runs the CLI, with one exception: Find missing sends the DOI, or the title and authors, of incomplete entries to doi.org (which forwards the DOI to its registration agency), Crossref and OpenAlex, only on click and after the user accepts it or, in the CLI, only with `--find-missing`. Do not add other exceptions, run it automatically or send an email or API key to the sources. If the sources change, change the consent text and its key, `LOOKUP_ACCEPTED_KEY`, in `components/lookup-dialog.tsx`, the `--help` text in `cli/main.ts`, `public/llms.txt` and `skills/normalize-bibtex/SKILL.md` too. Analytics events (`lib/gtag.ts`) carry only fixed labels, counts and lengths; keep it that way.
 - The base path is `/bibtex-normalizer` in production and empty in dev. Next adds it to its own links and routes, but plain `src` and `href` values need the `basePath` prefix, as in `pages/about.tsx`. A missing prefix only shows up in the production build.
 - `next.config.js` is imported by `pages/_app.tsx` and `pages/about.tsx`, so it is bundled for the browser. Keep Node-only code and secrets out of it.
 - `pages/editor/settings.tsx` is a component, not a page. Its `getStaticProps` returns `notFound` so that no route is exported; keep that function.

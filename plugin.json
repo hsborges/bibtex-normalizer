@@ -1,0 +1,9 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.1.0/plugin.schema.json",
+  "name": "bibtex-normalizer",
+  "displayName": "BibTeX Normalizer",
+  "description": "Normalizes BibTeX files and makes the names of conferences and journals consistent.",
+  "homepage": "https://hsborges.github.io/bibtex-normalizer",
+  "repository": "https://github.com/hsborges/bibtex-normalizer",
+  "license": "MIT"
+}
