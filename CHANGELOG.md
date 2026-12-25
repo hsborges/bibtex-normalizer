@@ -2,6 +2,21 @@
 
 All notable changes to this project will be documented in this file. See [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) for commit guidelines.
 
+## [3.8.0](https://github.com/hsborges/bibtex-normalizer/compare/v3.7.0...v3.8.0) (2026-12-25)
+
+### Features
+
+* add an agent skill to normalize BibTeX files ([46e91a7](https://github.com/hsborges/bibtex-normalizer/commit/46e91a7712bce031a0cbaea2d3788bdfb64e0b4d))
+* add llms.txt with instructions for agents ([7adc6c9](https://github.com/hsborges/bibtex-normalizer/commit/7adc6c90d03a92468b974bc6657f1de3e86b3744))
+* describe each page to search engines ([76b5297](https://github.com/hsborges/bibtex-normalizer/commit/76b5297b3256b10282b3bd477d3b88b976a8b2fd))
+
+### Bug Fixes
+
+* list only final addresses in the sitemap ([e124882](https://github.com/hsborges/bibtex-normalizer/commit/e124882cb927bb1cf73744366aadae6a1ffe63d8))
+* mark the main content of the pages and underline the link in the About text ([b865613](https://github.com/hsborges/bibtex-normalizer/commit/b865613109c302c80da7dc22852e319a5e110a0e))
+* name the logo link and the editor field for screen readers ([89b6b27](https://github.com/hsborges/bibtex-normalizer/commit/89b6b2723b2f4fce6363b8956c7dd6148335a491))
+* warn about unknown fields in the skill and accept repeated years ([4fd9ab4](https://github.com/hsborges/bibtex-normalizer/commit/4fd9ab4e48f783f5c6cc7047008129b1d5e84885))
+
 ## [3.7.0](https://github.com/hsborges/bibtex-normalizer/compare/v3.6.0...v3.7.0) (2026-12-24)
 
 ### Features
