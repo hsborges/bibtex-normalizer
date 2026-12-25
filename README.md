@@ -3,7 +3,7 @@
 [![CI](https://github.com/hsborges/bibtex-normalizer/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/hsborges/bibtex-normalizer/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/github/license/hsborges/bibtex-normalizer)](LICENSE)
 
-A web app that checks BibTeX entries for problems and rewrites them in one consistent format. There is nothing to install, and your references stay in the browser unless you ask to [search for missing fields](#privacy). It also runs from the [command line](#command-line).
+A web app that checks BibTeX entries for problems and rewrites them in one consistent format. There is nothing to install, and your references stay in the browser unless you ask to [search for missing fields](#privacy). It also runs from the [command line](#command-line) and as a [skill for coding agents](#agent-skill).
 
 **[Open the app](https://hsborges.github.io/bibtex-normalizer)**
 
@@ -104,6 +104,20 @@ The first run takes a while, because npm installs the development tools to build
 ```
 
 The download is always the latest version. To keep the results of a CI job stable, commit `cli.mjs` to your repository instead. The command line uses the default rules, not the ones you set in the app, and reads UTF-8 files only.
+
+## Agent skill
+
+Coding agents, such as Claude Code and Codex, can use the command line through a [skill](https://agentskills.io) published in this repository. Install it with [skills.sh](https://skills.sh):
+
+```bash
+npx skills add hsborges/bibtex-normalizer
+```
+
+Then ask the agent to normalize a `.bib` file. It needs [Node.js](https://nodejs.org) 24 or later, and the command is included, so nothing else is downloaded.
+
+The agent keeps a copy of the file and normalizes it with the command. Then it looks for conferences and journals written in several ways, such as `Proc. of the 32nd ICSME` and the full name, and shows you the names to replace before changing them. A script makes these replacements and refuses any other change. The agent is told to search for missing fields only if you agree, because this sends data to [other services](#privacy).
+
+The skill runs on your machine, but the agent reads your references and may send them to the company that provides its model.
 
 ## Privacy
 

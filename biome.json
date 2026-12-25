@@ -2,7 +2,14 @@
   "$schema": "https://biomejs.dev/schemas/2.6.12/schema.json",
   "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
   "files": {
-    "includes": ["**", "!public", "!CHANGELOG.md", "!package-lock.json"]
+    "includes": [
+      "**",
+      "!public",
+      "!CHANGELOG.md",
+      "!package-lock.json",
+      "!skills/*/assets",
+      "!skills/*/scripts"
+    ]
   },
   "formatter": { "indentStyle": "space", "indentWidth": 2, "lineWidth": 100 },
   "javascript": {
