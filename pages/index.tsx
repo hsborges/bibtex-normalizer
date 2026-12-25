@@ -176,7 +176,7 @@ const structuredData = {
 export default function Home() {
   const dragRef = useRef<HTMLDivElement>(null);
   const commandRef = useRef<HTMLElement>(null);
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState<boolean>(); // Undefined until the first try.
 
   const router = useRouter();
 
@@ -205,7 +205,8 @@ export default function Home() {
       await navigator.clipboard.writeText(skillCommand);
     } catch {
       // The browser blocked the clipboard: leave the command selected, ready to be copied.
-      window.getSelection().selectAllChildren(commandRef.current);
+      if (commandRef.current) window.getSelection()?.selectAllChildren(commandRef.current);
+      setCopied(false);
       return;
     }
     setCopied(true);
@@ -286,7 +287,10 @@ export default function Home() {
             <Button color="transparent" size="small" onClick={copyCommand}>
               <IoCopyOutline /> {copied ? 'Copied' : 'Copy'}
             </Button>
-            <Status role="status">{copied && 'Command copied'}</Status>
+            <Status role="status">
+              {copied && 'Command copied'}
+              {copied === false && 'The browser blocked the copy. The command is selected.'}
+            </Status>
           </Command>
           <p>
             Then ask it to normalize a .bib file. It follows the same rules and makes the names of
