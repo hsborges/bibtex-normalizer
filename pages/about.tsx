@@ -60,7 +60,7 @@ const Grid = styled('div', {
   },
 });
 
-const Link = styled('a', { color: '$teal11' });
+const Link = styled('a', { color: '$teal11', textDecoration: 'underline' });
 
 type MemberInfoType = {
   name: string;

@@ -24,7 +24,7 @@ const Grid = styled('div', {
   width: '100%',
 });
 
-const MainContent = styled('div', { flexGrow: 1 });
+const MainContent = styled('main', { flexGrow: 1 });
 
 export default function App({ Component, pageProps }: AppProps) {
   const router = useRouter();
