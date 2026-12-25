@@ -74,7 +74,7 @@ Development follows [GitHub flow](https://docs.github.com/en/get-started/using-g
 
 The site must stay fast on phones. Compare Lighthouse before and after any change to the pages, the shared components or the dependencies of the site, and put both in the pull request.
 
-- Measure the production export (`npm run build`), served compressed under `/bibtex-normalizer`, with `npx lighthouse <url>` on its default mobile settings. Run it one at a time and use the median of at least 3 runs per page. Do not add Lighthouse as a dependency.
+- Measure the production export (`npm run build`), served compressed under `/bibtex-normalizer`, with `npx lighthouse <url>` on its default mobile settings. Run it one at a time and use the median of at least 3 runs per page. In the editor use at least 10, because its LCP jumps between two values about 1 s apart. Do not add Lighthouse as a dependency.
 - By default Lighthouse only estimates a slow network, and misses files that wait for each other. For changes in what is loaded and when, measure also with `--throttling-method=devtools`.
 - Create components with `styled` outside other components. Inside, they are new on every render, and React mounts all their children again.
 - Render content in the first HTML, not only after hydration. Give images `alt`, `width` and `height`, so that nothing moves when they load, and compress them for the size in which they appear.
