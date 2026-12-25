@@ -1,7 +1,7 @@
 /**
  * @author Hudson Silva Borges
  */
-import { styled } from '@stitches/react';
+import { styled } from '../stitches.config';
 
 export default styled('button', {
   display: 'inline-flex',
