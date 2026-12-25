@@ -2,19 +2,26 @@
  * @author Hudson Silva Borges
  */
 import { useRouter } from 'next/router';
-import { type DragEventHandler, type LiHTMLAttributes, useContext, useRef } from 'react';
-import { IoArrowForwardOutline, IoCheckmarkSharp, IoCloudUploadOutline } from 'react-icons/io5';
+import { type DragEventHandler, type LiHTMLAttributes, useContext, useRef, useState } from 'react';
+import {
+  IoArrowForwardOutline,
+  IoCheckmarkSharp,
+  IoCloudUploadOutline,
+  IoCopyOutline,
+} from 'react-icons/io5';
+import { LuBot } from 'react-icons/lu';
 
 import Button from '../components/button';
 import FileButton from '../components/file-button';
 import PageHead from '../components/page-head';
 import * as gtag from '../lib/gtag';
 import EditorConfig from '../providers/SessionProvider';
-import { styled } from './../stitches.config';
+import { styled, visuallyHidden } from './../stitches.config';
 
 const MainComponent = styled('section', {
   display: 'flex',
   justifyItems: 'center',
+  columnGap: '2em',
   fontSize: 'calc(1em + 2px)',
   height: '90%',
   minHeight: 350,
@@ -33,12 +40,13 @@ const MainComponent = styled('section', {
 });
 
 const Panel = styled('div', {
-  flexGrow: 1,
+  flex: '1 1 0',
   textAlign: 'center',
   display: 'flex',
   flexDirection: 'column',
   alignItems: 'center',
   justifyContent: 'center',
+  '@sm': { flexBasis: 'auto' },
 });
 
 const PanelFeatures = styled(Panel, {});
@@ -82,24 +90,62 @@ const FeatureItem = styled(
   }
 );
 
-const MobilePanel = styled(Panel, {
+const MobileOnly = styled('div', {
   display: 'none',
-  '@sm': { display: 'flex' },
+  '@sm': { display: 'block', marginTop: '1em' },
 });
-const CodeEditorButton = styled(Button, {});
 
 const FileSubmitPanel = styled(Panel, {
   '@md': { fontSize: '0.9em' },
 });
+const AgentSection = styled('section', {
+  width: 'calc(100% - 2em)',
+  maxWidth: '27em',
+  marginTop: '1.75em',
+  paddingTop: '1.75em',
+  borderTop: '1px solid $gray6',
+  textAlign: 'left',
+
+  '& h2': {
+    display: 'flex',
+    alignItems: 'center',
+    columnGap: '0.35em',
+    margin: 0,
+    fontSize: '1em',
+    color: '$gray12',
+  },
+  '& h2 svg': { fontSize: '1.25em', color: '$teal11' },
+  '& p': { margin: 0, fontSize: '0.85em', lineHeight: 1.4 },
+});
+const Command = styled('div', {
+  display: 'flex',
+  justifyContent: 'space-between',
+  margin: '0.5em 0',
+  border: '1px solid $gray8',
+  borderRadius: '8px',
+
+  '& code': {
+    alignSelf: 'center',
+    padding: '0.6em',
+    fontSize: '0.75em',
+    color: '$gray12',
+  },
+  '& button': { color: '$teal11' },
+});
+const Status = styled('span', visuallyHidden);
+const AgentLink = styled('a', { color: '$teal11', textDecoration: 'underline' });
+
 const DropArea = styled('div', {
-  padding: '2em 3em',
+  width: 'calc(100% - 2em)',
+  maxWidth: '27em',
+  padding: '1.25em 1em',
   border: '2px dashed $gray8',
   backgroundColor: '$teal2',
   color: '$gray11',
   borderRadius: '5px',
 
   '&.hover': { borderColor: '$teal9', backgroundColor: '$teal4' },
-  '& > p': { margin: '1em 0 0' },
+  '& > p': { margin: '0.5em 0 0' },
 
   // Phones have nothing to drag from, so only the button is left.
   '@sm': {
@@ -109,7 +155,9 @@ const DropArea = styled('div', {
     '& > p': { display: 'none' },
   },
 });
-const PrivacyNote = styled('p', { margin: '1.5em 1em 0', fontSize: '0.9em', color: '$gray11' });
+const PrivacyNote = styled('p', { margin: '0.75em 0.5em 0', fontSize: '0.85em', color: '$gray11' });
+
+const skillCommand = 'npx skills add hsborges/bibtex-normalizer';
 
 const description =
   'Free online BibTeX formatter and checker. It finds missing fields and errors in your .bib file and rewrites the entries in one consistent format for LaTeX.';
@@ -127,6 +175,8 @@ const structuredData = {
 
 export default function Home() {
   const dragRef = useRef<HTMLDivElement>(null);
+  const commandRef = useRef<HTMLElement>(null);
+  const [copied, setCopied] = useState(false);
 
   const router = useRouter();
 
@@ -148,6 +198,18 @@ export default function Home() {
     updateContent(await file.text());
     updateFileName(file.name);
     router.push({ pathname: '/editor' });
+  };
+
+  const copyCommand = async () => {
+    try {
+      await navigator.clipboard.writeText(skillCommand);
+    } catch {
+      // The browser blocked the clipboard: leave the command selected, ready to be copied.
+      window.getSelection().selectAllChildren(commandRef.current);
+      return;
+    }
+    setCopied(true);
+    gtag.event({ action: 'copy_skill_command', category: 'index' });
   };
 
   return (
@@ -204,18 +266,43 @@ export default function Home() {
         <PrivacyNote>
           Your references stay in your browser, unless you search for missing fields.
         </PrivacyNote>
+        <MobileOnly>
+          <Button
+            size="large"
+            color="normal"
+            bordered
+            onMouseEnter={() => router.prefetch('/editor')}
+            onClick={() => router.push('/editor')}
+          >
+            Open editor <IoArrowForwardOutline />
+          </Button>
+        </MobileOnly>
+        <AgentSection aria-labelledby="agent-title">
+          <h2 id="agent-title">
+            Or use it with your coding agent <LuBot aria-hidden />
+          </h2>
+          <Command>
+            <code ref={commandRef}>{skillCommand}</code>
+            <Button color="transparent" size="small" onClick={copyCommand}>
+              <IoCopyOutline /> {copied ? 'Copied' : 'Copy'}
+            </Button>
+            <Status role="status">{copied && 'Command copied'}</Status>
+          </Command>
+          <p>
+            Then ask it to normalize a .bib file. It follows the same rules and makes the names of
+            conferences and journals consistent, but may send your references to the company that
+            provides its model.{' '}
+            <AgentLink
+              href="https://github.com/hsborges/bibtex-normalizer#agent-skill"
+              target="_blank"
+              rel="noopener"
+              onClick={() => gtag.event({ action: 'skill_instructions', category: 'index' })}
+            >
+              How it works
+            </AgentLink>
+          </p>
+        </AgentSection>
       </FileSubmitPanel>
-      <MobilePanel>
-        <CodeEditorButton
-          size="large"
-          color="normal"
-          bordered
-          onMouseEnter={() => router.prefetch('/editor')}
-          onClick={() => router.push('/editor')}
-        >
-          Open editor <IoArrowForwardOutline />
-        </CodeEditorButton>
-      </MobilePanel>
     </MainComponent>
   );
 }
