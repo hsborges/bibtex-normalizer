@@ -16,6 +16,16 @@ import { SessionProvider } from '../providers/SessionProvider';
 import { styled } from '../stitches.config';
 import '../styles/globals.css';
 
+const Grid = styled('div', {
+  display: 'flex',
+  flexDirection: 'column',
+  maxWidth: 'calc(100% - 15px)',
+  height: '100%',
+  width: '100%',
+});
+
+const MainContent = styled('div', { flexGrow: 1 });
+
 export default function App({ Component, pageProps }: AppProps) {
   const router = useRouter();
 
@@ -28,16 +38,6 @@ export default function App({ Component, pageProps }: AppProps) {
       router.events.off('routeChangeComplete', handleRouteChange);
     };
   }, [router.events]);
-
-  const Grid = styled('div', {
-    display: 'flex',
-    flexDirection: 'column',
-    maxWidth: 'calc(100% - 15px)',
-    height: '100%',
-    width: '100%',
-  });
-
-  const MainContent = styled('div', { flexGrow: 1 });
 
   return (
     <>
