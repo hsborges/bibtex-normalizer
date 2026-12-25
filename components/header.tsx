@@ -7,7 +7,7 @@ import { useRouter } from 'next/router';
 import type { FunctionComponent, HTMLAttributes } from 'react';
 import { IoBook, IoCodeSlash, IoHomeSharp, IoInformationCircleOutline } from 'react-icons/io5';
 
-import { styled } from './../stitches.config';
+import { styled, visuallyHidden } from './../stitches.config';
 
 const Header = styled('header', {
   display: 'inline-flex',
@@ -39,7 +39,7 @@ const Logo = styled(Link, {
 
   '@sm': {
     fontSize: '2.5em',
-    '& > span': { display: 'none' },
+    '& > span': visuallyHidden,
     '& svg': { marginRight: 0, marginBottom: 5 },
   },
 

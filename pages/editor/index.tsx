@@ -7,7 +7,6 @@ import { simpleMode } from '@codemirror/legacy-modes/mode/simple-mode';
 import { type Diagnostic, linter, lintGutter, openLintPanel } from '@codemirror/lint';
 import CodeMirror, { EditorView, type ReactCodeMirrorRef } from '@uiw/react-codemirror';
 import { countBy, isEqual, sumBy } from 'lodash';
-import Head from 'next/head';
 import { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import {
   IoBuildSharp,
@@ -23,6 +22,7 @@ import {
 import Button from '../../components/button';
 import FileButton from '../../components/file-button';
 import LookupDialog, { isLookupAccepted } from '../../components/lookup-dialog';
+import PageHead from '../../components/page-head';
 import * as Toast from '../../components/toast';
 import TourComponent from '../../components/tour';
 import lint, { countEntries } from '../../lib/bibtex/linter';
@@ -50,7 +50,7 @@ import {
 } from '../../lib/web-lookup';
 import ConfigContext from '../../providers/ConfigProvider';
 import SessionContext from '../../providers/SessionProvider';
-import { styled } from '../../stitches.config';
+import { styled, visuallyHidden } from '../../stitches.config';
 import Settings from './settings';
 
 const Grid = styled('div', {
@@ -63,6 +63,9 @@ const Grid = styled('div', {
   '@sm': { flexFlow: 'column' },
   '@md': { paddingTop: '1em' },
 });
+
+// Not shown, to leave the space for the editor.
+const Title = styled('h1', visuallyHidden);
 
 const StyledCodeMirror = styled(CodeMirror, {
   // Out of the flow, so that long content scrolls inside instead of stretching the page.
@@ -135,14 +138,7 @@ const ActionsMenu = styled('div', {
     [`& > ${Button}`]: {
       display: 'inline-flex',
       padding: '0.5em 0.6em',
-      // Hidden from view only: the text is still the name of the button for screen readers.
-      '& > span': {
-        position: 'absolute',
-        width: 1,
-        height: 1,
-        overflow: 'hidden',
-        clipPath: 'inset(50%)',
-      },
+      '& > span': visuallyHidden,
     },
   },
 });
@@ -426,6 +422,7 @@ export default function SettingComponent() {
       }),
       lintGutter(),
       EditorView.lineWrapping,
+      EditorView.contentAttributes.of({ 'aria-label': 'BibTeX editor' }),
       bibtexLanguage,
     ],
     [config.entries]
@@ -433,9 +430,12 @@ export default function SettingComponent() {
 
   return (
     <>
-      <Head>
-        <title>BibTeX Normalizer - Editor</title>
-      </Head>
+      <PageHead
+        title="BibTeX Editor - BibTeX Normalizer"
+        description="Paste or open a .bib file to see missing fields, duplicated keys and invalid values as you type, then normalize the entries with one click."
+        path="/editor"
+      />
+      <Title>BibTeX editor</Title>
       <Settings open={showSettings} onClose={() => setShowSettings(false)} />
       <LookupDialog ref={lookupDialogRef} onAccept={() => findMissingFields(true)} />
       <Toast.Provider swipeDirection="right">
