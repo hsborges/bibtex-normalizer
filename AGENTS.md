@@ -53,8 +53,9 @@ Development follows [GitHub flow](https://docs.github.com/en/get-started/using-g
 
 1. Update `master` and create a branch from it, named `<type>/<short-description>` with a Conventional Commits type (`fix/crossref-booktitle`). Keep one concern per branch.
 2. Commit on the branch and open a pull request against `master`, with a Conventional Commits title and the sections of `.github/PULL_REQUEST_TEMPLATE.md` filled in (`gh pr create --body` does not add them).
-3. Record review findings on the pull request before fixing them, and push the fixes to the same branch.
-4. Once `ci` passes and the review is settled, merge with a merge commit, so that the changelog sees each commit. GitHub then deletes the branch.
+3. Have the pull request reviewed, preferably by an agent and a model other than the ones that wrote the change. The reviewer does not edit the code: it records its findings on the pull request, or its approval if there are none. Use a comment when GitHub refuses a formal review because both agents share the author's account.
+4. If the reviewer asks for corrections, hand the findings back to the agent that wrote the change, which pushes the fixes to the same branch. Then request a new review, and repeat until the reviewer approves.
+5. Once `ci` passes and the reviewer has approved the latest commit, merge with a merge commit, so that the changelog sees each commit. GitHub then deletes the branch.
 
 `master` must always be releasable. To release:
 
