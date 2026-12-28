@@ -1,7 +1,7 @@
 /**
  * @author Hudson Silva Borges
  */
-import { flatten } from 'lodash';
+import { flatten, remove } from 'lodash';
 
 import type { BibtexNormalizerConfig } from '../../providers/ConfigProvider';
 import { fieldValue } from './crossref';
@@ -76,18 +76,25 @@ export default function normalize(node: Node, config?: BibtexNormalizerConfig): 
     const isKept = (name: string) =>
       !config?.normalizer.clearEntries || !entryConfig?.normalize || isKeptField(entryConfig, name);
 
-    // The address to be removed may be the only place that tells the DOI.
-    const doi =
-      !isKept('url') && !fieldValue(node, 'doi') ? doiOfUrl(fieldValue(node, 'url')) : undefined;
-
     const fields = node.fields
-      .sort((a, b) => fieldSorter(node.parent.command as BibtexEntryType, a.name, b.name))
-      .map((field) => ({ name: field.name.trim().toLowerCase(), value: field.value }))
-      .filter(({ name }) => isKept(name) && !(doi && name === 'doi'))
-      .map(({ name, value }) => `${padEndBibtexField(name)} = ${normalize(value, config)}`);
-    if (doi) fields.push(`${padEndBibtexField('doi')} = { ${doi} }`);
+      .map(({ name, value }) => ({
+        name: name.trim().toLowerCase(),
+        value: normalize(value, config),
+        isEmpty: value.toString() === '',
+      }))
+      .filter(({ name }) => isKept(name));
 
-    return `${node.key ?? ''},\n  ${fields.join(',\n  ')}\n`;
+    // The address to be removed may be the only place that tells the DOI.
+    const doi = isKept('url') ? undefined : doiOfUrl(fieldValue(node, 'url'));
+    if (doi && !fields.some(({ name, isEmpty }) => name === 'doi' && !isEmpty)) {
+      remove(fields, { name: 'doi' });
+      fields.push({ name: 'doi', value: `{ ${doi} }`, isEmpty: false });
+    }
+
+    const lines = fields
+      .sort((a, b) => fieldSorter(node.parent.command as BibtexEntryType, a.name, b.name))
+      .map(({ name, value }) => `${padEndBibtexField(name)} = ${value}`);
+    return `${node.key ?? ''},\n  ${lines.join(',\n  ')}\n`;
   } else if (node instanceof ConcatNode) {
     // The depth is above zero when the input ends before the value does.
     const parts = node.concat.map((part) =>

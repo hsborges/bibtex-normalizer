@@ -11,9 +11,11 @@ export const DOI = /\b10\.\d{4,9}\/\S+/;
 /** The DOI in an address of doi.org, where some of its characters may be encoded */
 export const doiOfUrl = (url = ''): string | undefined =>
   url
-    .replace(/[\\{}]/g, '')
+    // Only braces around a single character, as in {\_}. The others end the address, as in \href.
+    .replace(/\{(\\?[^{}])\}/g, '$1')
+    .replace(/\\/g, '')
     .replace(/%(?:2[89f]|3[abce])/gi, decodeURIComponent)
-    .match(/\bdoi\.org\/(10\.\d{4,9}\/[^\s?#]*[^\s?#.,;])/i)?.[1];
+    .match(/\bdoi\.org\/(10\.\d{4,9}\/[^\s?#{}]*[^\s?#{}.,;])/i)?.[1];
 
 /** Text of a BibTeX value without commands, braces and accents */
 export const plain = (value = '') =>
