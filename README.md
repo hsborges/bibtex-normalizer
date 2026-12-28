@@ -9,7 +9,7 @@ A web app that checks BibTeX entries for problems and rewrites them in one consi
 
 <p align="center">
   <a href="https://hsborges.github.io/bibtex-normalizer/editor">
-    <img src="public/images/screenshot.png" alt="The editor with a BibTeX entry, its problems marked in the margin, the Normalize, Find missing, Settings, Open, Copy, Download and Clear buttons, and the issue counts" width="700" />
+    <img src="public/images/screenshot.png" alt="The editor with a BibTeX entry, its problems marked in the margin, the Normalize, Complete, Settings, Open, Copy, Download and Clear buttons, and the issue counts" width="700" />
   </a>
 </p>
 
@@ -44,7 +44,7 @@ After:
 ## Features
 
 - **Linting as you type**: reports missing required fields, unknown entry types and fields, duplicated keys and fields, and invalid values. For an arXiv preprint without fields such as `volume` and `pages`, it only recommends to check whether the work was published.
-- **Missing fields from the web** (only when you ask): searches [doi.org](https://www.doi.org), [Crossref](https://www.crossref.org) and [OpenAlex](https://openalex.org) for the required fields that an entry does not have.
+- **Missing fields from the web** (only when you ask): searches [doi.org](https://www.doi.org), [Crossref](https://www.crossref.org) and [OpenAlex](https://openalex.org) for the required fields that an entry does not have, and Crossref for its DOI. You can turn off the DOI in **Settings**.
 - **Consistent formatting**: aligns and sorts fields, puts entry and field names in lowercase and replaces quotes with braces.
 - **Author and editor names**: rewrites them as `Last, First`.
 - **Event names**: removes the `Proceedings of the` that starts a `booktitle`. You can turn it off in **Settings**, together with the formatting of author and editor names.
@@ -56,7 +56,7 @@ After:
 
 1. Open the [app](https://hsborges.github.io/bibtex-normalizer) and choose or drop a `.bib` file, or paste your references into the [editor](https://hsborges.github.io/bibtex-normalizer/editor).
 2. Review the problems marked in the editor. Hover over a mark to see its description, or click the issue counts to list them all.
-3. Click **Normalize**. If required fields are missing, click **Find missing** to search the web for them, and check the values it adds.
+3. Click **Normalize**. Click **Complete** to search the web for missing required fields and DOIs, and check the values it adds. Each entry changes in the editor as soon as it is found, and you can keep editing or cancel the search without losing them.
 4. Fix what is left by hand.
 5. **Copy** the result or **Download** it as a `.bib` file, named after the file you opened (`refs.bib` becomes `refs-normalized.bib`).
 
@@ -76,13 +76,13 @@ node cli.mjs --check refs.bib   # list the problems and change nothing
 
 The command also removes the fields that are not required, `note`, `month` and `url` included, and `--write` cannot be undone. Add `--keep-fields` to any of these commands to keep them all.
 
-To search the web for the required fields that are missing, as **Find missing** does in the app, add `--find-missing` when printing or with `--write`:
+To search the web for missing required fields and DOIs, as **Complete** does in the app, add `--complete` when printing or with `--write`:
 
 ```bash
-node cli.mjs --find-missing --write refs.bib
+node cli.mjs --complete --write refs.bib
 ```
 
-This sends data of the incomplete entries to [other services](#privacy), without asking again. It waits a second between requests, up to three for each entry, so a large file may take minutes. The progress, the entries that are still incomplete and the services that did not answer are shown in the standard error, and do not change the exit code. Check the values it adds.
+This sends data of the entries with missing required fields or without a DOI to [other services](#privacy), without asking again. It waits a second between requests, up to three for each entry, and Crossref may take several seconds to answer each one, so a large file may take many minutes. To search only for the required fields, use `--find-missing` instead. The progress, the entries that are still incomplete and the services that did not answer are shown in the standard error, and do not change the exit code. Check the values it adds.
 
 Or let `npx` build it from this repository, without downloading anything by hand:
 
@@ -121,13 +121,15 @@ The skill runs on your machine, but the agent reads your references and may send
 
 ## Privacy
 
-Files are processed in your browser, or on your machine by the command line, and are never uploaded. The one exception is **Find missing**: for each entry with missing required fields, it sends the DOI or, without one, the title and authors to up to three services, one after the other, until the entry is complete:
+Files are processed in your browser, or on your machine by the command line, and are never uploaded. The one exception is **Complete**: for each entry with missing required fields, it sends the DOI or, without one, the title and authors to up to three services, one after the other, until the entry is complete:
 
 1. [doi.org](https://www.doi.org), only for entries with a DOI. It forwards the DOI to the agency that registered it, such as [DataCite](https://datacite.org).
 2. [Crossref](https://www.crossref.org).
 3. [OpenAlex](https://openalex.org), except for arXiv preprints.
 
-It runs only when you click it, and asks for your permission the first time. On the command line, it runs only with `--find-missing`. Without a DOI, it does not search arXiv preprints, entry types such as `@misc`, or entries without a title and at least an author or a year.
+For each entry that only lacks a DOI, it sends the title and authors to Crossref, unless you turn this off in **Settings**.
+
+It runs only when you click it, and asks for your permission the first time. On the command line, it runs only with `--complete` or, without the search for DOIs, `--find-missing`. Without a DOI, it does not search arXiv preprints, entry types such as `@misc`, or entries without a title and at least an author or a year.
 
 The site uses Google Analytics to record page views and actions, such as a click on Normalize, along with counts and text lengths. It never receives the content of your references.
 

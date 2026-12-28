@@ -17,7 +17,7 @@ Two commands do the work, both in the folder of this file (`<skill>` below):
 
 - Never edit the `.bib` file yourself. Every change is made by one of these commands.
 - Your only decision is which values of `booktitle` and `journal` name the same venue. Do not correct other fields, rewrite entries or change citation keys, even if they look wrong: tell the user.
-- Never fill in a field or complete a name from memory. Missing fields come only from `--find-missing` or from the user.
+- Never fill in a field or complete a name from memory. Missing fields come only from `--complete`, `--find-missing` or the user.
 - If a command fails, show its message to the user. Do not work around it.
 
 ## Command line
@@ -28,11 +28,12 @@ Two commands do the work, both in the folder of this file (`<skill>` below):
 | `cli.mjs --check refs.bib` | Lists the problems and changes nothing                            |
 | `cli.mjs --write refs.bib` | Saves the normalized text in the file. **This cannot be undone**  |
 | `--keep-fields`            | With any of them, does not remove or report the fields not needed |
-| `--find-missing`           | Searches the web for missing required fields. Not with `--check`  |
+| `--complete`               | Searches the web for missing required fields and DOIs             |
+| `--find-missing`           | The same, but only for the required fields                        |
 
 - `--write` **removes the fields that are not required**, such as `abstract`, `note`, `month` and `url`, and the ones it does not know, such as `biburl`, unless `--keep-fields` is given. A DOI that is only in the `url` is moved to `doi`.
 - `--check` exits with code 1 when there are errors or the file is not normalized. In step 1 this is expected.
-- `--find-missing` sends the DOI or, without one, the title and authors of the incomplete entries to doi.org (which forwards the DOI to the agency that registered it), Crossref and OpenAlex. Use it only after the user agrees to this. It may take minutes.
+- `--complete` and `--find-missing` send the DOI or, without one, the title and authors of the incomplete entries to doi.org (which forwards the DOI to the agency that registered it), Crossref and OpenAlex. `--complete` also sends the title and authors of the entries that only lack a DOI to Crossref, so it may take many minutes. Use them only after the user agrees to this, and never with `--check`.
 
 ## Steps
 
@@ -53,7 +54,7 @@ If it reports a syntax error, stop and show it to the user.
 Before changing the file, tell the user that `--write` cannot be undone, where the copy is, and which fields will be removed (the `info` lines and the `Unknown BibTeX field` errors of step 1, which give the line of each field). Unless the user has already decided, ask:
 
 - if there are fields to remove, whether to keep them, with `--keep-fields`;
-- if required fields are missing, whether to search for them, with `--find-missing`, and say what it sends and to whom.
+- whether to search the web for missing required fields and DOIs, with `--complete`, or only for the required fields, if any is missing, with `--find-missing`, and say what it sends and to whom.
 
 Then run, with the options that the user chose:
 
@@ -61,7 +62,7 @@ Then run, with the options that the user chose:
 node <skill>/assets/cli.mjs --write refs.bib
 ```
 
-Copy the result to a temporary folder, for step 5. If `--find-missing` was used, ask the user to check the values that it added.
+Copy the result to a temporary folder, for step 5. If `--complete` or `--find-missing` was used, ask the user to check the values that it added.
 
 ### 3. Find variations of venue names
 

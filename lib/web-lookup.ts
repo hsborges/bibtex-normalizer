@@ -1,13 +1,14 @@
 /**
  * @author Hudson Silva Borges
  */
-import { compact } from 'lodash';
+import { compact, maxBy } from 'lodash';
 
-import type { BibtexEntryConfig } from '../providers/ConfigProvider';
+import type { BibtexEntryConfig, BibtexNormalizerConfig } from '../providers/ConfigProvider';
 import { createFieldResolver, type FieldResolver, fieldValue } from './bibtex/crossref';
 import type { BibtexEntryType, BibtexFieldType } from './bibtex/definitions';
 import { formatNames } from './bibtex/names';
-import { BlockNode, EntryNode, type RootNode } from './bibtex/parser';
+import normalize from './bibtex/normalizer';
+import { BlockNode, EntryNode, generateAST, type RootNode } from './bibtex/parser';
 import { isPreprint } from './bibtex/preprint';
 import { DOI, doiOfUrl, MONTHS, plain, writeDashes } from './bibtex/values';
 import { missingFields, restoreFields, similarity } from './entry-cache';
@@ -21,6 +22,7 @@ type PartialDate = { 'date-parts'?: number[][] };
 
 /** The part of a Crossref record that is used here. The other sources are converted to it. */
 export type Work = {
+  DOI?: string;
   type?: string;
   title?: string[];
   subtitle?: string[];
@@ -83,6 +85,9 @@ const WORK_TYPES: Partial<Record<BibtexEntryType, string[]>> = {
   proceedings: ['proceedings'],
   techreport: ['report'],
 };
+
+/** Searched when missing, but not required: many works do not have one */
+const DOI_FIELD = ['doi'];
 
 /** Text of a Crossref value, which may have HTML in it */
 const withoutHtml = (text = '') =>
@@ -242,6 +247,12 @@ function isSameWork(entry: EntryNode, work: Work, resolveField: FieldResolver): 
   const titles = [work.title?.[0], fullTitle(work)];
   if (!titles.some((other) => similarity(title, plain(withoutHtml(other))) > 0.9)) return false;
 
+  // A text may come out in two journals, with a DOI in each. Page 1 is no clue, as many start there.
+  const [page, otherPage] = [fieldValue(entry, 'pages'), work.page].map((pages) =>
+    Number(pages?.match(/\d+/)?.[0])
+  );
+  if (page > 1 && otherPage > 1 && page !== otherPage) return false;
+
   // The online and the print versions may be a year apart.
   const year = Number(resolveField(entry, 'year'));
   if (year && !(Math.abs(year - (work.match?.year ?? yearOf(work))) <= 1)) return false;
@@ -307,6 +318,8 @@ function toFields(work: Work): Partial<Record<BibtexFieldType, string>> {
       ...Object.entries(values).map(([name, value]) => [name, toLatex(value ?? '')]),
       ['author', formatPeople(work.author)],
       ['editor', formatPeople(work.editor)],
+      // As it is, since escaping would change it.
+      ['doi', work.DOI],
     ]
       .filter(([, value]) => value)
       .map(([name, value]) => [name, `{${value}}`])
@@ -331,12 +344,19 @@ export function findFields(
   resolveField: FieldResolver = fieldValue
 ): Record<string, string> | undefined {
   const doi = doiOf(entry)?.toLowerCase();
-  const work = works.find((candidate) =>
+  const venue = resolveField(entry, 'journal') || resolveField(entry, 'booktitle');
+  const matches = works.filter((candidate) =>
     doi
       ? // OpenAlex finds a preprint by its DOI, but answers with the version published later.
         !candidate.match || candidate.match.doi === doi
       : isSameWork(entry, candidate, resolveField)
   );
+  // The same text in two journals passes all the checks. The first one wins a tie.
+  const work = venue
+    ? maxBy(matches, (candidate) =>
+        similarity(plain(venue), plain(withoutHtml(candidate['container-title']?.at(-1))))
+      )
+    : matches[0];
   return work && toFields(work);
 }
 
@@ -370,14 +390,17 @@ export async function searchWorks<T extends { urls: string[]; notFound: () => un
   onProgress: (item: T, index: number) => void
 ): Promise<string[]> {
   const tried = new Set<string>();
-  const failures: string[] = [];
+  /** Failures in a row of each source that has failed */
+  const failures = new Map<string, number>();
   // Refusals may be brief, but do not insist on a source that is down or has a quota.
-  const isDown = (source: string) => failures.filter((name) => name === source).length >= 3;
+  const isDown = (source: string) => failures.get(source) >= 3;
 
   for (const [index, item] of items.entries()) {
     for (const url of item.urls) {
+      if (signal.aborted) return [];
       if (!item.notFound().length) break;
-      if (works.has(url) || tried.has(url) || isDown(sourceOf(url))) continue;
+      const source = sourceOf(url);
+      if (works.has(url) || tried.has(url) || isDown(source)) continue;
       onProgress(item, index);
       // Crossref, where doi.org also leads, allows one search per second, one request at a time.
       if (tried.size) await new Promise((resolve) => setTimeout(resolve, 1000));
@@ -385,19 +408,20 @@ export async function searchWorks<T extends { urls: string[]; notFound: () => un
       tried.add(url);
       try {
         works.set(url, await fetchWorks(url, signal));
+        if (failures.has(source)) failures.set(source, 0);
       } catch {
         if (signal.aborted) return [];
-        failures.push(sourceOf(url));
+        failures.set(source, (failures.get(source) ?? 0) + 1);
       }
     }
   }
-  return [...new Set(failures)];
+  return [...failures.keys()];
 }
 
 /** Entries that the config normalizes, with what is needed to search for their missing fields */
 export function lookupEntries(
   ast: RootNode,
-  config: BibtexEntryConfig[],
+  { entries, normalizer: { addDoi } }: BibtexNormalizerConfig,
   works: Map<string, Work[]>,
   findCached: (entry: EntryNode) => Record<string, string> | undefined = () => undefined
 ) {
@@ -405,14 +429,21 @@ export function lookupEntries(
   return ast.children.flatMap((child) => {
     const entry = child instanceof BlockNode && child.block;
     if (!(entry instanceof EntryNode)) return [];
-    const rules = config.find((e) => e.entry === entry.parent.command.trim().toLowerCase());
+    const rules = entries.find((e) => e.entry === entry.parent.command.trim().toLowerCase());
     if (!rules?.normalize) return [];
     const { requiredFields } = rules;
-    const missing = () => missingFields(entry, requiredFields, resolveField);
-    const missingBefore = missing().length;
+    const missingRequired = () => missingFields(entry, requiredFields, resolveField);
+    const requiredBefore = missingRequired().length;
     const cached = findCached(entry);
     if (cached) restoreFields(entry, requiredFields, cached, resolveField);
-    const urls = lookupUrls(entry, resolveField, rules);
+    const allUrls = lookupUrls(entry, resolveField, rules);
+    // Not inherited, as the one of the crossref entry is of the whole book.
+    const lacksDoi = () =>
+      addDoi && allUrls.length > 0 && !fieldValue(entry, 'doi') && !doiOf(entry);
+    const missing = () => [...missingRequired(), ...(lacksDoi() ? [DOI_FIELD] : [])];
+    // Without a DOI, the first is Crossref, which registers most of them. Many works have none, so
+    // the others are not asked only for it.
+    const urls = missingRequired().length ? allUrls : allUrls.slice(0, 1);
     const find = () => findAllFields(entry, urls, works, resolveField);
     return {
       entry,
@@ -425,12 +456,19 @@ export function lookupEntries(
         return missing().filter((names) => !names.some((name) => fields[name]));
       },
       /** Number of fields missing in the text, where the ones from the cache are not yet */
-      missingBefore,
-      restore: (fields: Record<string, string>) =>
-        restoreFields(entry, requiredFields, fields, resolveField),
+      missingBefore: requiredBefore + (lacksDoi() ? 1 : 0),
+      restore: (fields: Record<string, string>) => {
+        restoreFields(entry, requiredFields, fields, resolveField);
+        if (lacksDoi()) restoreFields(entry, ['doi'], fields, fieldValue);
+      },
     };
   });
 }
+
+export const addedText = (fields: number, entries: number) =>
+  fields
+    ? `${plural(fields, 'field')} added to ${plural(entries, 'entry', 'entries')}`
+    : 'No fields added';
 
 /** Adds the fields in the answers to the entries, and tells how many and what is still missing */
 export function addFoundFields(
@@ -443,14 +481,17 @@ export function addFoundFields(
   const unmatched: EntryNode[] = [];
   const partial: EntryNode[] = [];
   const unfinished: EntryNode[] = [];
+  const withoutDoi: EntryNode[] = [];
   for (const { entry, urls, missing, missingBefore, find, restore } of entries) {
     if (missing().length) {
       const fields = find();
       const answers = urls.filter((url) => works.has(url)).length;
       if (fields) restore(fields);
+      const left = missing();
       if (!answers) skipped.push(entry);
-      else if (missing().length) {
+      else if (left.length) {
         if (answers < urls.length) unfinished.push(entry);
+        else if (left.every((names) => names === DOI_FIELD)) withoutDoi.push(entry);
         else (fields ? partial : unmatched).push(entry);
       }
     }
@@ -462,13 +503,50 @@ export function addFoundFields(
   return {
     added,
     summary: compact([
-      added
-        ? `${plural(added, 'field')} added to ${plural(changed, 'entry', 'entries')}`
-        : 'No fields added',
+      addedText(added, changed),
       listEntries('Fields not found', partial),
       listEntries('No match', unmatched),
+      listEntries('DOI not found', withoutDoi),
       listEntries('Not searched everywhere', unfinished),
       listEntries('Not searched', skipped),
     ]),
   };
+}
+
+/** The added is the number of fields */
+export type TextChange = {
+  from: number;
+  to: number;
+  before: string;
+  insert: string;
+  added: number;
+};
+
+/**
+ * Changes that write in the text the fields in the answers, in all its entries or only in the ones
+ * searched at the address. The entries without new fields stay as they are.
+ */
+export function completionChanges(
+  text: string,
+  config: BibtexNormalizerConfig,
+  works: Map<string, Work[]>,
+  findCached?: Parameters<typeof lookupEntries>[3],
+  address?: string
+): TextChange[] {
+  const entries = lookupEntries(generateAST(text), config, works, findCached).filter(
+    ({ urls }) => !address || urls[0] === address
+  );
+  addFoundFields(entries, works);
+  return entries
+    .filter(({ missing, missingBefore }) => missing().length < missingBefore)
+    .map(({ entry: { parent }, missing, missingBefore }) => {
+      const { init: from, end: to = text.length } = parent;
+      return {
+        from,
+        to,
+        before: text.slice(from, to),
+        insert: normalize(parent, config),
+        added: missingBefore - missing().length,
+      };
+    });
 }

@@ -20,9 +20,9 @@ export function serializeConfig({ normalizer, entries }: BibtexNormalizerConfig)
 }
 
 function isValidConfig({ normalizer, entries }: BibtexNormalizerConfig): boolean {
-  const { useBraces, clearEntries, autoFormatFields, preserveNames } = normalizer;
+  const { useBraces, clearEntries, autoFormatFields, addDoi, preserveNames } = normalizer;
   return (
-    [useBraces, clearEntries, autoFormatFields, preserveNames.enabled].every(isBoolean) &&
+    [useBraces, clearEntries, autoFormatFields, addDoi, preserveNames.enabled].every(isBoolean) &&
     preserveNames.names.every(isString) &&
     entries.every(
       ({ normalize, requiredFields, validators }) =>

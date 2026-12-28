@@ -9,17 +9,19 @@ import { addFoundFields, lookupEntries, searchWorks, type Work } from '../lib/we
 import { DEFAULT } from '../providers/ConfigProfiles';
 import type { BibtexNormalizerConfig } from '../providers/ConfigProvider';
 
-const USAGE = `Usage: bibtex-normalizer [--check | --write] [--find-missing] [--keep-fields] <file.bib>...
+const USAGE = `Usage: bibtex-normalizer [--check | --write] [--complete] [--keep-fields] <file.bib>...
 
 Prints the normalized files, using the default rules of the app. Fields that are not needed, such as
 abstract, note and month, are removed.
 
   --check         List the problems instead, and fail if there are errors or a file is not normalized
   --write         Save the normalized text in the files instead of printing it
-  --find-missing  Search the web for the required fields that are missing and add them. For each
+  --complete      Search the web for the missing required fields and DOIs and add them. For each
                   incomplete entry, sends the DOI or, without one, the title and authors to doi.org
                   (which forwards the DOI to the agency that registered it), Crossref and OpenAlex,
-                  in this order, until it is complete. Cannot be used with --check
+                  in this order, until it is complete. For the entries that only lack a DOI, sends
+                  the title and authors to Crossref. Cannot be used with --check
+  --find-missing  The same as --complete, but only for the required fields, without adding DOIs
   --keep-fields   Do not remove any field
   --help          Show this message
 `;
@@ -31,6 +33,7 @@ function parse(args: string[]) {
     options: {
       check: { type: 'boolean' },
       write: { type: 'boolean' },
+      complete: { type: 'boolean' },
       'find-missing': { type: 'boolean' },
       'keep-fields': { type: 'boolean' },
       help: { type: 'boolean' },
@@ -38,8 +41,8 @@ function parse(args: string[]) {
   });
   if (values.help) return { ...values, files: [] };
   if (values.check && values.write) throw new Error('Use either --check or --write');
-  if (values.check && values['find-missing'])
-    throw new Error('--find-missing cannot be used with --check');
+  if (values.check && (values.complete || values['find-missing']))
+    throw new Error('--complete and --find-missing cannot be used with --check');
   if (!positionals.length) throw new Error('No file given');
   return { ...values, files: positionals };
 }
@@ -49,11 +52,11 @@ const read = (file: string) =>
   new TextDecoder('utf-8', { fatal: true }).decode(readFileSync(file)).replace(/\r\n?/g, '\n');
 
 /** Searches the web for the missing fields of all files and returns the answers by address */
-async function search(files: string[], { entries }: BibtexNormalizerConfig) {
+async function search(files: string[], config: BibtexNormalizerConfig) {
   const works = new Map<string, Work[]>();
   const incomplete = files.flatMap((file) => {
     try {
-      return lookupEntries(generateAST(read(file)), entries, works).filter(
+      return lookupEntries(generateAST(read(file)), config, works).filter(
         (e) => e.missingBefore && e.urls.length
       );
     } catch {
@@ -108,10 +111,15 @@ export async function main(args: string[]): Promise<number> {
 
   const config: BibtexNormalizerConfig = {
     ...DEFAULT,
-    normalizer: { ...DEFAULT.normalizer, clearEntries: !options['keep-fields'] },
+    normalizer: {
+      ...DEFAULT.normalizer,
+      clearEntries: !options['keep-fields'],
+      addDoi: !!options.complete,
+    },
   };
 
-  const works = options['find-missing'] && (await search(options.files, config));
+  const works =
+    (options.complete || options['find-missing']) && (await search(options.files, config));
 
   let exitCode = 0;
   const printed: string[] = [];
@@ -121,7 +129,7 @@ export async function main(args: string[]): Promise<number> {
       const text = read(file);
       const ast = generateAST(text);
       if (works) {
-        const { summary } = addFoundFields(lookupEntries(ast, config.entries, works), works);
+        const { summary } = addFoundFields(lookupEntries(ast, config, works), works);
         for (const line of summary) console.error(`${file}: ${line}`);
       }
       const normalized = normalize(ast, config);

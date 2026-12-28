@@ -148,13 +148,14 @@ test.each([
   [[]],
   [['--check', '--write', 'refs.bib']],
   [['--check', '--find-missing', 'refs.bib']],
+  [['--check', '--complete', 'refs.bib']],
   [['--unknown', 'refs.bib']],
 ])('wrong usage %j fails', async (args) => {
   expect(await main(args)).toBe(1);
   expect(stderr).toContain('Usage:');
 });
 
-describe('--find-missing', () => {
+describe('--complete and --find-missing', () => {
   const INCOMPLETE = '@misc{k, title={X}, author={Lima, Ana}, howpublished={Y}, doi={10.1000/1}}\n';
   const record = { type: 'dataset', title: 'X', issued: { 'date-parts': [[2020]] } };
 
@@ -187,6 +188,27 @@ describe('--find-missing', () => {
       'Searching 1 of 2: k\n' +
         `${file}: 1 field added to 1 entry\n${other}: 1 field added to 1 entry\n`
     );
+  });
+
+  test.each([
+    ['--complete', 1],
+    ['--find-missing', 0],
+  ])('%s searches %i entries that only lack a DOI', async (option, count) => {
+    const work = {
+      DOI: '10.1000/a_b',
+      type: 'journal-article',
+      title: ['A Study of References'],
+      author: [{ family: 'Lima', given: 'Ana' }],
+      published: { 'date-parts': [[2020]] },
+    };
+    const fetch = vi.fn(async () => new Response(JSON.stringify({ message: { items: [work] } })));
+    vi.stubGlobal('fetch', fetch);
+    const entry =
+      '@article{k, title={A Study of References}, author={Lima, Ana}, journal={J}, year=2020, volume=1, pages={5--9}}';
+    writeFileSync(file, entry);
+    expect(await main([option, file])).toBe(0);
+    expect(fetch).toHaveBeenCalledTimes(count);
+    expect(stdout.includes('doi          = { 10.1000/a_b }')).toBe(count > 0);
   });
 
   test('the progress counts only the entries that can be searched', async () => {

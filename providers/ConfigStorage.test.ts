@@ -30,6 +30,12 @@ describe('config storage', () => {
     expect(parseConfig(text).entries).toEqual([{ ...first, normalize: false }, ...others]);
   });
 
+  it('uses the default of an option added after the config was stored', () => {
+    const text = '{"normalizer":{"useBraces":false},"entries":[]}';
+
+    expect(parseConfig(text).normalizer).toEqual({ ...DEFAULT.normalizer, useBraces: false });
+  });
+
   it('does not store entries equal to the defaults', () => {
     expect(JSON.parse(serializeConfig(DEFAULT)).entries).toEqual([]);
   });

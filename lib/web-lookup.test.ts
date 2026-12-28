@@ -6,6 +6,7 @@ import normalize from './bibtex/normalizer';
 import { type BlockNode, type EntryNode, generateAST } from './bibtex/parser';
 import {
   addFoundFields,
+  completionChanges,
   fetchWorks,
   findAllFields,
   findFields,
@@ -19,6 +20,7 @@ import {
 const parse = (input: string) => (generateAST(input).children[0] as BlockNode).block as EntryNode;
 
 const article: Work = {
+  DOI: '10.1109/MC_2018',
   type: 'journal-article',
   title: ['How Do Developers Promote Open Source Projects?'],
   author: [
@@ -100,6 +102,7 @@ describe('findFields', () => {
     expect(findFields(entry, [{ ...article, title: ['Another work'] }, article])).toEqual({
       title: '{How Do Developers Promote Open Source Projects?}',
       author: '{Silva Borges, Hudson and Valente, Marco Tulio}',
+      doi: '{10.1109/MC_2018}',
       journal: '{Computer}',
       year: '{2019}',
       month: '{aug}',
@@ -135,6 +138,34 @@ describe('findFields', () => {
   ])('matches the title %s with %s', (title, other) => {
     const entry = parse(`@article{k, title={${title}}, year=2019}`);
     expect(findFields(entry, [{ ...article, title: [other] }])).toBeDefined();
+  });
+
+  test.each([
+    ['470--471', '10.1000/b'],
+    ['1--15', '10.1000/a'],
+    ['01--15', '10.1000/a'],
+    ['0470--471', '10.1000/b'],
+    ['99', undefined],
+  ])('tells texts published in two journals apart by the first page: %s', (pages, doi) => {
+    const works = [
+      { ...article, DOI: '10.1000/a', page: '293' },
+      { ...article, DOI: '10.1000/b', page: '470-471' },
+    ];
+    const entry = parse(`@article{k, ${TITLE}, author={Silva Borges, H}, pages={${pages}}}`);
+    expect(findFields(entry, works)?.doi).toBe(doi && `{${doi}}`);
+  });
+
+  test('chooses the journal of the entry among texts that are the same', () => {
+    const works = [
+      { ...article, DOI: '10.1000/a', 'container-title': ['Nature Reviews Urology'] },
+      { ...article, DOI: '10.1000/b', 'container-title': ['Nature Reviews Clinical Oncology'] },
+    ];
+    const find = (fields: string) =>
+      findFields(parse(`@article{k, ${TITLE}, author={Silva Borges, H}${fields}}`), works)?.doi;
+    expect(find(', journal={Nat. Rev. Clin. Oncol.}')).toBe('{10.1000/b}');
+    expect(find('')).toBe('{10.1000/a}');
+    works[1]['container-title'] = [];
+    expect(find('')).toBe('{10.1000/a}');
   });
 
   test('uses the year inherited from the crossref entry', () => {
@@ -329,6 +360,22 @@ describe('searchWorks', () => {
     expect(asked.filter((host) => host === CROSSREF)).toHaveLength(4);
   });
 
+  test('goes on with a source that fails only now and then', async () => {
+    const inputs = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => `@misc{k, doi={10.1000/${n}}}`);
+    vi.useFakeTimers();
+    let count = 0;
+    const fetch = vi.fn(async () => new Response('{}', { status: count++ % 2 ? 404 : 500 }));
+    vi.stubGlobal('fetch', fetch);
+    const items = inputs.map((input) => ({
+      urls: lookupUrls(parse(input)).slice(0, 1),
+      notFound: () => ['title'],
+    }));
+    const promise = searchWorks(items, new Map(), new AbortController().signal, () => {});
+    await vi.runAllTimersAsync();
+    expect(await promise).toEqual(['doi.org']);
+    expect(fetch).toHaveBeenCalledTimes(8);
+  });
+
   test('asks once for entries that share an address, even if it fails', async () => {
     const answers = { ...uNet, [DOI_ORG]: 500, [OPENALEX]: 404 };
     const { asked } = await search([DOI, DOI], answers, ['volume']);
@@ -337,6 +384,21 @@ describe('searchWorks', () => {
 
   test('asks nothing after it is cancelled', async () => {
     expect((await search([DOI], uNet, ['title'], AbortSignal.abort())).asked).toEqual([]);
+  });
+
+  test('tells no progress after it is cancelled', async () => {
+    const controller = new AbortController();
+    vi.stubGlobal('fetch', async () => {
+      controller.abort();
+      return new Response('', { status: 404 });
+    });
+    const items = [1, 2].map((n) => ({
+      urls: [`https://doi.org/${n}`],
+      notFound: () => ['title'],
+    }));
+    const onProgress = vi.fn();
+    expect(await searchWorks(items, new Map(), controller.signal, onProgress)).toEqual([]);
+    expect(onProgress).toHaveBeenCalledOnce();
   });
 
   test('reads the records of other agencies', async () => {
@@ -484,7 +546,7 @@ describe('searchWorks', () => {
 
 describe('addFoundFields', () => {
   const load = (input: string, works: Map<string, Work[]>, cached?: Record<string, string>) =>
-    lookupEntries(generateAST(input), DEFAULT.entries, works, () => cached);
+    lookupEntries(generateAST(input), DEFAULT, works, () => cached);
 
   /** Answers of the first sources of the only entry */
   const answer = (input: string, ...answers: Work[][]) => {
@@ -500,14 +562,72 @@ describe('addFoundFields', () => {
   const { volume, ...withoutVolume } = article;
 
   test.each<[string, Work[][], number, string[]]>([
-    ['complete', [[article]], 4, ['4 fields added to 1 entry']],
-    ['partial', [[withoutVolume], []], 3, ['3 fields added to 1 entry', 'Fields not found: k']],
+    ['complete', [[article]], 5, ['5 fields added to 1 entry']],
+    ['partial', [[withoutVolume], []], 4, ['4 fields added to 1 entry', 'Fields not found: k']],
     ['unmatched', [[], []], 0, ['No fields added', 'No match: k']],
     ['unfinished', [[]], 0, ['No fields added', 'Not searched everywhere: k']],
     ['skipped', [], 0, ['No fields added', 'Not searched: k']],
   ])('tells that an entry is %s', (_, answers, added, summary) => {
     const works = answer(ENTRY, ...answers);
     expect(addFoundFields(load(ENTRY, works), works)).toEqual({ added, summary });
+  });
+
+  describe('of entries that only lack a DOI', () => {
+    const REST = 'journal={Computer}, year=2019, volume=52, pages={27--33}';
+    const COMPLETE = ENTRY.replace(/}$/, `, ${REST}}`);
+    const off = { ...DEFAULT, normalizer: { ...DEFAULT.normalizer, addDoi: false } };
+
+    test.each<[string, Work[][], number, string[]]>([
+      ['found', [[article]], 1, ['1 field added to 1 entry']],
+      ['not found', [[]], 0, ['No fields added', 'DOI not found: k']],
+      ['not searched', [], 0, ['No fields added', 'Not searched: k']],
+    ])('tells that it was %s', (_, answers, added, summary) => {
+      const works = answer(COMPLETE, ...answers);
+      expect(addFoundFields(load(COMPLETE, works), works)).toEqual({ added, summary });
+    });
+
+    test('asks only Crossref and adds the DOI as it is', () => {
+      const works = answer(COMPLETE, [article]);
+      const ast = generateAST(COMPLETE);
+      const entries = lookupEntries(ast, DEFAULT, works);
+      expect(entries[0].urls.map((url) => new URL(url).host)).toEqual(['api.crossref.org']);
+      addFoundFields(entries, works);
+      expect(normalize(ast, DEFAULT)).toContain('doi          = { 10.1109/MC_2018 }');
+    });
+
+    test('does nothing when it is turned off', () => {
+      const works = answer(COMPLETE, [article]);
+      const ast = generateAST(COMPLETE);
+      const entries = lookupEntries(ast, off, works);
+      expect(entries[0].missingBefore).toBe(0);
+      expect(addFoundFields(entries, works).added).toBe(0);
+      expect(normalize(ast, off)).not.toContain('doi');
+    });
+
+    test('is not added with the other fields when it is turned off', () => {
+      const works = answer(ENTRY, [article]);
+      const ast = generateAST(ENTRY);
+      expect(addFoundFields(lookupEntries(ast, off, works), works).added).toBe(4);
+      expect(normalize(ast, off)).not.toContain('doi');
+    });
+
+    test.each([
+      ['it is in the address', COMPLETE.replace(/}$/, ', url={https://doi.org/10.1000/x}}')],
+      ['the entry cannot be searched', '@misc{k, title={T}, author={A, B}, year=2020, url={u}}'],
+      [
+        'it is a preprint',
+        '@misc{k, title={T}, author={A, B}, year=2020, eprint={1}, archiveprefix={arXiv}}',
+      ],
+    ])('is not missing when %s', (_, input) => {
+      expect(load(input, new Map())[0].missingBefore).toBe(0);
+    });
+
+    test('is not the one of the crossref entry', () => {
+      const parent = '@proceedings{p, title={P}, year=2019, doi={10.1000/book}}';
+      const child = `@inproceedings{k, ${TITLE}, author={A, B}, pages={5--9}, crossref={p}}`;
+      const [entry] = load(`${child}\n${parent}`, new Map());
+      expect(entry.missing()).toEqual([['doi']]);
+    });
   });
 
   test('counts the fields from the cache, which need no search', () => {
@@ -520,5 +640,62 @@ describe('addFoundFields', () => {
       added: 1,
       summary: ['1 field added to 1 entry'],
     });
+  });
+});
+
+describe('completionChanges', () => {
+  const entry = (key: string, title: string) =>
+    `@Article{${key}, title={${title}}, author={Lima, Ana}, journal={J}, year=2020, volume=1, pages={5--9}}`;
+  const work = (DOI: string, title: string): Work => ({
+    DOI,
+    type: 'journal-article',
+    title: [title],
+    author: [{ family: 'Lima', given: 'Ana' }],
+    published: { 'date-parts': [[2020]] },
+  });
+  const [A, B] = ['A Study of References', 'Another Thing Entirely'];
+  // Without a space between two of the entries, and text around them.
+  const text = `% my  notes\n${entry('a', A)}${entry('b', B)}\n\n  @Misc{c,title={X}} end`;
+  const [first, second] = lookupEntries(generateAST(text), DEFAULT, new Map()).map(
+    (e) => e.urls[0]
+  );
+  const works = new Map([
+    [first, [work('10.1000/a', A)]],
+    [second, [work('10.1000/b', B)]],
+  ]);
+  const apply = (input: string, changes: ReturnType<typeof completionChanges>) =>
+    changes.reduceRight(
+      (t, { from, to, insert }) => t.slice(0, from) + insert + t.slice(to),
+      input
+    );
+
+  test('writes only the entries that were found', () => {
+    const changes = completionChanges(text, DEFAULT, works);
+    expect(changes.map(({ before }) => before)).toEqual([entry('a', A), entry('b', B)]);
+    const output = apply(text, changes);
+    expect(output).toMatch(
+      /^% my {2}notes\n@article \{a,.*\}@article \{b,.*\}\n\n {2}@Misc\{c,title=\{X\}\} end$/s
+    );
+    expect(output).toContain('{ 10.1000/a }');
+    expect(output).toContain('{ 10.1000/b }');
+    expect(completionChanges(output, DEFAULT, works)).toEqual([]);
+  });
+
+  test('keeps the text with an "@" before the entry', () => {
+    for (const before of ['% Contact: @alice\n', '@misc{z}@bob\n']) {
+      const input = before + entry('a', A);
+      const changes = completionChanges(input, DEFAULT, works);
+      expect(changes).toMatchObject([{ before: entry('a', A), added: 1 }]);
+      expect(apply(input, changes).startsWith(`${before}@article {a,`)).toBe(true);
+    }
+  });
+
+  test('writes only the entry of the address', () => {
+    const changes = completionChanges(text, DEFAULT, works, undefined, second);
+    expect(changes.map(({ before }) => before)).toEqual([entry('b', B)]);
+  });
+
+  test('fails on a text that cannot be parsed', () => {
+    expect(() => completionChanges('@misc{k, a={x} b={y}}', DEFAULT, works)).toThrow();
   });
 });

@@ -42,10 +42,13 @@ import {
   syntaxErrorTitle,
 } from '../../lib/syntax-error';
 import {
+  addedText,
   addFoundFields,
+  completionChanges,
   lookupEntries,
   plural,
   searchWorks,
+  type TextChange,
   type Work,
 } from '../../lib/web-lookup';
 import ConfigContext from '../../providers/ConfigProvider';
@@ -204,6 +207,9 @@ const bibtexSyntaxHighlight = {
   ],
 };
 
+/** Why a search was stopped, when it was not canceled */
+const FILE_REPLACED = 'file replaced';
+
 const bibtexLanguage = StreamLanguage.define(simpleMode(bibtexSyntaxHighlight));
 
 export default function SettingComponent() {
@@ -267,7 +273,7 @@ export default function SettingComponent() {
 
     blocks.forEach(updateEntry);
 
-    const entries = lookupEntries(ast, config.entries, works.current, findEntry);
+    const entries = lookupEntries(ast, config, works.current, findEntry);
     return { ast, entries };
   };
 
@@ -310,46 +316,57 @@ export default function SettingComponent() {
 
   useEffect(() => () => lookup.current?.abort(), []);
 
-  /** Adds what the search found to the text, which may have changed since it started */
-  const showFoundFields = (failedSources: string[]) => {
-    const loaded = loadEntries('Fields not added');
-    if (!loaded) return;
-
-    const { added, summary } = addFoundFields(loaded.entries, works.current);
-
-    gtag.event({
-      action: 'find_missing',
-      category: 'editor',
-      label: 'fields',
-      value: added.toString(),
-    });
-
-    updateToast({
-      opened: true,
-      failed: failedSources.length > 0,
-      title: failedSources.length ? `No answer from ${failedSources.join(', ')}` : 'Searched',
-      description: summary.join('\n'),
-      duration: 15000,
-      undo: added ? replaceContent(normalize(loaded.ast, config)) : undefined,
-    });
+  /** Writes what was found in the text, which may have changed since the search started */
+  const writeFound = (address?: string) => {
+    const { view } = ref.current;
+    const text = view.state.doc.toString();
+    const changes = completionChanges(text, config, works.current, findEntry, address);
+    view.dispatch({ changes });
+    return changes;
   };
 
-  // The settings and the file may change during a search, which only sees the ones it started with.
-  const latestShowFoundFields = useRef(showFoundFields);
+  /** Entry by entry, so that what was edited during the search stays */
+  const undoFound = (changes: TextChange[]) => {
+    replaceContent(
+      changes.reduceRight(
+        (text, { before, insert }) => text.replace(insert, () => before),
+        ref.current.view.state.doc.toString()
+      )
+    );
+  };
+
+  /** Replaces the file, which ends the search of the old one without a trace in the new one */
+  const replaceFile = (insert: string, newFileName: string) => {
+    lookup.current?.abort(FILE_REPLACED);
+    const undo = replaceContent(insert, newFileName);
+    return () => {
+      lookup.current?.abort(FILE_REPLACED);
+      undo();
+    };
+  };
+
+  // Nothing else is sent only for a DOI after this is turned off. What was found stays.
+  const { addDoi } = config.normalizer;
   useEffect(() => {
-    latestShowFoundFields.current = showFoundFields;
+    if (!addDoi) lookup.current?.abort();
+  }, [addDoi]);
+
+  // The settings and the file may change during a search, which only sees the ones it started with.
+  const latest = useRef({ writeFound, undoFound });
+  useEffect(() => {
+    latest.current = { writeFound, undoFound };
   });
 
   const lookupDialogRef = useRef<HTMLDialogElement>(null);
 
-  const findMissingFields = async (accepted = isLookupAccepted()) => {
+  const completeEntries = async (accepted = isLookupAccepted()) => {
     const incomplete = loadEntries('Not searched')?.entries.filter((e) => e.missingBefore);
     if (!incomplete) return;
     if (!incomplete.length) {
       updateToast({
         opened: true,
-        title: 'Nothing to find',
-        description: 'No entry has missing fields',
+        title: 'Nothing to complete',
+        description: 'No entry has fields to search for',
       });
       return;
     }
@@ -364,20 +381,60 @@ export default function SettingComponent() {
 
     lookup.current = new AbortController();
     const { signal } = lookup.current;
+    const changes: TextChange[] = [];
+    const write = (address?: string): BibTeXSyntaxError | undefined => {
+      try {
+        changes.push(...latest.current.writeFound(address));
+      } catch (error) {
+        if (!(error instanceof BibTeXSyntaxError)) throw error;
+        return error;
+      }
+    };
+
+    let searched: string;
     let failed: string[];
     try {
-      failed = await searchWorks(pending, works.current, signal, ({ entry }, done) =>
+      failed = await searchWorks(pending, works.current, signal, ({ entry, urls }, done) => {
+        // The entry before this one is done. If the text has an error now, it is tried again at the end.
+        if (searched && searched !== urls[0]) write(searched);
+        searched = urls[0];
         setSearch({
           done,
           total: pending.length,
           key: entry.key,
           found: sumBy(incomplete, (e) => e.missingBefore - e.notFound().length),
-        })
-      );
+        });
+      });
     } finally {
       setSearch(undefined);
     }
-    if (!signal.aborted) latestShowFoundFields.current(failed);
+    // The page was closed, or has another file.
+    if (!ref.current || signal.reason === FILE_REPLACED) return;
+
+    const syntaxError = write();
+    const added = sumBy(changes, 'added');
+    // The first line counts what was found, but the text may have changed since then.
+    const [, ...problems] = addFoundFields(incomplete, works.current).summary;
+
+    gtag.event({
+      action: 'find_missing',
+      category: 'editor',
+      label: 'fields',
+      value: added.toString(),
+    });
+
+    const title = failed.length ? `No answer from ${failed.join(', ')}` : 'Searched';
+    const errorTitle = changes.length ? 'Some fields not added' : 'Fields not added';
+    updateToast({
+      opened: true,
+      failed: !!syntaxError || failed.length > 0,
+      title: syntaxError ? errorTitle : signal.aborted ? 'Search canceled' : title,
+      description: syntaxError
+        ? syntaxErrorMessage(syntaxError)
+        : [addedText(added, changes.length), ...problems].join('\n'),
+      duration: 15000,
+      undo: changes.length ? () => latest.current.undoFound(changes) : undefined,
+    });
   };
 
   const [resultsSummary, setResultsSummary] = useState<{
@@ -437,7 +494,7 @@ export default function SettingComponent() {
       />
       <Title>BibTeX editor</Title>
       <Settings open={showSettings} onClose={() => setShowSettings(false)} />
-      <LookupDialog ref={lookupDialogRef} onAccept={() => findMissingFields(true)} />
+      <LookupDialog ref={lookupDialogRef} onAccept={() => completeEntries(true)} />
       <Toast.Provider swipeDirection="right">
         <TourComponent
           tourName="editor"
@@ -551,16 +608,16 @@ export default function SettingComponent() {
               <IoBuildSharp style={{ height: '1.25em', width: '1.25em' }} /> <span>Normalize</span>
             </Button>
             <Button
-              id="bn-editor-find"
+              id="bn-editor-complete"
               size="normal"
               color="normal"
               bordered
-              title="Search doi.org, Crossref and OpenAlex for the missing required fields"
+              title={`Search doi.org, Crossref and OpenAlex for the missing required fields${config.normalizer.addDoi ? ' and DOIs' : ''}`}
               disabled={!!search}
-              onClick={() => findMissingFields()}
+              onClick={() => completeEntries()}
             >
               <IoSearchOutline style={{ height: '1.25em', width: '1.25em' }} />{' '}
-              <span>Find missing</span>
+              <span>Complete</span>
             </Button>
             <Button
               id="bn-editor-settings"
@@ -595,7 +652,7 @@ export default function SettingComponent() {
                   opened: true,
                   title: 'Opened',
                   description: 'The file replaced\nthe previous content',
-                  undo: replaceContent(text, file.name),
+                  undo: replaceFile(text, file.name),
                 });
               }}
             >
@@ -670,7 +727,7 @@ export default function SettingComponent() {
               bordered
               color="warning"
               onClick={() => {
-                const undo = replaceContent('', '');
+                const undo = replaceFile('', '');
 
                 gtag.event({
                   action: 'editor_clear',
