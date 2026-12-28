@@ -30,6 +30,8 @@ var BlockNode = class {
 	type = "block";
 	command = "";
 	block;
+	/** Position after the block, or undefined when it goes to the end of the input */
+	end;
 	constructor(init, parent) {
 		this.init = init;
 		this.parent = parent;
@@ -182,9 +184,12 @@ function generateAST(input) {
 			column = 0;
 		} else column++;
 		switch (node.type) {
-			case "root":
+			case "root": {
+				const closed = node.children.at(-1);
+				if (closed?.type === "block") closed.end = i;
 				node = char === "@" ? new BlockNode(i, node) : new TextNode(i, node, char);
 				break;
+			}
 			case "text":
 				if (char === "@" && /[\s\r\n}]/.test(prev)) node = new BlockNode(i, node.parent);
 				else node.text += char;
@@ -364,7 +369,11 @@ const venues = (ast) => ast.children.flatMap((child) => {
 		}];
 	});
 });
-const content = (ast) => JSON.stringify(ast, (name, value) => ["parent", "init"].includes(name) ? void 0 : value);
+const content = (ast) => JSON.stringify(ast, (name, value) => [
+	"parent",
+	"init",
+	"end"
+].includes(name) ? void 0 : value);
 /** The different numbers of a value: a form may repeat the year, as in "2020 IEEE S&P (SP 2020)" */
 const numbers = (value) => [...new Set(value.match(/\d+/g))].sort().join();
 function listVenues(text) {

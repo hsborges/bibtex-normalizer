@@ -6,8 +6,8 @@ import type { RefObject } from 'react';
 import { styled } from '../stitches.config';
 import Button from './button';
 
-// Change it when the question names other sources, so that people are asked again.
-const LOOKUP_ACCEPTED_KEY = 'BN_LOOKUP_ACCEPTED_V2';
+// Change it when the question names other sources or entries, so that people are asked again.
+const LOOKUP_ACCEPTED_KEY = 'BN_LOOKUP_ACCEPTED_V3';
 
 export function isLookupAccepted(): boolean {
   try {
@@ -96,6 +96,10 @@ export default function LookupDialog({
               <strong>OpenAlex</strong> (api.openalex.org)
             </li>
           </ol>
+          <p>
+            The entries that only lack a DOI are searched in Crossref, unless you turn this off in
+            Settings.
+          </p>
           <p>This sends them the DOI of each entry or, without one, its title and authors.</p>
         </div>
         <Actions>

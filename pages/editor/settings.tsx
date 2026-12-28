@@ -501,6 +501,19 @@ const NormalizerSettings = styled(
               </tr>
               <tr>
                 <td>
+                  <label htmlFor="add-doi">Add the DOI when completing entries</label>
+                </td>
+                <td>
+                  <Switch
+                    id="add-doi"
+                    checked={config?.addDoi}
+                    onCheckedChange={(v) => updateConfig({ addDoi: v })}
+                  />
+                </td>
+                <td></td>
+              </tr>
+              <tr>
+                <td>
                   <label htmlFor="escape-proper-names">Preserve proper names on title</label>
                 </td>
                 <td>

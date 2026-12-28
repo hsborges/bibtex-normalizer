@@ -24,6 +24,8 @@ export class BlockNode {
   type = 'block' as const;
   public command: string = '';
   public block?: CommentNode | PreambleNode | StringNode | EntryNode;
+  /** Position after the block, or undefined when it goes to the end of the input */
+  public end?: number;
   constructor(
     public init: number,
     public parent: RootNode
@@ -191,6 +193,8 @@ export function generateAST(input: string): RootNode {
 
     switch (node.type) {
       case 'root': {
+        const closed = node.children.at(-1);
+        if (closed?.type === 'block') closed.end = i;
         node = char === '@' ? new BlockNode(i, node) : new TextNode(i, node, char);
         break;
       }

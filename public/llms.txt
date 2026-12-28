@@ -8,7 +8,7 @@ Use the command line if you can run commands and have the file. Use the site if 
 
 - By default, normalizing removes the fields that are not required for the entry type, such as `abstract`, `keywords` and `note`. A DOI that is only in the `url` is moved to `doi`. Tell the user before replacing their file.
 - On the command line, `--write` overwrites the file and cannot be undone. Add `--keep-fields` to keep all the fields.
-- **Find missing** on the site and `--find-missing` on the command line send the DOI of each incomplete entry or, without one, its title and authors to doi.org (which forwards the DOI to the agency that registered it), Crossref and OpenAlex. Ask the user before using either. The site shows a dialog to confirm this: do not accept it on your own.
+- **Complete** on the site and `--complete` or `--find-missing` on the command line send the DOI of each incomplete entry or, without one, its title and authors to doi.org (which forwards the DOI to the agency that registered it), Crossref and OpenAlex. Except with `--find-missing`, they also send the title and authors of the entries that only lack a DOI to Crossref. Ask the user before using any of them. The site shows a dialog to confirm this: do not accept it on your own.
 - The values found on the web may be wrong. Check them, or ask the user to.
 
 ### Command line
@@ -26,10 +26,11 @@ node cli.mjs --write --keep-fields refs.bib  # save it in the file
 ```
 
 - Without `--check` or `--write`, it prints the normalized text and leaves the file alone.
-- `--check` lists the problems as `file:line:column: severity: message` in the standard error. It cannot be used with `--write` or `--find-missing`.
+- `--check` lists the problems as `file:line:column: severity: message` in the standard error. It cannot be used with `--write`, `--complete` or `--find-missing`.
 - `--write` saves the normalized text in the file.
 - `--keep-fields` does not remove any field. Use it with `--check` too if you will use it with `--write`.
-- `--find-missing` searches the web for the required fields that are missing and adds them. It may take minutes in a large file. Ask the user first.
+- `--complete` searches the web for the missing required fields and DOIs and adds them. It may take many minutes in a large file. Ask the user first.
+- `--find-missing` does the same only for the required fields, which is faster.
 - The exit code is 0 on success. It is 1 if the arguments are wrong, if a file cannot be read, parsed or saved or, with `--check`, if a file has errors or is not normalized. Fields that are still missing change it only with `--check`.
 - It uses the default rules, not the ones in **Settings** on the site, and reads only UTF-8 files.
 
@@ -39,10 +40,10 @@ node cli.mjs --write --keep-fields refs.bib  # save it in the file
 2. Click **Open** to choose a `.bib` file, which replaces the text of the editor, or paste the references.
 3. Review the problems marked in the editor. Click the issue counts to list them all.
 4. Click **Normalize**.
-5. Fix what is left by hand. If the user agrees, **Find missing** searches the web for the required fields that are missing.
+5. Fix what is left by hand. If the user agrees, **Complete** searches the web for the missing required fields and DOIs.
 6. **Copy** the result or **Download** it as a `.bib` file.
 
-**Settings** changes the required fields and the validation patterns of each entry type, and turns on or off the removal of fields, the use of braces instead of quotes, the formatting of names and the protection of proper names in titles. The rules are saved only in that browser.
+**Settings** changes the required fields and the validation patterns of each entry type, and turns on or off the removal of fields, the use of braces instead of quotes, the formatting of names, the search for DOIs and the protection of proper names in titles. The rules are saved only in that browser.
 
 ## Documentation
 

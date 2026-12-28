@@ -8,6 +8,7 @@ export const MINIMAL: BibtexNormalizerConfig = {
     useBraces: true,
     clearEntries: true,
     autoFormatFields: true,
+    addDoi: true,
     preserveNames: {
       enabled: true,
       names: ['YouTube', 'Facebook', 'Instagram', 'Twitter', 'GitHub'],

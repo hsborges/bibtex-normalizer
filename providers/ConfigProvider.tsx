@@ -18,6 +18,8 @@ export type NormalizerCofig = {
   useBraces: boolean;
   clearEntries: boolean;
   autoFormatFields: boolean;
+  /** Whether Complete also adds the DOI, which no entry requires */
+  addDoi: boolean;
   preserveNames: {
     enabled: boolean;
     names: string[];

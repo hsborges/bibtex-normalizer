@@ -14631,6 +14631,8 @@ var BlockNode = class {
 	type = "block";
 	command = "";
 	block;
+	/** Position after the block, or undefined when it goes to the end of the input */
+	end;
 	constructor(init, parent) {
 		this.init = init;
 		this.parent = parent;
@@ -14783,9 +14785,12 @@ function generateAST(input) {
 			column = 0;
 		} else column++;
 		switch (node.type) {
-			case "root":
+			case "root": {
+				const closed = node.children.at(-1);
+				if (closed?.type === "block") closed.end = i;
 				node = char === "@" ? new BlockNode(i, node) : new TextNode(i, node, char);
 				break;
+			}
 			case "text":
 				if (char === "@" && /[\s\r\n}]/.test(prev)) node = new BlockNode(i, node.parent);
 				else node.text += char;
@@ -15929,6 +15934,8 @@ const WORK_TYPES = {
 	proceedings: ["proceedings"],
 	techreport: ["report"]
 };
+/** Searched when missing, but not required: many works do not have one */
+const DOI_FIELD = ["doi"];
 /** Text of a Crossref value, which may have HTML in it */
 const withoutHtml = (text = "") => text.replace(/<\/?[a-z][^>]*>/gi, "").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
 function doiOf(entry) {
@@ -16045,6 +16052,8 @@ function isSameWork(entry, work, resolveField) {
 	if (!WORK_TYPES[entry.parent.command.trim().toLowerCase()]?.includes(work.type)) return false;
 	const title = plain(fieldValue(entry, "title"));
 	if (![work.title?.[0], fullTitle(work)].some((other) => similarity(title, plain(withoutHtml(other))) > .9)) return false;
+	const [page, otherPage] = [fieldValue(entry, "pages"), work.page].map((pages) => pages?.match(/\d+/)?.[0]);
+	if (page && otherPage && page !== otherPage && page !== "1" && otherPage !== "1") return false;
 	const year = Number(resolveField(entry, "year"));
 	if (year && !(Math.abs(year - (work.match?.year ?? yearOf(work))) <= 1)) return false;
 	const authors = wordsOf(fieldValue(entry, "author"));
@@ -16087,7 +16096,8 @@ function toFields(work) {
 	return Object.fromEntries([
 		...Object.entries(values).map(([name, value]) => [name, toLatex(value ?? "")]),
 		["author", formatPeople(work.author)],
-		["editor", formatPeople(work.editor)]
+		["editor", formatPeople(work.editor)],
+		["doi", work.DOI]
 	].filter(([, value]) => value).map(([name, value]) => [name, `{${value}}`]));
 }
 const plural = (count, one, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
@@ -16101,7 +16111,9 @@ function listEntries(label, entries) {
 /** BibTeX source of the fields of the work that is the entry, by field name, if it is there */
 function findFields(entry, works, resolveField = fieldValue) {
 	const doi = doiOf(entry)?.toLowerCase();
-	const work = works.find((candidate) => doi ? !candidate.match || candidate.match.doi === doi : isSameWork(entry, candidate, resolveField));
+	const venue = resolveField(entry, "journal") || resolveField(entry, "booktitle");
+	const matches = works.filter((candidate) => doi ? !candidate.match || candidate.match.doi === doi : isSameWork(entry, candidate, resolveField));
+	const work = (0, import_lodash.maxBy)(matches, (candidate) => similarity(plain(venue), plain(withoutHtml(candidate["container-title"]?.at(-1)))));
 	return work && toFields(work);
 }
 /** Fields in the answers so far, where the first sources win, or undefined if none has the entry */
@@ -16122,38 +16134,44 @@ function findAllFields(entry, urls, works, resolveField) {
 */
 async function searchWorks(items, works, signal, onProgress) {
 	const tried = /* @__PURE__ */ new Set();
-	const failures = [];
-	const isDown = (source) => failures.filter((name) => name === source).length >= 3;
+	/** Failures in a row of each source that has failed */
+	const failures = /* @__PURE__ */ new Map();
+	const isDown = (source) => failures.get(source) >= 3;
 	for (const [index, item] of items.entries()) for (const url of item.urls) {
 		if (!item.notFound().length) break;
-		if (works.has(url) || tried.has(url) || isDown(sourceOf(url))) continue;
+		const source = sourceOf(url);
+		if (works.has(url) || tried.has(url) || isDown(source)) continue;
 		onProgress(item, index);
 		if (tried.size) await new Promise((resolve) => setTimeout(resolve, 1e3));
 		if (signal.aborted) return [];
 		tried.add(url);
 		try {
 			works.set(url, await fetchWorks(url, signal));
+			if (failures.has(source)) failures.set(source, 0);
 		} catch {
 			if (signal.aborted) return [];
-			failures.push(sourceOf(url));
+			failures.set(source, (failures.get(source) ?? 0) + 1);
 		}
 	}
-	return [...new Set(failures)];
+	return [...failures.keys()];
 }
 /** Entries that the config normalizes, with what is needed to search for their missing fields */
-function lookupEntries(ast, config, works, findCached = () => void 0) {
+function lookupEntries(ast, { entries, normalizer: { addDoi } }, works, findCached = () => void 0) {
 	const resolveField = createFieldResolver(ast);
 	return ast.children.flatMap((child) => {
 		const entry = child instanceof BlockNode && child.block;
 		if (!(entry instanceof EntryNode)) return [];
-		const rules = config.find((e) => e.entry === entry.parent.command.trim().toLowerCase());
+		const rules = entries.find((e) => e.entry === entry.parent.command.trim().toLowerCase());
 		if (!rules?.normalize) return [];
 		const { requiredFields } = rules;
-		const missing = () => missingFields(entry, requiredFields, resolveField);
-		const missingBefore = missing().length;
+		const missingRequired = () => missingFields(entry, requiredFields, resolveField);
+		const requiredBefore = missingRequired().length;
 		const cached = findCached(entry);
 		if (cached) restoreFields(entry, requiredFields, cached, resolveField);
-		const urls = lookupUrls(entry, resolveField, rules);
+		const allUrls = lookupUrls(entry, resolveField, rules);
+		const lacksDoi = () => addDoi && allUrls.length > 0 && !fieldValue(entry, "doi") && !doiOf(entry);
+		const missing = () => [...missingRequired(), ...lacksDoi() ? [DOI_FIELD] : []];
+		const urls = missingRequired().length ? allUrls : allUrls.slice(0, 1);
 		const find = () => findAllFields(entry, urls, works, resolveField);
 		return {
 			entry,
@@ -16166,8 +16184,11 @@ function lookupEntries(ast, config, works, findCached = () => void 0) {
 				return missing().filter((names) => !names.some((name) => fields[name]));
 			},
 			/** Number of fields missing in the text, where the ones from the cache are not yet */
-			missingBefore,
-			restore: (fields) => restoreFields(entry, requiredFields, fields, resolveField)
+			missingBefore: requiredBefore + (lacksDoi() ? 1 : 0),
+			restore: (fields) => {
+				restoreFields(entry, requiredFields, fields, resolveField);
+				if (lacksDoi()) restoreFields(entry, ["doi"], fields, fieldValue);
+			}
 		};
 	});
 }
@@ -16179,14 +16200,17 @@ function addFoundFields(entries, works) {
 	const unmatched = [];
 	const partial = [];
 	const unfinished = [];
+	const withoutDoi = [];
 	for (const { entry, urls, missing, missingBefore, find, restore } of entries) {
 		if (missing().length) {
 			const fields = find();
 			const answers = urls.filter((url) => works.has(url)).length;
 			if (fields) restore(fields);
+			const left = missing();
 			if (!answers) skipped.push(entry);
-			else if (missing().length) {
+			else if (left.length) {
 				if (answers < urls.length) unfinished.push(entry);
+				else if (left.every((names) => names === DOI_FIELD)) withoutDoi.push(entry);
 				else (fields ? partial : unmatched).push(entry);
 			}
 		}
@@ -16200,6 +16224,7 @@ function addFoundFields(entries, works) {
 			added ? `${plural(added, "field")} added to ${plural(changed, "entry", "entries")}` : "No fields added",
 			listEntries("Fields not found", partial),
 			listEntries("No match", unmatched),
+			listEntries("DOI not found", withoutDoi),
 			listEntries("Not searched everywhere", unfinished),
 			listEntries("Not searched", skipped)
 		])
@@ -16211,6 +16236,7 @@ const MINIMAL = {
 		useBraces: true,
 		clearEntries: true,
 		autoFormatFields: true,
+		addDoi: true,
 		preserveNames: {
 			enabled: true,
 			names: [
@@ -16280,17 +16306,19 @@ const DEFAULT = {
 	})
 };
 // cli/main.ts
-const USAGE = `Usage: bibtex-normalizer [--check | --write] [--find-missing] [--keep-fields] <file.bib>...
+const USAGE = `Usage: bibtex-normalizer [--check | --write] [--complete] [--keep-fields] <file.bib>...
 
 Prints the normalized files, using the default rules of the app. Fields that are not needed, such as
 abstract, note and month, are removed.
 
   --check         List the problems instead, and fail if there are errors or a file is not normalized
   --write         Save the normalized text in the files instead of printing it
-  --find-missing  Search the web for the required fields that are missing and add them. For each
+  --complete      Search the web for the missing required fields and DOIs and add them. For each
                   incomplete entry, sends the DOI or, without one, the title and authors to doi.org
                   (which forwards the DOI to the agency that registered it), Crossref and OpenAlex,
-                  in this order, until it is complete. Cannot be used with --check
+                  in this order, until it is complete. For the entries that only lack a DOI, sends
+                  the title and authors to Crossref. Cannot be used with --check
+  --find-missing  The same as --complete, but only for the required fields, without adding DOIs
   --keep-fields   Do not remove any field
   --help          Show this message
 `;
@@ -16301,6 +16329,7 @@ function parse(args) {
 		options: {
 			check: { type: "boolean" },
 			write: { type: "boolean" },
+			complete: { type: "boolean" },
 			"find-missing": { type: "boolean" },
 			"keep-fields": { type: "boolean" },
 			help: { type: "boolean" }
@@ -16311,7 +16340,7 @@ function parse(args) {
 		files: []
 	};
 	if (values.check && values.write) throw new Error("Use either --check or --write");
-	if (values.check && values["find-missing"]) throw new Error("--find-missing cannot be used with --check");
+	if (values.check && (values.complete || values["find-missing"])) throw new Error("--complete and --find-missing cannot be used with --check");
 	if (!positionals.length) throw new Error("No file given");
 	return {
 		...values,
@@ -16320,11 +16349,11 @@ function parse(args) {
 }
 const read = (file) => new TextDecoder("utf-8", { fatal: true }).decode(readFileSync(file)).replace(/\r\n?/g, "\n");
 /** Searches the web for the missing fields of all files and returns the answers by address */
-async function search(files, { entries }) {
+async function search(files, config) {
 	const works = /* @__PURE__ */ new Map();
 	const incomplete = files.flatMap((file) => {
 		try {
-			return lookupEntries(generateAST(read(file)), entries, works).filter((e) => e.missingBefore && e.urls.length);
+			return lookupEntries(generateAST(read(file)), config, works).filter((e) => e.missingBefore && e.urls.length);
 		} catch {
 			return [];
 		}
@@ -16363,17 +16392,18 @@ async function main(args) {
 		...DEFAULT,
 		normalizer: {
 			...DEFAULT.normalizer,
-			clearEntries: !options["keep-fields"]
+			clearEntries: !options["keep-fields"],
+			addDoi: !!options.complete
 		}
 	};
-	const works = options["find-missing"] && await search(options.files, config);
+	const works = (options.complete || options["find-missing"]) && await search(options.files, config);
 	let exitCode = 0;
 	const printed = [];
 	for (const file of options.files) try {
 		const text = read(file);
 		const ast = generateAST(text);
 		if (works) {
-			const { summary } = addFoundFields(lookupEntries(ast, config.entries, works), works);
+			const { summary } = addFoundFields(lookupEntries(ast, config, works), works);
 			for (const line of summary) console.error(`${file}: ${line}`);
 		}
 		const normalized = normalize(ast, config);
