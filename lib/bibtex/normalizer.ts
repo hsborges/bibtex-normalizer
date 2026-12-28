@@ -1,9 +1,10 @@
 /**
  * @author Hudson Silva Borges
  */
-import { flatten } from 'lodash';
+import { flatten, remove } from 'lodash';
 
 import type { BibtexNormalizerConfig } from '../../providers/ConfigProvider';
+import { fieldValue } from './crossref';
 import type { BibtexEntryType, BibtexFieldType } from './definitions';
 import * as BibtexEntries from './entries';
 import { isKeptField } from './kept-fields';
@@ -19,7 +20,7 @@ import {
   StringNode,
   TextNode,
 } from './parser';
-import { formatBooktitle, formatDoi, formatPages, monthMacro } from './values';
+import { doiOfUrl, formatBooktitle, formatDoi, formatPages, monthMacro } from './values';
 
 function padEndBibtexField(field: string): string {
   return field.padEnd(12, ' ');
@@ -69,22 +70,31 @@ export default function normalize(node: Node, config?: BibtexNormalizerConfig): 
     const start = node.type.length + 1;
     return `${raw[start]} ${raw.slice(start + 1, -1).trim()} ${raw.at(-1)}`;
   } else if (node instanceof EntryNode) {
-    return `${node.key ?? ''},\n  ${node.fields
-      .sort((a, b) => fieldSorter(node.parent.command as BibtexEntryType, a.name, b.name))
-      .filter((field) => {
-        if (!config?.normalizer.clearEntries) return true;
-        const entryConfig = config.entries.find(
-          (ce) => ce.entry === field.parent.parent.command.trim().toLowerCase()
-        );
-        if (!entryConfig?.normalize) return true;
+    const entryConfig = config?.entries.find(
+      (ce) => ce.entry === node.parent.command.trim().toLowerCase()
+    );
+    const isKept = (name: string) =>
+      !config?.normalizer.clearEntries || !entryConfig?.normalize || isKeptField(entryConfig, name);
 
-        return isKeptField(entryConfig, field.name.trim().toLowerCase());
-      })
-      .map(
-        (field) =>
-          `${padEndBibtexField(field.name.trim().toLowerCase())} = ${normalize(field.value, config)}`
-      )
-      .join(',\n  ')}\n`;
+    const fields = node.fields
+      .map(({ name, value }) => ({
+        name: name.trim().toLowerCase(),
+        value: normalize(value, config),
+        isEmpty: value.toString() === '',
+      }))
+      .filter(({ name }) => isKept(name));
+
+    // The address to be removed may be the only place that tells the DOI.
+    const doi = isKept('url') ? undefined : doiOfUrl(fieldValue(node, 'url'));
+    if (doi && !fields.some(({ name, isEmpty }) => name === 'doi' && !isEmpty)) {
+      remove(fields, { name: 'doi' });
+      fields.push({ name: 'doi', value: `{ ${doi} }`, isEmpty: false });
+    }
+
+    const lines = fields
+      .sort((a, b) => fieldSorter(node.parent.command as BibtexEntryType, a.name, b.name))
+      .map(({ name, value }) => `${padEndBibtexField(name)} = ${value}`);
+    return `${node.key ?? ''},\n  ${lines.join(',\n  ')}\n`;
   } else if (node instanceof ConcatNode) {
     // The depth is above zero when the input ends before the value does.
     const parts = node.concat.map((part) =>

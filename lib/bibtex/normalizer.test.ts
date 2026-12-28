@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { DEFAULT } from '../../providers/ConfigProfiles';
+import { DEFAULT, MINIMAL } from '../../providers/ConfigProfiles';
 import type { BibtexNormalizerConfig } from '../../providers/ConfigProvider';
 import normalize from './normalizer';
 import { generateAST } from './parser';
@@ -136,6 +136,46 @@ describe('options', () => {
     expect(run(input, { clearEntries: true })).toBe(output);
     expect(run(output, { clearEntries: true })).toBe(output);
     expect(run('@manual{k, organization={o}}', { clearEntries: true })).toContain('organization');
+  });
+
+  test.each([
+    ['url={https://doi.org/10.1000/xyz}', '10.1000/xyz'],
+    ['url={http://dx.doi.org/10.1000/a\\_b?ref=c}, doi={}', '10.1000/a_b'],
+    [
+      'url={\\url{https://doi.org/10.1016/S0140-6736%2820%2930183-5}}',
+      '10.1016/S0140-6736(20)30183-5',
+    ],
+    ['url={\\href{https://doi.org/10.1000/xyz}{DOI}}', '10.1000/xyz'],
+    ['url={https://doi.org/10.1000/a{\\_}b}', '10.1000/a_b'],
+    ['url={https://doi.org/10.1000/xyz}, doi={10.1000/abc}', '10.1000/abc'],
+  ])('clearEntries keeps the DOI of %s', (fields, doi) => {
+    const output = `@article {k,\n  title        = { t },\n  doi          = { ${doi} }\n}`;
+    expect(run(`@article{k, ${fields}, title={t}}`, { clearEntries: true })).toBe(output);
+    expect(run(output, { clearEntries: true })).toBe(output);
+  });
+
+  test('the DOI of the address does not replace one after an empty doi', () => {
+    const input = '@article{k, doi={}, doi={10.1000/abc}, url={https://doi.org/10.1000/xyz}}';
+    const output = run(input, { clearEntries: true });
+    expect(output).toContain('{ 10.1000/abc }');
+    expect(output).not.toContain('xyz');
+  });
+
+  test('the DOI of the address goes to its place among the fields', () => {
+    const input = '@misc{k, crossref={c}, url={https://doi.org/10.1000/xyz}}';
+    const config = {
+      ...MINIMAL,
+      normalizer: { ...MINIMAL.normalizer, clearEntries: true },
+    };
+    const output = normalize(generateAST(input), config);
+    expect(output).toBe('@misc {k,\n  doi          = { 10.1000/xyz },\n  crossref     = { c }\n}');
+    expect(normalize(generateAST(output), config)).toBe(output);
+  });
+
+  test('the DOI stays in an address that is not removed', () => {
+    const output = '@misc {k,\n  url          = { https://doi.org/10.1000/xyz }\n}';
+    expect(run(output, { clearEntries: true })).toBe(output);
+    expect(run(output.replace('misc', 'article'))).toBe(output.replace('misc', 'article'));
   });
 
   test('clearEntries keeps crossref', () => {

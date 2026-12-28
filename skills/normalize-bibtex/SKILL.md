@@ -30,7 +30,7 @@ Two commands do the work, both in the folder of this file (`<skill>` below):
 | `--keep-fields`            | With any of them, does not remove or report the fields not needed |
 | `--find-missing`           | Searches the web for missing required fields. Not with `--check`  |
 
-- `--write` **removes the fields that are not required**, such as `abstract`, `note`, `month` and `url`, and the ones it does not know, such as `biburl`, unless `--keep-fields` is given.
+- `--write` **removes the fields that are not required**, such as `abstract`, `note`, `month` and `url`, and the ones it does not know, such as `biburl`, unless `--keep-fields` is given. A DOI that is only in the `url` is moved to `doi`.
 - `--check` exits with code 1 when there are errors or the file is not normalized. In step 1 this is expected.
 - `--find-missing` sends the DOI or, without one, the title and authors of the incomplete entries to doi.org (which forwards the DOI to the agency that registered it), Crossref and OpenAlex. Use it only after the user agrees to this. It may take minutes.
 

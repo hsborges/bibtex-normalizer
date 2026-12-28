@@ -6,7 +6,7 @@ Use the command line if you can run commands and have the file. Use the site if 
 
 ### Care with the user's data
 
-- By default, normalizing removes the fields that are not required for the entry type, such as `abstract`, `keywords` and `note`. Tell the user before replacing their file.
+- By default, normalizing removes the fields that are not required for the entry type, such as `abstract`, `keywords` and `note`. A DOI that is only in the `url` is moved to `doi`. Tell the user before replacing their file.
 - On the command line, `--write` overwrites the file and cannot be undone. Add `--keep-fields` to keep all the fields.
 - **Find missing** on the site and `--find-missing` on the command line send the DOI of each incomplete entry or, without one, its title and authors to doi.org (which forwards the DOI to the agency that registered it), Crossref and OpenAlex. Ask the user before using either. The site shows a dialog to confirm this: do not accept it on your own.
 - The values found on the web may be wrong. Check them, or ask the user to.

@@ -15524,6 +15524,8 @@ function protectNames(text, names) {
 const MONTHS = "jan feb mar apr may jun jul aug sep oct nov dec".split(" ");
 const MONTH_NAMES = "january february march april may june july august september october november december".split(" ");
 const DOI = /\b10\.\d{4,9}\/\S+/;
+/** The DOI in an address of doi.org, where some of its characters may be encoded */
+const doiOfUrl = (url = "") => url.replace(/\{(\\?[^{}])\}/g, "$1").replace(/\\/g, "").replace(/%(?:2[89f]|3[abce])/gi, decodeURIComponent).match(/\bdoi\.org\/(10\.\d{4,9}\/[^\s?#{}]*[^\s?#{}.,;])/i)?.[1];
 /** Text of a BibTeX value without commands, braces and accents */
 const plain = (value = "") => value.replace(/\\[a-z]+\s*(?=\{)/gi, "").replace(/\\['"`^~=.]/g, "").replace(/[\\{}]/g, "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").normalize("NFC").replace(/\s+/g, " ").trim();
 const PAGE = String.raw`[a-z]*\d+(?:[.:]\d+)?[a-z]?`;
@@ -15787,13 +15789,26 @@ function normalize(node, config) {
 		const raw = node.raw + "}".repeat(node.braces) + (node.quoted ? "\"" : "") + ")".repeat(node.parens);
 		const start = node.type.length + 1;
 		return `${raw[start]} ${raw.slice(start + 1, -1).trim()} ${raw.at(-1)}`;
-	} else if (node instanceof EntryNode) return `${node.key ?? ""},\n  ${node.fields.sort((a, b) => fieldSorter(node.parent.command, a.name, b.name)).filter((field) => {
-		if (!config?.normalizer.clearEntries) return true;
-		const entryConfig = config.entries.find((ce) => ce.entry === field.parent.parent.command.trim().toLowerCase());
-		if (!entryConfig?.normalize) return true;
-		return isKeptField(entryConfig, field.name.trim().toLowerCase());
-	}).map((field) => `${padEndBibtexField(field.name.trim().toLowerCase())} = ${normalize(field.value, config)}`).join(",\n  ")}\n`;
-	else if (node instanceof ConcatNode) {
+	} else if (node instanceof EntryNode) {
+		const entryConfig = config?.entries.find((ce) => ce.entry === node.parent.command.trim().toLowerCase());
+		const isKept = (name) => !config?.normalizer.clearEntries || !entryConfig?.normalize || isKeptField(entryConfig, name);
+		const fields = node.fields.map(({ name, value }) => ({
+			name: name.trim().toLowerCase(),
+			value: normalize(value, config),
+			isEmpty: value.toString() === ""
+		})).filter(({ name }) => isKept(name));
+		const doi = isKept("url") ? void 0 : doiOfUrl(fieldValue(node, "url"));
+		if (doi && !fields.some(({ name, isEmpty }) => name === "doi" && !isEmpty)) {
+			(0, import_lodash.remove)(fields, { name: "doi" });
+			fields.push({
+				name: "doi",
+				value: `{ ${doi} }`,
+				isEmpty: false
+			});
+		}
+		const lines = fields.sort((a, b) => fieldSorter(node.parent.command, a.name, b.name)).map(({ name, value }) => `${padEndBibtexField(name)} = ${value}`);
+		return `${node.key ?? ""},\n  ${lines.join(",\n  ")}\n`;
+	} else if (node instanceof ConcatNode) {
 		const parts = node.concat.map((part) => part.type === "literal" ? part : {
 			...part,
 			value: part.value + "}".repeat(part.depth)
@@ -15926,8 +15941,8 @@ const WORK_TYPES = {
 /** Text of a Crossref value, which may have HTML in it */
 const withoutHtml = (text = "") => text.replace(/<\/?[a-z][^>]*>/gi, "").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
 function doiOf(entry) {
-	const url = fieldValue(entry, "url");
-	return (fieldValue(entry, "doi") || (/\bdoi\.org\//i.test(url) ? url : "")).replace(/[\\{}]/g, "").match(DOI)?.[0];
+	const doi = fieldValue(entry, "doi");
+	return doi ? doi.replace(/[\\{}]/g, "").match(DOI)?.[0] : doiOfUrl(fieldValue(entry, "url"));
 }
 /** Addresses that search the entry, in order, or none when it has too little to go by */
 function lookupUrls(entry, resolveField = fieldValue, rules) {

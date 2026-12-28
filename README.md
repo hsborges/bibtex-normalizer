@@ -49,7 +49,7 @@ After:
 - **Author and editor names**: rewrites them as `Last, First`.
 - **Event names**: removes the `Proceedings of the` that starts a `booktitle`. You can turn it off in **Settings**, together with the formatting of author and editor names.
 - **Proper names in titles**: wraps names such as `GitHub` in braces, so that BibTeX styles keep their capitalization. You choose the list of names.
-- **Field cleanup**: removes the fields that are not required for the entry type, such as `abstract`, `keywords` and `file`, but keeps useful ones such as `doi`, `eprint` and the `number` of an article. You can turn it off in **Settings**.
+- **Field cleanup**: removes the fields that are not required for the entry type, such as `abstract`, `keywords` and `file`, but keeps useful ones such as `doi`, `eprint` and the `number` of an article. A DOI that is only in the `url` is moved to `doi`. You can turn it off in **Settings**.
 - **Custom rules**: sets the required fields and the validation patterns of each entry type.
 
 ## Usage
