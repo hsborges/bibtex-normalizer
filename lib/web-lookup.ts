@@ -9,7 +9,7 @@ import type { BibtexEntryType, BibtexFieldType } from './bibtex/definitions';
 import { formatNames } from './bibtex/names';
 import { BlockNode, EntryNode, type RootNode } from './bibtex/parser';
 import { isPreprint } from './bibtex/preprint';
-import { DOI, MONTHS, plain, writeDashes } from './bibtex/values';
+import { DOI, doiOfUrl, MONTHS, plain, writeDashes } from './bibtex/values';
 import { missingFields, restoreFields, similarity } from './entry-cache';
 
 const DOI_ORG = 'https://doi.org';
@@ -93,9 +93,8 @@ const withoutHtml = (text = '') =>
     .replace(/&amp;/g, '&');
 
 function doiOf(entry: EntryNode): string | undefined {
-  const url = fieldValue(entry, 'url');
-  const source = fieldValue(entry, 'doi') || (/\bdoi\.org\//i.test(url) ? url : '');
-  return source.replace(/[\\{}]/g, '').match(DOI)?.[0];
+  const doi = fieldValue(entry, 'doi');
+  return doi ? doi.replace(/[\\{}]/g, '').match(DOI)?.[0] : doiOfUrl(fieldValue(entry, 'url'));
 }
 
 /** Addresses that search the entry, in order, or none when it has too little to go by */

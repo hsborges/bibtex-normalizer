@@ -138,6 +138,26 @@ describe('options', () => {
     expect(run('@manual{k, organization={o}}', { clearEntries: true })).toContain('organization');
   });
 
+  test.each([
+    ['url={https://doi.org/10.1000/xyz}', '10.1000/xyz'],
+    ['url={http://dx.doi.org/10.1000/a\\_b?ref=c}, doi={}', '10.1000/a_b'],
+    [
+      'url={\\url{https://doi.org/10.1016/S0140-6736%2820%2930183-5}}',
+      '10.1016/S0140-6736(20)30183-5',
+    ],
+    ['url={https://doi.org/10.1000/xyz}, doi={10.1000/abc}', '10.1000/abc'],
+  ])('clearEntries keeps the DOI of %s', (fields, doi) => {
+    const output = `@article {k,\n  title        = { t },\n  doi          = { ${doi} }\n}`;
+    expect(run(`@article{k, ${fields}, title={t}}`, { clearEntries: true })).toBe(output);
+    expect(run(output, { clearEntries: true })).toBe(output);
+  });
+
+  test('the DOI stays in an address that is not removed', () => {
+    const output = '@misc {k,\n  url          = { https://doi.org/10.1000/xyz }\n}';
+    expect(run(output, { clearEntries: true })).toBe(output);
+    expect(run(output.replace('misc', 'article'))).toBe(output.replace('misc', 'article'));
+  });
+
   test('clearEntries keeps crossref', () => {
     expect(run('@misc{k, crossref={c}, note={n}}', { clearEntries: true })).toBe(
       '@misc {k,\n  crossref     = { c }\n}'
