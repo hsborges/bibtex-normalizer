@@ -2,6 +2,18 @@
 
 All notable changes to this project will be documented in this file. See [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) for commit guidelines.
 
+## [3.10.0](https://github.com/hsborges/bibtex-normalizer/compare/v3.9.0...v3.10.0) (2026-12-28)
+
+### Features
+
+* complete the entries with their DOI and as each one is found ([5b7e4e5](https://github.com/hsborges/bibtex-normalizer/commit/5b7e4e5836d9241bdd3b8dc6bec16034fb10ef74))
+
+### Bug Fixes
+
+* do not let a search change another file or the text around an entry ([2a578b5](https://github.com/hsborges/bibtex-normalizer/commit/2a578b58a2513b967d8751cacd8971a58272890d))
+* keep a DOI that is only in the address ([83cef17](https://github.com/hsborges/bibtex-normalizer/commit/83cef173a3495af584dc7c0eaa67a335a16258ca))
+* read the DOI of an address up to the braces that end it ([1000fdc](https://github.com/hsborges/bibtex-normalizer/commit/1000fdcb02929738277b7679476cdb52c1127a82))
+
 ## [3.9.0](https://github.com/hsborges/bibtex-normalizer/compare/v3.8.1...v3.9.0) (2026-12-25)
 
 ### Features
