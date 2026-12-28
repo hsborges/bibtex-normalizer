@@ -95,7 +95,7 @@ The site must stay fast on phones. Compare Lighthouse before and after any chang
 - `pages/editor/settings.tsx` is a component, not a page. Its `getStaticProps` returns `notFound` so that no route is exported; keep that function.
 - `normalize()` must be idempotent, and its output must parse back. Values it cannot safely rewrite (`#` concatenations, `@string` references, unknown months, non-numeric volumes) keep their form.
 - Stored data is read in effects, never during the first render, which must match the prerendered HTML. Reads and writes must tolerate missing, corrupt, full or blocked storage.
-- `normalize()` sorts `EntryNode.fields` in place, and the Normalize handler adds fields to the same AST. Parse again if you need the original order.
+- The Normalize handler adds fields to the AST that it normalizes. Parse again if you need the original fields.
 - `lint()` types its config as optional but throws without it when the input has a known entry type.
 - The tour in `pages/editor/index.tsx` finds elements by their `bn-editor-*` ids and runs actions by step index. Update both when you rename an id or reorder steps. It runs once per browser; delete `BN_TOUR_EDITOR` from localStorage to see it again.
 
