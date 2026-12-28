@@ -143,6 +143,8 @@ describe('findFields', () => {
   test.each([
     ['470--471', '10.1000/b'],
     ['1--15', '10.1000/a'],
+    ['01--15', '10.1000/a'],
+    ['0470--471', '10.1000/b'],
     ['99', undefined],
   ])('tells texts published in two journals apart by the first page: %s', (pages, doi) => {
     const works = [
@@ -161,6 +163,8 @@ describe('findFields', () => {
     const find = (fields: string) =>
       findFields(parse(`@article{k, ${TITLE}, author={Silva Borges, H}${fields}}`), works)?.doi;
     expect(find(', journal={Nat. Rev. Clin. Oncol.}')).toBe('{10.1000/b}');
+    expect(find('')).toBe('{10.1000/a}');
+    works[1]['container-title'] = [];
     expect(find('')).toBe('{10.1000/a}');
   });
 
@@ -380,6 +384,21 @@ describe('searchWorks', () => {
 
   test('asks nothing after it is cancelled', async () => {
     expect((await search([DOI], uNet, ['title'], AbortSignal.abort())).asked).toEqual([]);
+  });
+
+  test('tells no progress after it is cancelled', async () => {
+    const controller = new AbortController();
+    vi.stubGlobal('fetch', async () => {
+      controller.abort();
+      return new Response('', { status: 404 });
+    });
+    const items = [1, 2].map((n) => ({
+      urls: [`https://doi.org/${n}`],
+      notFound: () => ['title'],
+    }));
+    const onProgress = vi.fn();
+    expect(await searchWorks(items, new Map(), controller.signal, onProgress)).toEqual([]);
+    expect(onProgress).toHaveBeenCalledOnce();
   });
 
   test('reads the records of other agencies', async () => {
@@ -660,6 +679,15 @@ describe('completionChanges', () => {
     expect(output).toContain('{ 10.1000/a }');
     expect(output).toContain('{ 10.1000/b }');
     expect(completionChanges(output, DEFAULT, works)).toEqual([]);
+  });
+
+  test('keeps the text with an "@" before the entry', () => {
+    for (const before of ['% Contact: @alice\n', '@misc{z}@bob\n']) {
+      const input = before + entry('a', A);
+      const changes = completionChanges(input, DEFAULT, works);
+      expect(changes).toMatchObject([{ before: entry('a', A), added: 1 }]);
+      expect(apply(input, changes).startsWith(`${before}@article {a,`)).toBe(true);
+    }
   });
 
   test('writes only the entry of the address', () => {

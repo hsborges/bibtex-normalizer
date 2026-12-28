@@ -42,6 +42,7 @@ import {
   syntaxErrorTitle,
 } from '../../lib/syntax-error';
 import {
+  addedText,
   addFoundFields,
   completionChanges,
   lookupEntries,
@@ -206,6 +207,9 @@ const bibtexSyntaxHighlight = {
   ],
 };
 
+/** Why a search was stopped, when it was not canceled */
+const FILE_REPLACED = 'file replaced';
+
 const bibtexLanguage = StreamLanguage.define(simpleMode(bibtexSyntaxHighlight));
 
 export default function SettingComponent() {
@@ -331,6 +335,22 @@ export default function SettingComponent() {
     );
   };
 
+  /** Replaces the file, which ends the search of the old one without a trace in the new one */
+  const replaceFile = (insert: string, newFileName: string) => {
+    lookup.current?.abort(FILE_REPLACED);
+    const undo = replaceContent(insert, newFileName);
+    return () => {
+      lookup.current?.abort(FILE_REPLACED);
+      undo();
+    };
+  };
+
+  // Nothing else is sent only for a DOI after this is turned off. What was found stays.
+  const { addDoi } = config.normalizer;
+  useEffect(() => {
+    if (!addDoi) lookup.current?.abort();
+  }, [addDoi]);
+
   // The settings and the file may change during a search, which only sees the ones it started with.
   const latest = useRef({ writeFound, undoFound });
   useEffect(() => {
@@ -388,10 +408,13 @@ export default function SettingComponent() {
     } finally {
       setSearch(undefined);
     }
-    if (!ref.current) return; // The page was closed.
+    // The page was closed, or has another file.
+    if (!ref.current || signal.reason === FILE_REPLACED) return;
 
     const syntaxError = write();
-    const { added, summary } = addFoundFields(incomplete, works.current);
+    const added = sumBy(changes, 'added');
+    // The first line counts what was found, but the text may have changed since then.
+    const [, ...problems] = addFoundFields(incomplete, works.current).summary;
 
     gtag.event({
       action: 'find_missing',
@@ -406,7 +429,9 @@ export default function SettingComponent() {
       opened: true,
       failed: !!syntaxError || failed.length > 0,
       title: syntaxError ? errorTitle : signal.aborted ? 'Search canceled' : title,
-      description: syntaxError ? syntaxErrorMessage(syntaxError) : summary.join('\n'),
+      description: syntaxError
+        ? syntaxErrorMessage(syntaxError)
+        : [addedText(added, changes.length), ...problems].join('\n'),
       duration: 15000,
       undo: changes.length ? () => latest.current.undoFound(changes) : undefined,
     });
@@ -627,7 +652,7 @@ export default function SettingComponent() {
                   opened: true,
                   title: 'Opened',
                   description: 'The file replaced\nthe previous content',
-                  undo: replaceContent(text, file.name),
+                  undo: replaceFile(text, file.name),
                 });
               }}
             >
@@ -702,7 +727,7 @@ export default function SettingComponent() {
               bordered
               color="warning"
               onClick={() => {
-                const undo = replaceContent('', '');
+                const undo = replaceFile('', '');
 
                 gtag.event({
                   action: 'editor_clear',

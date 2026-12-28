@@ -14801,9 +14801,10 @@ function generateAST(input) {
 					if (prevNode?.type === "text") prevNode.text += `@${node.command}`;
 					else {
 						node.parent.children.pop();
-						new TextNode(i, node.parent, `@${node.command}`);
+						new TextNode(node.init, node.parent, `@${node.command}`);
 						node.parent.children.push(node);
 					}
+					node.init = i;
 					node.command = "";
 				} else if (char === "{" || char === "(") {
 					const commandTrimmed = node.command.trim();
@@ -16061,8 +16062,8 @@ function isSameWork(entry, work, resolveField) {
 	if (!WORK_TYPES[entry.parent.command.trim().toLowerCase()]?.includes(work.type)) return false;
 	const title = plain(fieldValue(entry, "title"));
 	if (![work.title?.[0], fullTitle(work)].some((other) => similarity(title, plain(withoutHtml(other))) > .9)) return false;
-	const [page, otherPage] = [fieldValue(entry, "pages"), work.page].map((pages) => pages?.match(/\d+/)?.[0]);
-	if (page && otherPage && page !== otherPage && page !== "1" && otherPage !== "1") return false;
+	const [page, otherPage] = [fieldValue(entry, "pages"), work.page].map((pages) => Number(pages?.match(/\d+/)?.[0]));
+	if (page > 1 && otherPage > 1 && page !== otherPage) return false;
 	const year = Number(resolveField(entry, "year"));
 	if (year && !(Math.abs(year - (work.match?.year ?? yearOf(work))) <= 1)) return false;
 	const authors = wordsOf(fieldValue(entry, "author"));
@@ -16122,7 +16123,7 @@ function findFields(entry, works, resolveField = fieldValue) {
 	const doi = doiOf(entry)?.toLowerCase();
 	const venue = resolveField(entry, "journal") || resolveField(entry, "booktitle");
 	const matches = works.filter((candidate) => doi ? !candidate.match || candidate.match.doi === doi : isSameWork(entry, candidate, resolveField));
-	const work = (0, import_lodash.maxBy)(matches, (candidate) => similarity(plain(venue), plain(withoutHtml(candidate["container-title"]?.at(-1)))));
+	const work = venue ? (0, import_lodash.maxBy)(matches, (candidate) => similarity(plain(venue), plain(withoutHtml(candidate["container-title"]?.at(-1))))) : matches[0];
 	return work && toFields(work);
 }
 /** Fields in the answers so far, where the first sources win, or undefined if none has the entry */
@@ -16147,6 +16148,7 @@ async function searchWorks(items, works, signal, onProgress) {
 	const failures = /* @__PURE__ */ new Map();
 	const isDown = (source) => failures.get(source) >= 3;
 	for (const [index, item] of items.entries()) for (const url of item.urls) {
+		if (signal.aborted) return [];
 		if (!item.notFound().length) break;
 		const source = sourceOf(url);
 		if (works.has(url) || tried.has(url) || isDown(source)) continue;
@@ -16201,6 +16203,7 @@ function lookupEntries(ast, { entries, normalizer: { addDoi } }, works, findCach
 		};
 	});
 }
+const addedText = (fields, entries) => fields ? `${plural(fields, "field")} added to ${plural(entries, "entry", "entries")}` : "No fields added";
 /** Adds the fields in the answers to the entries, and tells how many and what is still missing */
 function addFoundFields(entries, works) {
 	let added = 0;
@@ -16230,7 +16233,7 @@ function addFoundFields(entries, works) {
 	return {
 		added,
 		summary: (0, import_lodash.compact)([
-			added ? `${plural(added, "field")} added to ${plural(changed, "entry", "entries")}` : "No fields added",
+			addedText(added, changed),
 			listEntries("Fields not found", partial),
 			listEntries("No match", unmatched),
 			listEntries("DOI not found", withoutDoi),

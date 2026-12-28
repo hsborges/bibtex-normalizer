@@ -220,9 +220,10 @@ export function generateAST(input: string): RootNode {
           } else {
             // insert text node 1 from the end
             node.parent.children.pop();
-            new TextNode(i, node.parent, `@${node.command}`);
+            new TextNode(node.init, node.parent, `@${node.command}`);
             node.parent.children.push(node);
           }
+          node.init = i;
           node.command = '';
         } else if (char === '{' || char === '(') {
           const commandTrimmed = node.command.trim();

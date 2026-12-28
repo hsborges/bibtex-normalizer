@@ -248,10 +248,10 @@ function isSameWork(entry: EntryNode, work: Work, resolveField: FieldResolver): 
   if (!titles.some((other) => similarity(title, plain(withoutHtml(other))) > 0.9)) return false;
 
   // A text may come out in two journals, with a DOI in each. Page 1 is no clue, as many start there.
-  const [page, otherPage] = [fieldValue(entry, 'pages'), work.page].map(
-    (pages) => pages?.match(/\d+/)?.[0]
+  const [page, otherPage] = [fieldValue(entry, 'pages'), work.page].map((pages) =>
+    Number(pages?.match(/\d+/)?.[0])
   );
-  if (page && otherPage && page !== otherPage && page !== '1' && otherPage !== '1') return false;
+  if (page > 1 && otherPage > 1 && page !== otherPage) return false;
 
   // The online and the print versions may be a year apart.
   const year = Number(resolveField(entry, 'year'));
@@ -352,9 +352,11 @@ export function findFields(
       : isSameWork(entry, candidate, resolveField)
   );
   // The same text in two journals passes all the checks. The first one wins a tie.
-  const work = maxBy(matches, (candidate) =>
-    similarity(plain(venue), plain(withoutHtml(candidate['container-title']?.at(-1))))
-  );
+  const work = venue
+    ? maxBy(matches, (candidate) =>
+        similarity(plain(venue), plain(withoutHtml(candidate['container-title']?.at(-1))))
+      )
+    : matches[0];
   return work && toFields(work);
 }
 
@@ -395,6 +397,7 @@ export async function searchWorks<T extends { urls: string[]; notFound: () => un
 
   for (const [index, item] of items.entries()) {
     for (const url of item.urls) {
+      if (signal.aborted) return [];
       if (!item.notFound().length) break;
       const source = sourceOf(url);
       if (works.has(url) || tried.has(url) || isDown(source)) continue;
@@ -462,6 +465,11 @@ export function lookupEntries(
   });
 }
 
+export const addedText = (fields: number, entries: number) =>
+  fields
+    ? `${plural(fields, 'field')} added to ${plural(entries, 'entry', 'entries')}`
+    : 'No fields added';
+
 /** Adds the fields in the answers to the entries, and tells how many and what is still missing */
 export function addFoundFields(
   entries: ReturnType<typeof lookupEntries>,
@@ -495,9 +503,7 @@ export function addFoundFields(
   return {
     added,
     summary: compact([
-      added
-        ? `${plural(added, 'field')} added to ${plural(changed, 'entry', 'entries')}`
-        : 'No fields added',
+      addedText(added, changed),
       listEntries('Fields not found', partial),
       listEntries('No match', unmatched),
       listEntries('DOI not found', withoutDoi),
@@ -507,7 +513,14 @@ export function addFoundFields(
   };
 }
 
-export type TextChange = { from: number; to: number; before: string; insert: string };
+/** The added is the number of fields */
+export type TextChange = {
+  from: number;
+  to: number;
+  before: string;
+  insert: string;
+  added: number;
+};
 
 /**
  * Changes that write in the text the fields in the answers, in all its entries or only in the ones
@@ -526,8 +539,14 @@ export function completionChanges(
   addFoundFields(entries, works);
   return entries
     .filter(({ missing, missingBefore }) => missing().length < missingBefore)
-    .map(({ entry: { parent } }) => {
+    .map(({ entry: { parent }, missing, missingBefore }) => {
       const { init: from, end: to = text.length } = parent;
-      return { from, to, before: text.slice(from, to), insert: normalize(parent, config) };
+      return {
+        from,
+        to,
+        before: text.slice(from, to),
+        insert: normalize(parent, config),
+        added: missingBefore - missing().length,
+      };
     });
 }
