@@ -47,16 +47,16 @@ export default function App({ Component, pageProps }: AppProps) {
 
         <meta
           property="og:image"
-          content="https://hsborges.github.io/bibtex-normalizer/images/social_card_image.png"
+          content="https://hsborges.github.io/bibtex-normalizer/images/social-card.png"
         />
-        <meta property="og:image:width" content="1000" />
-        <meta property="og:image:height" content="516" />
+        <meta property="og:image:width" content="1200" />
+        <meta property="og:image:height" content="630" />
         <meta
-          property="og:image"
-          content="https://hsborges.github.io/bibtex-normalizer/images/social_card_image_2.png"
+          property="og:image:alt"
+          content="A BibTeX entry before and after it is normalized: aligned and sorted fields, the author as Knuth, Donald E., and no keywords"
         />
-        <meta property="og:image:width" content="400" />
-        <meta property="og:image:height" content="400" />
+        <meta name="twitter:card" content="summary_large_image" />
+        <meta property="og:site_name" content="BibTeX Normalizer" />
         <meta property="og:type" content="website" />
         <meta property="og:locale" content="en_US" />
 
