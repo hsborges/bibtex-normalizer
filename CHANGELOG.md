@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. It is written by [Release Please](https://github.com/googleapis/release-please) from the commit messages.
 
+## [3.12.2](https://github.com/hsborges/bibtex-normalizer/compare/v3.12.1...v3.12.2) (2026-12-29)
+
+
+### Bug Fixes
+
+* update the image and tags of the shared links ([d95244f](https://github.com/hsborges/bibtex-normalizer/commit/d95244f919b8abc790a5ea6845b7eb7623e53e42))
+
 ## [3.12.1](https://github.com/hsborges/bibtex-normalizer/compare/v3.12.0...v3.12.1) (2026-12-29)
 
 
