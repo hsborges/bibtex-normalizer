@@ -12,6 +12,18 @@ a {
   text-decoration: none;
 }
 
+/* On touch screens, hover styles would stay after the tap. */
+@media (hover: hover) {
+  a:hover {
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+  }
+}
+
+a:active {
+  opacity: 0.7;
+}
+
 * {
   box-sizing: border-box;
 }

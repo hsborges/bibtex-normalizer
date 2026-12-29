@@ -43,14 +43,14 @@ After:
 
 ## Features
 
-- **Linting as you type**: reports missing required fields, unknown entry types and fields, duplicated keys and fields, and invalid values. For an arXiv preprint without fields such as `volume` and `pages`, it only recommends to check whether the work was published.
-- **Missing fields from the web** (only when you ask): searches [doi.org](https://www.doi.org), [Crossref](https://www.crossref.org), [DBLP](https://dblp.org) and [OpenAlex](https://openalex.org) for the required fields that an entry does not have, and Crossref for its DOI. You can turn off the DOI in **Settings**.
-- **Consistent formatting**: aligns and sorts fields, puts entry and field names in lowercase and replaces quotes with braces.
-- **Author and editor names**: rewrites them as `Last, First`.
-- **Event names**: removes the `Proceedings of the` that starts a `booktitle`. You can turn it off in **Settings**, together with the formatting of author and editor names.
-- **Proper names in titles**: wraps names such as `GitHub` in braces, so that BibTeX styles keep their capitalization. You choose the list of names.
-- **Field cleanup**: removes the fields that are not required for the entry type, such as `abstract`, `keywords` and `file`, but keeps useful ones such as `doi`, `eprint` and the `number` of an article. A DOI that is only in the `url` is moved to `doi`. You can turn it off in **Settings**.
-- **Custom rules**: sets the required fields and the validation patterns of each entry type.
+- Reports problems as you type: missing required fields, unknown entry types and fields, duplicated keys and fields, and invalid values. For an arXiv preprint without fields such as `volume` and `pages`, it only recommends checking whether the work was published.
+- Searches the web, only when you ask. It looks in [doi.org](https://www.doi.org), [Crossref](https://www.crossref.org), [DBLP](https://dblp.org) and [OpenAlex](https://openalex.org) for the required fields that an entry does not have, and Crossref for its DOI. You can turn off the DOI in **Settings**.
+- Aligns and sorts fields, puts entry and field names in lowercase and replaces quotes with braces.
+- Rewrites author and editor names as `Last, First`.
+- Removes the `Proceedings of the` that starts a `booktitle`. You can turn it off in **Settings**, together with the formatting of author and editor names.
+- Wraps proper names in titles, such as `GitHub`, in braces, so that BibTeX styles keep their capitalization. You choose the list of names.
+- Removes the fields that are not required for the entry type, such as `abstract`, `keywords` and `file`, but keeps useful ones such as `doi`, `eprint` and the `number` of an article. If the DOI is only in the `url`, it moves it to `doi`. You can turn off the removal in **Settings**.
+- Lets you set the required fields and the validation patterns of each entry type.
 
 ## Usage
 
@@ -82,7 +82,7 @@ To search the web for missing required fields and DOIs, as **Complete** does in 
 node cli.mjs --complete --write refs.bib
 ```
 
-This sends data of the entries with missing required fields or without a DOI to [other services](#privacy), without asking again. It waits a second between requests, up to three for each entry, and Crossref may take several seconds to answer each one, so a large file may take many minutes. To search only for the required fields, use `--find-missing` instead. The progress, the entries that are still incomplete and the services that did not answer are shown in the standard error, and do not change the exit code. Check the values it adds.
+This sends data of the entries with missing required fields or without a DOI to [other services](#privacy), without asking again. It waits a second between requests, up to three for each entry, and Crossref may take several seconds to answer each one, so a large file may take many minutes. To search only for the required fields, use `--find-missing` instead. The command writes to the standard error its progress, the entries that are still incomplete and the services that did not answer. None of them changes the exit code. Check the values it adds.
 
 Or let `npx` build it from this repository, without downloading anything by hand:
 
@@ -115,7 +115,7 @@ npx skills add hsborges/bibtex-normalizer
 
 Then ask the agent to normalize a `.bib` file. It needs [Node.js](https://nodejs.org) 24 or later, and the command is included, so nothing else is downloaded.
 
-The agent keeps a copy of the file and normalizes it with the command. Then it looks for conferences and journals written in several ways, such as `Proc. of the 32nd ICSME` and the full name, and shows you the names to replace before changing them. It is told to replace only the ones of which it is highly certain, but check them, because it does not confirm them on the web. A script makes these replacements and refuses any other change. The agent is told to complete the entries, with missing fields and DOIs, only if you agree, because this sends data to [other services](#privacy). If you want, it writes all the venues as `[edition] <name> (<acronym>)`, with the edition, when it is known, as `32nd` or `XXXII`.
+The agent keeps a copy of the file and normalizes it with the command. Then it looks for conferences and journals written in several ways, such as `Proc. of the 32nd ICSME` and the full name, and shows you the names to replace before changing them. The skill tells it to replace a name only when it is highly certain, but check them all, because it does not confirm them on the web. A script makes these replacements and refuses any other change. The skill also tells the agent to search for missing fields and DOIs only if you agree, because this sends data to [other services](#privacy). If you want, it writes all the venues as `[edition] <name> (<acronym>)`, with the edition, when it is known, as `32nd` or `XXXII`.
 
 The skill runs on your machine, but the agent reads your references and may send them to the company that provides its model.
 

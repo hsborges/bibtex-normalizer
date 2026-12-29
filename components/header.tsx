@@ -22,7 +22,6 @@ const Header = styled('header', {
     paddingTop: '0.5em',
     width: 'calc(100% + 15px)',
     borderBottom: '1px solid $teal3',
-    paddingBottom: '1em',
     rowGap: 2,
   },
 });
@@ -34,6 +33,7 @@ const Logo = styled(Link, {
   cursor: 'pointer',
   fontWeight: 'bolder',
   color: '$gray11',
+  '&:hover': { textDecoration: 'none' },
 
   '& svg': { marginRight: '0.25em' },
 
@@ -49,7 +49,7 @@ const Logo = styled(Link, {
   },
 });
 
-const Menu = styled('div', {
+const Menu = styled('nav', {
   display: 'flex',
   fontSize: 'calc(1em + 2px)',
   color: '$gray11',
@@ -70,9 +70,9 @@ const MenuItem = styled(
     padding: '0 0.5em',
 
     '& svg': { marginRight: '2px' },
-    '&.active': { color: '$teal11', fontWeight: 'bolder' },
+    '&[aria-current]': { color: '$teal11', fontWeight: 'bolder' },
 
-    '@sm': { padding: '0 0.5em' },
+    '@sm': { alignItems: 'center', minHeight: 44 },
   }
 );
 
@@ -90,19 +90,19 @@ export default function HeaderComponemt(props: HTMLAttributes<HTMLDivElement>) {
           href="/"
           title="Home"
           icon={IoHomeSharp}
-          className={`${router.pathname === '/' ? 'active' : ''}`}
+          aria-current={router.pathname === '/' ? 'page' : undefined}
         />
         <MenuItem
           href="/editor"
           title="Editor"
           icon={IoCodeSlash}
-          className={`${router.pathname === '/editor' ? 'active' : ''}`}
+          aria-current={router.pathname === '/editor' ? 'page' : undefined}
         />
         <MenuItem
           href="/about"
           title="About"
           icon={IoInformationCircleOutline}
-          className={`${router.pathname === '/about' ? 'active' : ''}`}
+          aria-current={router.pathname === '/about' ? 'page' : undefined}
         />
       </Menu>
     </Header>

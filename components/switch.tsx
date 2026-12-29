@@ -3,8 +3,9 @@
  */
 
 import * as ReactSwitch from '@radix-ui/react-switch';
-import { styled } from '@stitches/react';
 import type { RefAttributes } from 'react';
+
+import { styled } from '../stitches.config';
 
 const StyledSwitch = styled(ReactSwitch.Root, {
   all: 'unset',
@@ -14,10 +15,13 @@ const StyledSwitch = styled(ReactSwitch.Root, {
   border: '1px solid transparent',
   borderRadius: '9999px',
   position: 'relative',
+  cursor: 'pointer',
   WebkitTapHighlightColor: 'rgba(0, 0, 0, 0)',
   '&:focus-visible': { outline: '2px solid $teal11', outlineOffset: 2 },
   '&[data-state="checked"]': { backgroundColor: '$teal9' },
-  '&[data-disabled]': { border: '1px solid $teal6' },
+  '&[data-disabled]': { border: '1px solid $teal6', cursor: 'not-allowed' },
+  // Easier to tap, and looks the same.
+  '@sm': { '&::before': { content: '""', position: 'absolute', inset: '-13px 0' } },
 });
 
 const StyledThumb = styled(ReactSwitch.Thumb, {

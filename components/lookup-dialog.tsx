@@ -81,8 +81,8 @@ export default function LookupDialog({
         <h2 id="bn-lookup-title">Search the web?</h2>
         <div id="bn-lookup-description">
           <p>
-            The entries with missing fields are searched in these sources, in this order, until each
-            one is complete:
+            Complete searches these sources for the entries with missing fields, in this order,
+            until each one is complete:
           </p>
           <ol>
             <li>
@@ -100,7 +100,7 @@ export default function LookupDialog({
             </li>
           </ol>
           <p>
-            The entries that only lack a DOI are searched in Crossref, unless you turn this off in
+            For the entries that only lack a DOI, it searches Crossref, unless you turn this off in
             Settings.
           </p>
           <p>This sends them the DOI of each entry or, without one, its title and authors.</p>

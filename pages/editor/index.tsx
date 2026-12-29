@@ -112,7 +112,7 @@ const Summary = styled('button', {
   // One line between the editor and the buttons.
   '@sm': {
     order: -1,
-    height: '2.25em',
+    height: 44,
     whiteSpace: 'nowrap',
     overflow: 'hidden',
     textOverflow: 'ellipsis',
@@ -131,7 +131,7 @@ const ActionsMenu = styled('div', {
   '& > #bn-editor-clear': { marginTop: '1.5em' },
 
   '@sm': {
-    gap: 6,
+    gap: 4,
     flexFlow: 'row wrap',
 
     '& > #bn-editor-clear': { marginTop: 0, marginLeft: '1em' },
@@ -503,14 +503,14 @@ export default function SettingComponent() {
               element: '#bn-editor-codemirror',
               popover: {
                 title: 'BibTeX editor',
-                description: 'You can start by copying your references to this editor.',
+                description: 'Paste your references here.',
               },
             },
             {
               element: '#bn-editor-summary',
               popover: {
                 title: 'Summary',
-                description: 'The tool validates the content and puts marks on important parts',
+                description: 'Problems are marked as you type. Click the counts to list them.',
               },
             },
             {
@@ -518,14 +518,14 @@ export default function SettingComponent() {
               popover: {
                 title: 'Settings',
                 description:
-                  'You can change the settings (e.g., set the required fields, use custom validators, and enable/disable options)',
+                  'Choose the required fields, validation patterns and formatting options.',
               },
             },
             {
               element: '#bn-editor-normalize',
               popover: {
                 title: 'Normalize',
-                description: 'Then, click on "Normalize" to automatically fix several issues',
+                description: 'Click Normalize to rewrite the entries in one format.',
               },
             },
             {
@@ -534,16 +534,15 @@ export default function SettingComponent() {
                 title: 'BibTeX editor',
                 description: `
                   <div style="margin-bottom: 25px">
-                    Several issues can be fixed and other ones may need your help. Here, we
-                    performed:
+                    Normalize made these changes. Fix what is left by hand.
                   </div>
                   <ul style="text-align: start; margin-bottom: 25px">
-                    <li>Code indentation</li>
-                    <li>Fields normalization</li>
-                    <li>Fields sorting</li>
-                    <li>Preserved proper names</li>
+                    <li>Aligned and sorted the fields</li>
+                    <li>Put the entry type in lowercase</li>
+                    <li>Replaced quotes with braces</li>
+                    <li>Rewrote author names as Last, First</li>
                   </ul>
-                  <div>You can use your own settings by accessing the menu</div>
+                  <div>You can change these rules in Settings.</div>
                 `,
               },
             },
