@@ -15,7 +15,13 @@ export default styled('button', {
   cursor: 'pointer',
   outline: 'none',
   '&:focus-visible': { outline: '2px solid $teal11', outlineOffset: 2 },
-  '&:disabled': { opacity: 0.5, cursor: 'default' },
+  '&:disabled': { opacity: 0.5, cursor: 'not-allowed' },
+  // The shadow darkens the background and leaves the text as it is.
+  '@media (hover: hover)': {
+    '&:hover:enabled': { boxShadow: 'inset 0 0 0 10em rgba(0, 0, 0, 0.15)' },
+  },
+  '&:active:enabled': { transform: 'translateY(1px)' },
+  '@sm': { minHeight: 44 },
   variants: {
     rounded: {
       true: {
@@ -26,12 +32,18 @@ export default styled('button', {
     bordered: {
       true: {
         backgroundColor: 'transparent !important',
+        '@media (hover: hover)': {
+          '&:hover:enabled': { boxShadow: 'inset 0 0 0 1px currentColor' },
+        },
       },
     },
     color: {
       transparent: {
         backgroundColor: 'transparent',
         borderColor: 'transparent',
+        '@media (hover: hover)': {
+          '&:hover:enabled': { boxShadow: 'inset 0 0 0 1px currentColor' },
+        },
       },
       normal: {
         backgroundColor: '$gray11',

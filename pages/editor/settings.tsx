@@ -62,6 +62,8 @@ const CloseButton = styled('button', {
   borderRadius: '100%',
   backgroundColor: 'transparent',
   cursor: 'pointer',
+  '@media (hover: hover)': { '&:hover': { color: '$teal11' } },
+  '&:active': { color: '$teal12' },
   right: '50%',
   bottom: '100%',
   transform: 'translateX(50%)',
@@ -142,13 +144,12 @@ const BibtexFieldSelect = styled(
     </select>
   ),
   {
-    border: '1px solid $teal6',
+    border: '1px solid $gray9',
     backgroundColor: 'White',
     margin: '0px 5px',
-    '&:focus': {
-      borderColor: '$gray9',
-      outline: 'none',
-    },
+    cursor: 'pointer',
+    '&:disabled': { cursor: 'not-allowed' },
+    '&:focus': { outline: 'none' },
     '&:focus-visible': { outline: '2px solid $teal11', outlineOffset: 2 },
     padding: '2px 0',
   }
@@ -209,7 +210,8 @@ const RegExpInput = styled(
     '& > input': {
       border: 'none',
       outline: 'none',
-      borderBottom: '1px solid $gray8',
+      borderBottom: '1px solid $gray9',
+      '&:disabled': { cursor: 'not-allowed' },
       padding: '0 0.5em',
       lineHeight: 1.25,
       '&:focus-visible': { outline: '2px solid $teal11', outlineOffset: 2 },
@@ -233,6 +235,7 @@ const EntrySelectComponent = styled('select', {
   backgroundColor: 'transparent',
   color: '$teal11',
   fontWeight: 'bolder',
+  cursor: 'pointer',
   outline: 'none',
   '&:focus-visible': { outline: '2px solid $teal11', outlineOffset: 2 },
 });
@@ -416,6 +419,7 @@ const EntriesSettings = styled(
           alignItems: 'center',
           flexWrap: 'wrap',
           rowGap: 10,
+          '@sm': { rowGap: 0 },
           columnGap: 5,
         },
       },
@@ -548,6 +552,8 @@ const NormalizerSettings = styled(
   },
   {
     position: 'relative',
+    '& label': { cursor: 'pointer' },
+    '& textarea:disabled': { cursor: 'not-allowed' },
     '& table': {
       width: '100%',
 

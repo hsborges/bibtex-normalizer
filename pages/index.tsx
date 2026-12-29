@@ -3,13 +3,7 @@
  */
 import { useRouter } from 'next/router';
 import { type DragEventHandler, type LiHTMLAttributes, useContext, useRef, useState } from 'react';
-import {
-  IoArrowForwardOutline,
-  IoCheckmarkSharp,
-  IoCloudUploadOutline,
-  IoCopyOutline,
-} from 'react-icons/io5';
-import { LuBot } from 'react-icons/lu';
+import { IoCheckmarkSharp, IoCloudUploadOutline, IoCopyOutline } from 'react-icons/io5';
 
 import Button from '../components/button';
 import FileButton from '../components/file-button';
@@ -32,6 +26,8 @@ const MainComponent = styled('section', {
   '@sm': {
     display: 'flex',
     flexFlow: 'column',
+    rowGap: '1.5em',
+    paddingTop: '1.5em',
     fontSize: '1em',
     width: 'calc(100% + 15px)',
   },
@@ -107,14 +103,10 @@ const AgentSection = styled('section', {
   textAlign: 'left',
 
   '& h2': {
-    display: 'flex',
-    alignItems: 'center',
-    columnGap: '0.35em',
     margin: 0,
     fontSize: '1em',
     color: '$gray12',
   },
-  '& h2 svg': { fontSize: '1.25em', color: '$teal11' },
   '& p': { margin: 0, fontSize: '0.85em', lineHeight: 1.4 },
 });
 const Command = styled('div', {
@@ -275,13 +267,11 @@ export default function Home() {
             onMouseEnter={() => router.prefetch('/editor')}
             onClick={() => router.push('/editor')}
           >
-            Open editor <IoArrowForwardOutline />
+            Open editor
           </Button>
         </MobileOnly>
         <AgentSection aria-labelledby="agent-title">
-          <h2 id="agent-title">
-            Or use it with your coding agent <LuBot aria-hidden />
-          </h2>
+          <h2 id="agent-title">Or use it with your coding agent</h2>
           <Command>
             <code ref={commandRef}>{skillCommand}</code>
             <Button color="transparent" size="small" onClick={copyCommand}>

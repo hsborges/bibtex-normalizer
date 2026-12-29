@@ -112,7 +112,7 @@ const Summary = styled('button', {
   // One line between the editor and the buttons.
   '@sm': {
     order: -1,
-    height: '2.25em',
+    height: 44,
     whiteSpace: 'nowrap',
     overflow: 'hidden',
     textOverflow: 'ellipsis',
@@ -131,7 +131,7 @@ const ActionsMenu = styled('div', {
   '& > #bn-editor-clear': { marginTop: '1.5em' },
 
   '@sm': {
-    gap: 6,
+    gap: 4,
     flexFlow: 'row wrap',
 
     '& > #bn-editor-clear': { marginTop: 0, marginLeft: '1em' },
