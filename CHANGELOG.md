@@ -2,6 +2,15 @@
 
 All notable changes to this project will be documented in this file. It is written by [Release Please](https://github.com/googleapis/release-please) from the commit messages.
 
+## [3.12.1](https://github.com/hsborges/bibtex-normalizer/compare/v3.12.0...v3.12.1) (2026-12-29)
+
+
+### Bug Fixes
+
+* make the controls easier to tap, point at and identify ([8918a93](https://github.com/hsborges/bibtex-normalizer/commit/8918a9356cfc01136272c78c6064465d35761a11))
+* rewrite the texts of the pages to say what each option does ([afe13a0](https://github.com/hsborges/bibtex-normalizer/commit/afe13a0c240662e29e515d5f82637172b7e52721))
+* say in the tour only what changes in its example ([28f3865](https://github.com/hsborges/bibtex-normalizer/commit/28f386595d16257e579a9055d5f1de77fac6dc68))
+
 ## [3.12.0](https://github.com/hsborges/bibtex-normalizer/compare/v3.11.0...v3.12.0) (2026-12-29)
 
 
