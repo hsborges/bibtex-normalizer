@@ -115,7 +115,7 @@ npx skills add hsborges/bibtex-normalizer
 
 Then ask the agent to normalize a `.bib` file. It needs [Node.js](https://nodejs.org) 24 or later, and the command is included, so nothing else is downloaded.
 
-The agent keeps a copy of the file and normalizes it with the command. Then it looks for conferences and journals written in several ways, such as `Proc. of the 32nd ICSME` and the full name, and shows you the names to replace before changing them. A script makes these replacements and refuses any other change. The agent is told to search for missing fields only if you agree, because this sends data to [other services](#privacy).
+The agent keeps a copy of the file and normalizes it with the command. Then it looks for conferences and journals written in several ways, such as `Proc. of the 32nd ICSME` and the full name, and shows you the names to replace before changing them. It is told to replace only the ones of which it is highly certain, but check them, because it does not confirm them on the web. A script makes these replacements and refuses any other change. The agent is told to complete the entries, with missing fields and DOIs, only if you agree, because this sends data to [other services](#privacy). If you want, it writes all the venues as `[edition] <name> (<acronym>)`, with the edition, when it is known, as `32nd` or `XXXII`.
 
 The skill runs on your machine, but the agent reads your references and may send them to the company that provides its model.
 
