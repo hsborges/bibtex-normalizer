@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - master
+  workflow_dispatch: # Used by release-please.yml
 
 permissions:
   contents: read
