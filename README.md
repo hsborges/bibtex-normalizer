@@ -115,13 +115,13 @@ npx skills add hsborges/bibtex-normalizer
 
 Then ask the agent to normalize a `.bib` file. It needs [Node.js](https://nodejs.org) 24 or later, and the command is included, so nothing else is downloaded.
 
-The agent keeps a copy of the file and normalizes it with the command. Then it looks for conferences and journals written in several ways, such as `Proc. of the 32nd ICSME` and the full name, confirms their names and acronyms on the web instead of trusting its memory, and shows you the names to replace, with the pages that confirm them, before changing them. A script makes these replacements and refuses any other change. The agent is told to complete the entries, with missing fields and DOIs, only if you agree, because this sends data to [other services](#privacy). If you want, it writes all the venues as `[edition] <name> (<acronym>)`, with the edition, when it is known, as `32nd` or `XXXII`. It also asks before searching for the venues, which sends only their names and years to its search tool and the sites that it opens.
+The agent keeps a copy of the file and normalizes it with the command. Then it looks for conferences and journals written in several ways, such as `Proc. of the 32nd ICSME` and the full name, and shows you the names to replace before changing them. It is told to replace only the ones of which it is highly certain, but check them, because it does not confirm them on the web. A script makes these replacements and refuses any other change. The agent is told to complete the entries, with missing fields and DOIs, only if you agree, because this sends data to [other services](#privacy). If you want, it writes all the venues as `[edition] <name> (<acronym>)`, with the edition, when it is known, as `32nd` or `XXXII`.
 
 The skill runs on your machine, but the agent reads your references and may send them to the company that provides its model.
 
 ## Privacy
 
-Files are processed in your browser, or on your machine by the command line, and are never uploaded. The [agent skill](#agent-skill) may also search the web for venue names. In the app and on the command line, the one exception is **Complete**: for each entry with missing required fields, it sends the DOI or, without one, the title and authors to up to three services, one after the other, until the entry is complete:
+Files are processed in your browser, or on your machine by the command line, and are never uploaded. The one exception is **Complete**: for each entry with missing required fields, it sends the DOI or, without one, the title and authors to up to three services, one after the other, until the entry is complete:
 
 1. [doi.org](https://www.doi.org), only for entries with a DOI. It forwards the DOI to the agency that registered it, such as [DataCite](https://datacite.org).
 2. [Crossref](https://www.crossref.org).
