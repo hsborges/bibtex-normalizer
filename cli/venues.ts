@@ -17,17 +17,20 @@ const USAGE = `Usage: venues.mjs list <file.bib>
 const read = (file: string) =>
   new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(readFileSync(file));
 
+const YEAR = /^(19|20)\d\d$/;
+
 /** The delimited values of booktitle and journal. Concatenations, @string names and empty values are left out. */
 const venues = (ast: RootNode) =>
   ast.children.flatMap((child) => {
     if (child.type !== 'block' || child.block?.type !== 'entry') return [];
     const { key, fields } = child.block;
-    const year = fields.find(({ name }) => /^year$/i.test(name.trim()))?.value.concat;
+    const years = fields.find(({ name }) => /^year$/i.test(name.trim()))?.value.concat ?? [];
+    const year = years.length === 1 ? years[0].value.trim() : '';
     return fields.flatMap(({ name, value: { concat } }) => {
       const [part] = concat;
       if (!/^(booktitle|journal)$/i.test(name.trim())) return [];
       if (concat.length !== 1 || part.type === 'literal' || !part.value.trim()) return [];
-      return [{ key, part, year: year?.length === 1 ? year[0].value.trim() : undefined }];
+      return [{ key, part, year: YEAR.test(year) ? year : undefined }];
     });
   });
 
@@ -36,8 +39,8 @@ const content = (ast: RootNode) =>
     ['parent', 'init', 'end'].includes(name) ? undefined : value
   );
 
-/** Editions up to 99, in upper case. Larger ones look like acronyms, such as MM and CC */
-const ROMAN = /\b(?=[IVXL])(XC|XL|L?X{0,3})(IX|IV|V?I{0,3})(?![\w'’])/g;
+/** Editions up to 99, in upper case and before a word, unlike acronyms such as "(IV)", "I/O" and "MM" */
+const ROMAN = /(?<![^\s~])(?=[IVXL])(XC|XL|L?X{0,3})(IX|IV|V?I{0,3})(?=[\s~]+[\p{L}{\\])/gu;
 const ROMAN_VALUES = { I: 1, V: 5, X: 10, L: 50, C: 100 };
 
 const fromRoman = (roman: string) =>
@@ -48,20 +51,27 @@ const fromRoman = (roman: string) =>
 /** The value with its Roman numerals as ordinals, so that "XXXII" and "32nd" are the same edition */
 const withOrdinals = (value: string) => value.replace(ROMAN, (roman) => `${fromRoman(roman)}th`);
 
-/** The different numbers of a value: a form may repeat the year, as in "2020 IEEE S&P (SP 2020)" */
-const numbers = (value: string) => [...new Set(withOrdinals(value).match(/\d+/g))];
+/** The different numbers of a value: a form may repeat the year, as in "2020 IEEE S&P (SP 2020)".
+ * The year of the entry may have two digits, as in "ICSME '16" */
+const numbers = (value: string, year?: string) => [
+  ...new Set(
+    withOrdinals(value)
+      .replace(/['’](\d\d)(?!\d)/g, (text, digits) => (year?.endsWith(digits) ? year : text))
+      .match(/\d+/g)
+  ),
+];
 
 /** Whether the new value keeps the numbers, except for the year of the entry, which it may leave out,
  * and for the edition, which it may add when the only number is a year */
 function keepsNumbers(from: string, to: string, year?: string): boolean {
-  const before = numbers(from);
-  const after = numbers(to);
+  const before = numbers(from, year);
+  const after = numbers(to, year);
   if (before.some((number) => number !== year && !after.includes(number))) return false;
   const added = after.filter((number) => !before.includes(number));
   if (!added.length) return true;
   return (
     before.length === 1 &&
-    /^(19|20)\d\d$/.test(before[0]) &&
+    YEAR.test(before[0]) &&
     added.length === 1 &&
     /\b\d{1,3}(st|nd|rd|th)\b/i.test(withOrdinals(to))
   );

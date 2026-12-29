@@ -89,7 +89,8 @@ Then choose the new values:
 - Use a form that is already in the file: the most complete one, or the abbreviated one if the user asks for it. If none is suitable, propose the name exactly as in the page that you opened. Never build a name or an acronym yourself. If the user chose the standard format, it replaces this rule.
 - A new `booktitle` must not start with `Proceedings of the`: the command line removes it, so step 6 would fail.
 - Keep the year and the edition of each entry. For another edition of the same venue, change only the rest of the name. Never add a year that the value does not have.
-- If the value has the year but not the edition, search for the edition of that year and use it, written as in `32nd`. Take it from a page that says it: never count it from other years. If there is none, or no page says it, use the confirmed name without the edition. In both cases, leave out the year only if the `year` field of the entry has the same one.
+- If the value has the year, as in `ICSME 2016` or `ICSME '16`, but not the edition, search for the edition of that year and use it, written as in `32nd`, or as in `XXXII` if the user chose it. Take it from a page that says it: never count it from other years. If there is none, or no page says it, use the confirmed name without the edition. In both cases, leave out the year only if the `year` field of every entry that uses the value has the same one.
+- If the value has neither the year nor the edition, as in `ICSME`, do not add an edition, even if you know the year of the entry: the command refuses it.
 - Leave a venue alone when it is written in only one way, even if it is abbreviated, unless the user chose the standard format.
 - Do not merge venues that only look alike, such as a conference and its workshops or companion proceedings, or journals of the same series.
 - When in doubt, keep the value and tell the user. A variation left in the file is better than a wrong name.
@@ -113,9 +114,9 @@ Only if the user chose it, write every conference, and the journals if the user 
 [edition] <name> (<acronym>)
 ```
 
-- The edition is optional: an ordinal, as in `32nd`, or a Roman numeral, as in `XXXII`, the same way in the whole file. Leave it out if it is unknown.
+- The edition is optional: an ordinal, as in `32nd`, or a Roman numeral, as in `XXXII`, the same way in the whole file. Leave it out if it is unknown or if the value has no year and no edition.
 - The name and the acronym are required, and both must come from a page that you opened, even for a venue written in only one way. If no page gives one of them, keep the current value and tell the user.
-- Do not repeat the edition or the year in the name or in the acronym. If the `year` field of the entry does not have the year of the value, keep the value and tell the user.
+- Do not repeat the edition or the year in the name or in the acronym. If the `year` field of an entry that uses the value does not have its year, keep the value and tell the user.
 
 For example, `ICSME 2016` becomes `32nd IEEE International Conference on Software Maintenance and Evolution (ICSME)`, the same with `XXXII` or, if its edition is unknown, without it.
 

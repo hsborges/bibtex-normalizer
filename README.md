@@ -121,7 +121,7 @@ The skill runs on your machine, but the agent reads your references and may send
 
 ## Privacy
 
-Files are processed in your browser, or on your machine by the command line, and are never uploaded. The one exception is **Complete**: for each entry with missing required fields, it sends the DOI or, without one, the title and authors to up to three services, one after the other, until the entry is complete:
+Files are processed in your browser, or on your machine by the command line, and are never uploaded. The [agent skill](#agent-skill) may also search the web for venue names. In the app and on the command line, the one exception is **Complete**: for each entry with missing required fields, it sends the DOI or, without one, the title and authors to up to three services, one after the other, until the entry is complete:
 
 1. [doi.org](https://www.doi.org), only for entries with a DOI. It forwards the DOI to the agency that registered it, such as [DataCite](https://datacite.org).
 2. [Crossref](https://www.crossref.org).
