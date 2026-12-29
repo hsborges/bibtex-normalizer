@@ -394,8 +394,8 @@ const fromRoman = (roman) => [...roman].map((letter) => ROMAN_VALUES[letter]).re
 /** The value with its Roman numerals as ordinals, so that "XXXII" and "32nd" are the same edition */
 const withOrdinals = (value) => value.replace(ROMAN, (roman) => `${fromRoman(roman)}th`);
 /** The different numbers of a value: a form may repeat the year, as in "2020 IEEE S&P (SP 2020)".
-* The year of the entry may have two digits, as in "ICSME '16" */
-const numbers = (value, year) => [...new Set(withOrdinals(value).replace(/['’](\d\d)(?!\d)/g, (text, digits) => year?.endsWith(digits) ? year : text).match(/\d+/g))];
+* The year of the entry may have two digits, as in "ICSME '16" and "(ICSME 16)" */
+const numbers = (value, year) => [...new Set(withOrdinals(value).replace(/(?:['’]|(?<!\d)(?=\d\d\)))(\d\d)(?!\d)/g, (text, digits) => year?.endsWith(digits) ? year : text).match(/\d+/g))];
 /** Whether the new value keeps the numbers, except for the year of the entry, which it may leave out,
 * and for the edition, which it may add when the only number is a year */
 function keepsNumbers(from, to, year) {

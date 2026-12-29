@@ -52,11 +52,13 @@ const fromRoman = (roman: string) =>
 const withOrdinals = (value: string) => value.replace(ROMAN, (roman) => `${fromRoman(roman)}th`);
 
 /** The different numbers of a value: a form may repeat the year, as in "2020 IEEE S&P (SP 2020)".
- * The year of the entry may have two digits, as in "ICSME '16" */
+ * The year of the entry may have two digits, as in "ICSME '16" and "(ICSME 16)" */
 const numbers = (value: string, year?: string) => [
   ...new Set(
     withOrdinals(value)
-      .replace(/['’](\d\d)(?!\d)/g, (text, digits) => (year?.endsWith(digits) ? year : text))
+      .replace(/(?:['’]|(?<!\d)(?=\d\d\)))(\d\d)(?!\d)/g, (text, digits) =>
+        year?.endsWith(digits) ? year : text
+      )
       .match(/\d+/g)
   ),
 ];

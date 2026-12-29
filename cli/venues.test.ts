@@ -74,6 +74,7 @@ test.each([
   ['an ordinal edition as a Roman one', '2016', `I ${NAME} (ICSME)`, '1st ICSME'],
   ['an acronym that looks like a large Roman number', '2016', 'ACM Multimedia', 'MM'],
   ['a two-digit year', '2016', `32nd ${NAME} (ICSME)`, "ICSME '16"],
+  ['a two-digit year at the end of the acronym', '2025', '34th X (X)', '34th X (X 25)'],
   ['words with accents', '2020', '10th Simpósio de Lógica e Vídeo', 'Simpósio de Lógica 2020'],
   ['letters in braces', '2020', 'Machine Learning', 'Machine {L}earning'],
   ['an apostrophe after a Roman letter', '2020', "Revue de L'Informatique", 'Revue Info'],
@@ -100,6 +101,8 @@ test.each([
     '32nd ICSME 2016',
   ],
   ['an edition for a name with accents', 'SBV 2020', ', year={2020}', 'Simpósio de Vídeo 7'],
+  ['a two-digit acronym year of another entry', '34th X (X 25)', ', year={2024}', '34th X (X)'],
+  ['an edition equal to the two-digit year', '25 ICSME', ', year={2025}', NAME],
   ['two editions', 'ICSME 2016', ', year={2016}', `32nd ${NAME}, 33rd`],
   ['an edition for a value without a year', 'ICSME', ', year={2016}', `32nd ${NAME}`],
 ])('refuses to lose or make up %s', (_, from, year, to) => {
