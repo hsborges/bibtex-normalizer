@@ -44,7 +44,7 @@ After:
 ## Features
 
 - **Linting as you type**: reports missing required fields, unknown entry types and fields, duplicated keys and fields, and invalid values. For an arXiv preprint without fields such as `volume` and `pages`, it only recommends to check whether the work was published.
-- **Missing fields from the web** (only when you ask): searches [doi.org](https://www.doi.org), [Crossref](https://www.crossref.org) and [OpenAlex](https://openalex.org) for the required fields that an entry does not have, and Crossref for its DOI. You can turn off the DOI in **Settings**.
+- **Missing fields from the web** (only when you ask): searches [doi.org](https://www.doi.org), [Crossref](https://www.crossref.org), [DBLP](https://dblp.org) and [OpenAlex](https://openalex.org) for the required fields that an entry does not have, and Crossref for its DOI. You can turn off the DOI in **Settings**.
 - **Consistent formatting**: aligns and sorts fields, puts entry and field names in lowercase and replaces quotes with braces.
 - **Author and editor names**: rewrites them as `Last, First`.
 - **Event names**: removes the `Proceedings of the` that starts a `booktitle`. You can turn it off in **Settings**, together with the formatting of author and editor names.
@@ -125,7 +125,8 @@ Files are processed in your browser, or on your machine by the command line, and
 
 1. [doi.org](https://www.doi.org), only for entries with a DOI. It forwards the DOI to the agency that registered it, such as [DataCite](https://datacite.org).
 2. [Crossref](https://www.crossref.org).
-3. [OpenAlex](https://openalex.org), except for arXiv preprints.
+3. [DBLP](https://dblp.org), only for entries without a DOI. It receives only the title.
+4. [OpenAlex](https://openalex.org), except for arXiv preprints.
 
 For each entry that only lacks a DOI, it sends the title and authors to Crossref, unless you turn this off in **Settings**.
 

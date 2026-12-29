@@ -15,6 +15,7 @@ import { missingFields, restoreFields, similarity } from './entry-cache';
 
 const DOI_ORG = 'https://doi.org';
 const CROSSREF = 'https://api.crossref.org/works';
+const DBLP = 'https://sparql.dblp.org/sparql';
 const OPENALEX = 'https://api.openalex.org/works';
 
 type Person = { given?: string; family?: string; suffix?: string; name?: string };
@@ -39,7 +40,7 @@ export type Work = {
   institution?: { name?: string }[];
   published?: PartialDate;
   'published-print'?: PartialDate;
-  /** What OpenAlex tells that is good enough to compare, but not to write in the entry */
+  /** What OpenAlex and DBLP tell that is good enough to compare, but not to write in the entry */
   match?: { doi?: string; year?: number; firstAuthor?: string };
 };
 
@@ -69,6 +70,8 @@ type OpenAlexWork = {
   };
 };
 
+type DblpRow = Partial<Record<string, { value: string }>>;
+
 const PARTS = ['proceedings-article', 'book-chapter'];
 const BOOKS = ['book', 'monograph', 'edited-book', 'reference-book'];
 
@@ -86,6 +89,17 @@ const WORK_TYPES: Partial<Record<BibtexEntryType, string[]>> = {
   techreport: ['report'],
 };
 
+/** Crossref type of each type of DBLP, which has no reports */
+const DBLP_TYPES: Record<string, string> = {
+  Article: 'journal-article',
+  Book: 'book',
+  Incollection: 'book-chapter',
+  Inproceedings: 'proceedings-article',
+  Mastersthesis: 'dissertation',
+  Phdthesis: 'dissertation',
+  Proceedings: 'proceedings',
+};
+
 /** Searched when missing, but not required: many works do not have one */
 const DOI_FIELD = ['doi'];
 
@@ -101,6 +115,42 @@ function doiOf(entry: EntryNode): string | undefined {
   const doi = fieldValue(entry, 'doi');
   return doi ? doi.replace(/[\\{}]/g, '').match(DOI)?.[0] : doiOfUrl(fieldValue(entry, 'url'));
 }
+
+/**
+ * Query for the works with all the words in the title. The shortest titles come first, as the ones
+ * with other words are longer. Informal works are preprints, which are not the published version.
+ */
+const dblpQuery = (words: string[]) => `PREFIX dblp: <https://dblp.org/rdf/schema#>
+PREFIX ql: <http://qlever.cs.uni-freiburg.de/builtin-functions/>
+SELECT * WHERE {
+  { SELECT DISTINCT ?work ?title ?type WHERE {
+    ?text ql:contains-entity ?title ; ql:contains-word "${words.join(' ')}" .
+    ?work dblp:title ?title ; dblp:bibtexType ?type .
+    MINUS { ?work a dblp:Informal }
+  } ORDER BY STRLEN(?title) LIMIT 20 }
+  OPTIONAL { ?work dblp:yearOfPublication ?year }
+  OPTIONAL { ?work dblp:pagination ?pages }
+  OPTIONAL { ?work dblp:publishedInJournalVolume ?volume }
+  OPTIONAL { ?work dblp:publishedInJournalVolumeIssue ?number }
+  OPTIONAL { ?work dblp:publishedBy ?publisher }
+  OPTIONAL { ?work dblp:thesisAcceptedBySchool ?school }
+  OPTIONAL { ?work dblp:doi ?doi }
+  OPTIONAL { ?work dblp:publishedInStream/dblp:primaryStreamTitle ?journal }
+  OPTIONAL { ?work dblp:publishedAsPartOf ?book . ?book dblp:title ?booktitle
+    OPTIONAL { ?book dblp:publishedBy ?bookPublisher } }
+  OPTIONAL { ?work dblp:hasSignature ?signature .
+    ?signature dblp:signatureOrdinal 1 ; dblp:signatureDblpName ?author }
+}`;
+
+/** Words of a BibTeX title that DBLP writes in the same way, without accents, commands and math */
+const plainWordsOf = (title: string) =>
+  wordsOf(
+    title
+      .replace(/\\([&%$#_])/g, '$1')
+      .split(/\s+/)
+      .filter((word) => /^[ -~]+$/.test(word) && !/[\\$^_]/.test(word))
+      .join(' ')
+  );
 
 /** Addresses that search the entry, in order, or none when it has too little to go by */
 export function lookupUrls(
@@ -122,22 +172,29 @@ export function lookupUrls(
   const author = plain(formatNames(fieldValue(entry, 'author') ?? ''));
   // A title alone is not enough to tell works apart.
   if (!title || !(author || resolveField(entry, 'year'))) return [];
-  if (!WORK_TYPES[entry.parent.command.trim().toLowerCase()]) return [];
+  const types = WORK_TYPES[entry.parent.command.trim().toLowerCase()];
+  if (!types) return [];
   // Crossref has no preprints from arXiv, only the later version, and OpenAlex merges both.
   if (isPreprint(entry, resolveField, rules)) return [];
 
   const query = `${title} ${author.slice(0, 100)}`.trim();
+  const words = plainWordsOf(fieldValue(entry, 'title'));
+  const isInDblp = words.length > 0 && Object.values(DBLP_TYPES).some((t) => types.includes(t));
   // Only words, as punctuation is part of the syntax of the filter.
   const filter = `title.search:${wordsOf(title).join(' ')}`;
   return [
     `${CROSSREF}?${new URLSearchParams({ 'query.bibliographic': query, rows: '5' })}`,
+    ...(isInDblp ? [`${DBLP}?${new URLSearchParams({ query: dblpQuery(words) })}`] : []),
     `${OPENALEX}?${new URLSearchParams({ filter, 'per-page': '5' })}&${select}`,
   ];
 }
 
 /** Name of the source that an address belongs to */
-export const sourceOf = (url: string) =>
-  url.startsWith(DOI_ORG) ? 'doi.org' : url.startsWith(CROSSREF) ? 'Crossref' : 'OpenAlex';
+export function sourceOf(url: string) {
+  if (url.startsWith(DOI_ORG)) return 'doi.org';
+  if (url.startsWith(CROSSREF)) return 'Crossref';
+  return url.startsWith(DBLP) ? 'DBLP' : 'OpenAlex';
+}
 
 /** Text of a value, or of the first one in a list, that may also be a number or null */
 function textOf(value: unknown): string | undefined {
@@ -212,6 +269,34 @@ function fromOpenAlex(record: OpenAlexWork): Work {
   };
 }
 
+function fromDblp(row: DblpRow): Work {
+  const value = (name: string) => row[name]?.value;
+  // Titles end with a period.
+  const titleOf = (name: string) => value(name)?.replace(/\.$/, '');
+  const type = DBLP_TYPES[value('type')?.split('#')[1]];
+  const year = Number(value('year')) || undefined;
+  return {
+    // In upper case there.
+    DOI: value('doi')?.match(DOI)?.[0].toLowerCase(),
+    type,
+    title: listOf(titleOf('title')),
+    'container-title': listOf(
+      type === 'journal-article'
+        ? // The acronym comes after the name, as in "Journal of Systems and Software (JSS)".
+          value('journal')?.replace(/\s+\([^\s()]*[A-Z]{2}[^\s()]*\)$/, '')
+        : titleOf('booktitle')
+    ),
+    volume: value('volume'),
+    issue: value('number'),
+    // Without the last page, it comes as "417-".
+    page: value('pages')?.replace(/-$/, ''),
+    publisher: value('publisher') ?? value('bookPublisher'),
+    institution: [{ name: value('school') }],
+    published: year && { 'date-parts': [[year]] },
+    match: { year, firstAuthor: value('author') },
+  };
+}
+
 export async function fetchWorks(url: string, signal: AbortSignal): Promise<Work[]> {
   const source = sourceOf(url);
   const response = await fetch(url, {
@@ -223,6 +308,7 @@ export async function fetchWorks(url: string, signal: AbortSignal): Promise<Work
   if (!response.ok) throw new Error(`${source} answered ${response.status}`);
   const body = await response.json();
   if (source === 'doi.org') return [fromCsl(body)];
+  if (source === 'DBLP') return body.results.bindings.map(fromDblp);
   if (source === 'OpenAlex') return (body.results ?? [body]).map(fromOpenAlex);
   return body.message.items ?? [body.message];
 }
