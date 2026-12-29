@@ -2,6 +2,17 @@
 
 All notable changes to this project will be documented in this file. See [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) for commit guidelines.
 
+## [3.11.0](https://github.com/hsborges/bibtex-normalizer/compare/v3.10.0...v3.11.0) (2026-12-29)
+
+### Features
+
+* search DBLP for the missing fields ([5de1205](https://github.com/hsborges/bibtex-normalizer/commit/5de1205476de17dd8d5c86e80341fb10fd377cf2))
+
+### Bug Fixes
+
+* decode the DOI that DBLP gives ([2040493](https://github.com/hsborges/bibtex-normalizer/commit/20404937c22e4e575f5755595bc52405a34e9b3e))
+* do not ask OpenAlex only for a DOI ([1482fed](https://github.com/hsborges/bibtex-normalizer/commit/1482fed974a2228877d84e0685b1801d73b73138))
+
 ## [3.10.0](https://github.com/hsborges/bibtex-normalizer/compare/v3.9.0...v3.10.0) (2026-12-28)
 
 ### Features
