@@ -14,6 +14,7 @@ import {
   lookupEntries,
   lookupUrls,
   searchWorks,
+  sourceOf,
   type Work,
 } from './web-lookup';
 
@@ -58,14 +59,25 @@ describe('lookupUrls', () => {
   });
 
   test('searches by title and author, without LaTeX commands', () => {
-    const [crossref, openAlex, ...others] = lookupUrls(
+    const [crossref, dblp, openAlex, ...others] = lookupUrls(
       parse(`@article{k, title={{Git} \\& Caf{\\'e}}, author={Fran\\c{c}a, A}}`)
     ).map((url) => new URL(url));
     expect(crossref.host).toBe('api.crossref.org');
     expect(crossref.searchParams.get('query.bibliographic')).toBe('Git & Cafe Franca, A');
+    expect(dblp.host).toBe('sparql.dblp.org');
+    // DBLP keeps the accents, so "Cafe" would find nothing. The authors are not sent.
+    expect(dblp.searchParams.get('query')).toContain('ql:contains-word "git" .');
+    expect(dblp.search).not.toContain('Franca');
     expect(openAlex.host).toBe('api.openalex.org');
     expect(openAlex.searchParams.get('filter')).toBe('title.search:git cafe');
     expect(others).toEqual([]);
+  });
+
+  test.each([
+    ['only has accents', "@article{k, title={{\\'E}t{\\'e}}, author={A}}"],
+    ['is a report', '@techreport{k, title={T}, author={A}}'],
+  ])('does not search DBLP when the entry %s', (_, input) => {
+    expect(lookupUrls(parse(input)).map(sourceOf)).toEqual(['Crossref', 'OpenAlex']);
   });
 
   test('does not search OpenAlex for the DOI of an arXiv preprint', () => {
@@ -92,7 +104,7 @@ describe('lookupUrls', () => {
 
   test('searches a published work that is also on arXiv', () => {
     const input = '@article{k, title={T}, author={A}, journal={Computer}, archiveprefix={arXiv}}';
-    expect(lookupUrls(parse(input))).toHaveLength(2);
+    expect(lookupUrls(parse(input))).toHaveLength(3);
   });
 });
 
@@ -174,7 +186,7 @@ describe('findFields', () => {
     );
     const entry = (ast.children[0] as BlockNode).block as EntryNode;
     const work = { ...article, type: 'proceedings-article' };
-    expect(lookupUrls(entry, createFieldResolver(ast))).toHaveLength(2);
+    expect(lookupUrls(entry, createFieldResolver(ast))).toHaveLength(3);
     expect(findFields(entry, [work], createFieldResolver(ast))).toBeUndefined();
   });
 
@@ -290,6 +302,7 @@ describe('searchWorks', () => {
   const DOI = '@inproceedings{k, doi={10.1007/978-3-319-24574-4_28}}';
   const DOI_ORG = 'doi.org';
   const CROSSREF = 'api.crossref.org';
+  const DBLP = 'sparql.dblp.org';
   const OPENALEX = 'api.openalex.org';
 
   const uNet = {
@@ -424,10 +437,10 @@ describe('searchWorks', () => {
   });
 
   test('finds by title on OpenAlex, without the authors and the year of the preprint', async () => {
-    const answers = { [CROSSREF]: { message: { items: [] } }, [OPENALEX]: { results: [neurips] } };
+    const answers = { [CROSSREF]: 404, [DBLP]: 404, [OPENALEX]: { results: [neurips] } };
     const input = `@inproceedings{k, ${ATTENTION}, author={Vaswani, Ashish and others}}`;
     const { asked, fields } = await search([input], answers, ['booktitle']);
-    expect(asked).toEqual([CROSSREF, OPENALEX]);
+    expect(asked).toEqual([CROSSREF, DBLP, OPENALEX]);
     expect(fields).toEqual([
       {
         title: '{Attention Is All You Need}',
@@ -444,9 +457,9 @@ describe('searchWorks', () => {
     ['author', `@inproceedings{k, ${ATTENTION}, author={Ashish Li}}`],
     ['type', `@article{k, ${ATTENTION}, year=2017}`],
   ])('rejects a work of OpenAlex with another %s', async (_field, input) => {
-    const answers = { [CROSSREF]: 404, [OPENALEX]: { results: [neurips] } };
+    const answers = { [CROSSREF]: 404, [DBLP]: 404, [OPENALEX]: { results: [neurips] } };
     const { asked, fields } = await search([input], answers, ['booktitle']);
-    expect(asked).toEqual([CROSSREF, OPENALEX]);
+    expect(asked).toEqual([CROSSREF, DBLP, OPENALEX]);
     expect(fields).toEqual([undefined]);
   });
 
@@ -473,6 +486,79 @@ describe('searchWorks', () => {
     expect(fields).toEqual([expected]);
   });
 
+  /** Answer of DBLP with the values, by variable of the query */
+  const rows = (...values: Record<string, string>[]) => ({
+    results: {
+      bindings: values.map((row) =>
+        Object.fromEntries(Object.entries(row).map(([name, value]) => [name, { value }]))
+      ),
+    },
+  });
+  const BIBTEX = 'http://purl.org/net/nknouf/ns/bibtex#';
+
+  test('finds by title on DBLP, and does not ask OpenAlex', async () => {
+    const record = {
+      type: `${BIBTEX}Inproceedings`,
+      title: 'Attention is All you Need.',
+      year: '2017',
+      pages: '5998-6008',
+      journal: 'Conference on Neural Information Processing Systems (NeurIPS)',
+      booktitle: 'Advances in Neural Information Processing Systems 30.',
+      bookPublisher: 'Curran',
+      author: 'Ashish Vaswani 0001',
+    };
+    const other = { ...record, title: 'Tensor Product Attention Is All You Need.' };
+    const answers = { [CROSSREF]: 404, [DBLP]: rows(other, record) };
+    const input = `@inproceedings{k, ${ATTENTION}, author={Vaswani, Ashish and others}}`;
+    const { asked, fields } = await search([input], answers, ['booktitle', 'year']);
+    expect(asked).toEqual([CROSSREF, DBLP]);
+    expect(fields).toEqual([
+      {
+        title: '{Attention is All you Need}',
+        booktitle: '{Advances in Neural Information Processing Systems 30}',
+        year: '{2017}',
+        pages: '{5998--6008}',
+        publisher: '{Curran}',
+      },
+    ]);
+  });
+
+  test('takes the full name of the journal and the DOI from DBLP', async () => {
+    const record = {
+      type: `${BIBTEX}Article`,
+      title: 'A Study.',
+      year: '2018',
+      pages: '417-',
+      volume: '146',
+      number: '3',
+      journal: 'Journal of Systems and Software (JSS)',
+      doi: 'https://doi.org/10.1016/J.JSS.2018.09.016',
+    };
+    const answers = { [CROSSREF]: 404, [DBLP]: rows(record) };
+    const { fields } = await search(['@article{k, title={A Study}, year=2018}'], answers, [
+      'volume',
+    ]);
+    expect(fields).toEqual([
+      {
+        title: '{A Study}',
+        journal: '{Journal of Systems and Software}',
+        year: '{2018}',
+        volume: '{146}',
+        number: '{3}',
+        pages: '{417}',
+        doi: '{10.1016/j.jss.2018.09.016}',
+      },
+    ]);
+  });
+
+  test('decodes the DOI in the address that DBLP gives', async () => {
+    const doi = 'https://doi.org/10.1002/(SICI)1097-4571(199009)41:6%3C391::AID-ASI1%3E3.0.CO;2-9';
+    const record = { type: `${BIBTEX}Article`, title: 'A Study.', year: '1990', doi };
+    const answers = { [CROSSREF]: 404, [DBLP]: rows(record) };
+    const { fields } = await search(['@article{k, title={A Study}, year=1990}'], answers, ['doi']);
+    expect(fields[0].doi).toBe('{10.1002/(sici)1097-4571(199009)41:6<391::aid-asi1>3.0.co;2-9}');
+  });
+
   test('leaves out the volume and pages of a copy in a repository', async () => {
     const doi = 'https://doi.org/10.1101/x';
     const source = { display_name: 'bioRxiv', type: 'repository' };
@@ -487,7 +573,7 @@ describe('searchWorks', () => {
     ['author', { authorships: [{ author: { display_name: null } }] }],
   ])('skips a work of OpenAlex without %s', async (_field, nulls) => {
     const results = [{ ...neurips, ...nulls }, neurips];
-    const answers = { [CROSSREF]: 404, [OPENALEX]: { results } };
+    const answers = { [CROSSREF]: 404, [DBLP]: 404, [OPENALEX]: { results } };
     const input = `@inproceedings{k, ${ATTENTION}, author={Vaswani, Ashish}, year=2017}`;
     const { failed, fields } = await search([input], answers, ['volume']);
     expect(failed).toEqual([]);
@@ -533,6 +619,7 @@ describe('searchWorks', () => {
     const bad = { type: 'proceedings-article', title: [5] };
     const answers = {
       [CROSSREF]: { message: { items: [bad] } },
+      [DBLP]: 404,
       [OPENALEX]: { results: [neurips] },
     };
     const { fields } = await search([`@inproceedings{k, ${ATTENTION}, year=2017}`], answers, [
@@ -563,13 +650,27 @@ describe('addFoundFields', () => {
 
   test.each<[string, Work[][], number, string[]]>([
     ['complete', [[article]], 5, ['5 fields added to 1 entry']],
-    ['partial', [[withoutVolume], []], 4, ['4 fields added to 1 entry', 'Fields not found: k']],
-    ['unmatched', [[], []], 0, ['No fields added', 'No match: k']],
+    ['partial', [[withoutVolume], [], []], 4, ['4 fields added to 1 entry', 'Fields not found: k']],
+    ['unmatched', [[], [], []], 0, ['No fields added', 'No match: k']],
     ['unfinished', [[]], 0, ['No fields added', 'Not searched everywhere: k']],
     ['skipped', [], 0, ['No fields added', 'Not searched: k']],
   ])('tells that an entry is %s', (_, answers, added, summary) => {
     const works = answer(ENTRY, ...answers);
     expect(addFoundFields(load(ENTRY, works), works)).toEqual({ added, summary });
+  });
+
+  test('OpenAlex is not asked when only the DOI is left', async () => {
+    vi.useFakeTimers();
+    const fetch = vi.fn(async (_url: string) => new Response('', { status: 404 }));
+    vi.stubGlobal('fetch', fetch);
+    const works = answer(ENTRY, [{ ...article, DOI: undefined }]);
+    const promise = searchWorks(load(ENTRY, works), works, new AbortController().signal, () => {});
+    await vi.runAllTimersAsync();
+    await promise;
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+    expect(fetch.mock.calls.map(([url]) => sourceOf(url))).toEqual(['DBLP']);
+    expect(addFoundFields(load(ENTRY, works), works).summary).toContain('DOI not found: k');
   });
 
   describe('of entries that only lack a DOI', () => {

@@ -18,9 +18,10 @@ abstract, note and month, are removed.
   --write         Save the normalized text in the files instead of printing it
   --complete      Search the web for the missing required fields and DOIs and add them. For each
                   incomplete entry, sends the DOI or, without one, the title and authors to doi.org
-                  (which forwards the DOI to the agency that registered it), Crossref and OpenAlex,
-                  in this order, until it is complete. For the entries that only lack a DOI, sends
-                  the title and authors to Crossref. Cannot be used with --check
+                  (which forwards the DOI to the agency that registered it), Crossref, DBLP
+                  (only the title, and only without a DOI) and OpenAlex, in this order, until it is
+                  complete. For the entries that only lack a DOI, sends the title and authors to
+                  Crossref. Cannot be used with --check
   --find-missing  The same as --complete, but only for the required fields, without adding DOIs
   --keep-fields   Do not remove any field
   --help          Show this message

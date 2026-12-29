@@ -7,7 +7,7 @@ import { styled } from '../stitches.config';
 import Button from './button';
 
 // Change it when the question names other sources or entries, so that people are asked again.
-const LOOKUP_ACCEPTED_KEY = 'BN_LOOKUP_ACCEPTED_V3';
+const LOOKUP_ACCEPTED_KEY = 'BN_LOOKUP_ACCEPTED_V4';
 
 export function isLookupAccepted(): boolean {
   try {
@@ -91,6 +91,9 @@ export default function LookupDialog({
             </li>
             <li>
               <strong>Crossref</strong> (api.crossref.org)
+            </li>
+            <li>
+              <strong>DBLP</strong> (sparql.dblp.org), only for entries without a DOI
             </li>
             <li>
               <strong>OpenAlex</strong> (api.openalex.org)

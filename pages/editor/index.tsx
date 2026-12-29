@@ -612,7 +612,7 @@ export default function SettingComponent() {
               size="normal"
               color="normal"
               bordered
-              title={`Search doi.org, Crossref and OpenAlex for the missing required fields${config.normalizer.addDoi ? ' and DOIs' : ''}`}
+              title={`Search doi.org, Crossref, DBLP and OpenAlex for the missing required fields${config.normalizer.addDoi ? ' and DOIs' : ''}`}
               disabled={!!search}
               onClick={() => completeEntries()}
             >

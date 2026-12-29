@@ -15924,6 +15924,7 @@ function restoreFields(entry, requiredFields, cached, resolveField) {
 */
 const DOI_ORG = "https://doi.org";
 const CROSSREF = "https://api.crossref.org/works";
+const DBLP = "https://sparql.dblp.org/sparql";
 const OPENALEX = "https://api.openalex.org/works";
 const PARTS = ["proceedings-article", "book-chapter"];
 /** Crossref types that a title may match. The other entry types are only looked up by DOI. */
@@ -15944,6 +15945,16 @@ const WORK_TYPES = {
 	proceedings: ["proceedings"],
 	techreport: ["report"]
 };
+/** Crossref type of each type of DBLP, which has no reports */
+const DBLP_TYPES = {
+	Article: "journal-article",
+	Book: "book",
+	Incollection: "book-chapter",
+	Inproceedings: "proceedings-article",
+	Mastersthesis: "dissertation",
+	Phdthesis: "dissertation",
+	Proceedings: "proceedings"
+};
 /** Searched when missing, but not required: many works do not have one */
 const DOI_FIELD = ["doi"];
 /** Text of a Crossref value, which may have HTML in it */
@@ -15952,6 +15963,33 @@ function doiOf(entry) {
 	const doi = fieldValue(entry, "doi");
 	return doi ? doi.replace(/[\\{}]/g, "").match(DOI)?.[0] : doiOfUrl(fieldValue(entry, "url"));
 }
+/**
+* Query for the works with all the words in the title. The shortest titles come first, as the ones
+* with other words are longer. Informal works are preprints, which are not the published version.
+*/
+const dblpQuery = (words) => `PREFIX dblp: <https://dblp.org/rdf/schema#>
+PREFIX ql: <http://qlever.cs.uni-freiburg.de/builtin-functions/>
+SELECT * WHERE {
+  { SELECT DISTINCT ?work ?title ?type WHERE {
+    ?text ql:contains-entity ?title ; ql:contains-word "${words.join(" ")}" .
+    ?work dblp:title ?title ; dblp:bibtexType ?type .
+    MINUS { ?work a dblp:Informal }
+  } ORDER BY STRLEN(?title) LIMIT 20 }
+  OPTIONAL { ?work dblp:yearOfPublication ?year }
+  OPTIONAL { ?work dblp:pagination ?pages }
+  OPTIONAL { ?work dblp:publishedInJournalVolume ?volume }
+  OPTIONAL { ?work dblp:publishedInJournalVolumeIssue ?number }
+  OPTIONAL { ?work dblp:publishedBy ?publisher }
+  OPTIONAL { ?work dblp:thesisAcceptedBySchool ?school }
+  OPTIONAL { ?work dblp:doi ?doi }
+  OPTIONAL { ?work dblp:publishedInStream/dblp:primaryStreamTitle ?journal }
+  OPTIONAL { ?work dblp:publishedAsPartOf ?book . ?book dblp:title ?booktitle
+    OPTIONAL { ?book dblp:publishedBy ?bookPublisher } }
+  OPTIONAL { ?work dblp:hasSignature ?signature .
+    ?signature dblp:signatureOrdinal 1 ; dblp:signatureDblpName ?author }
+}`;
+/** Words of a BibTeX title that DBLP writes in the same way, without accents, commands and math */
+const plainWordsOf = (title) => wordsOf(title.replace(/\\([&%$#_])/g, "$1").split(/\s+/).filter((word) => /^[ -~]+$/.test(word) && !/[\\$^_]/.test(word)).join(" "));
 /** Addresses that search the entry, in order, or none when it has too little to go by */
 function lookupUrls(entry, resolveField = fieldValue, rules) {
 	const select = "select=doi,display_name,publication_year,authorships,biblio,primary_location";
@@ -15964,20 +16002,31 @@ function lookupUrls(entry, resolveField = fieldValue, rules) {
 	const title = plain(fieldValue(entry, "title"));
 	const author = plain(formatNames(fieldValue(entry, "author") ?? ""));
 	if (!title || !(author || resolveField(entry, "year"))) return [];
-	if (!WORK_TYPES[entry.parent.command.trim().toLowerCase()]) return [];
+	const types = WORK_TYPES[entry.parent.command.trim().toLowerCase()];
+	if (!types) return [];
 	if (isPreprint(entry, resolveField, rules)) return [];
 	const query = `${title} ${author.slice(0, 100)}`.trim();
+	const words = plainWordsOf(fieldValue(entry, "title"));
+	const isInDblp = words.length > 0 && Object.values(DBLP_TYPES).some((t) => types.includes(t));
 	const filter = `title.search:${wordsOf(title).join(" ")}`;
-	return [`${CROSSREF}?${new URLSearchParams({
-		"query.bibliographic": query,
-		rows: "5"
-	})}`, `${OPENALEX}?${new URLSearchParams({
-		filter,
-		"per-page": "5"
-	})}&${select}`];
+	return [
+		`${CROSSREF}?${new URLSearchParams({
+			"query.bibliographic": query,
+			rows: "5"
+		})}`,
+		...isInDblp ? [`${DBLP}?${new URLSearchParams({ query: dblpQuery(words) })}`] : [],
+		`${OPENALEX}?${new URLSearchParams({
+			filter,
+			"per-page": "5"
+		})}&${select}`
+	];
 }
 /** Name of the source that an address belongs to */
-const sourceOf = (url) => url.startsWith(DOI_ORG) ? "doi.org" : url.startsWith(CROSSREF) ? "Crossref" : "OpenAlex";
+function sourceOf(url) {
+	if (url.startsWith(DOI_ORG)) return "doi.org";
+	if (url.startsWith(CROSSREF)) return "Crossref";
+	return url.startsWith(DBLP) ? "DBLP" : "OpenAlex";
+}
 /** Text of a value, or of the first one in a list, that may also be a number or null */
 function textOf(value) {
 	const first = Array.isArray(value) ? value[0] : value;
@@ -16039,6 +16088,28 @@ function fromOpenAlex(record) {
 		}
 	};
 }
+function fromDblp(row) {
+	const value = (name) => row[name]?.value;
+	const titleOf = (name) => value(name)?.replace(/\.$/, "");
+	const type = DBLP_TYPES[value("type")?.split("#")[1]];
+	const year = Number(value("year")) || void 0;
+	return {
+		DOI: doiOfUrl(value("doi"))?.toLowerCase(),
+		type,
+		title: listOf(titleOf("title")),
+		"container-title": listOf(type === "journal-article" ? value("journal")?.replace(/\s+\([^\s()]*[A-Z]{2}[^\s()]*\)$/, "") : titleOf("booktitle")),
+		volume: value("volume"),
+		issue: value("number"),
+		page: value("pages")?.replace(/-$/, ""),
+		publisher: value("publisher") ?? value("bookPublisher"),
+		institution: [{ name: value("school") }],
+		published: year && { "date-parts": [[year]] },
+		match: {
+			year,
+			firstAuthor: value("author")
+		}
+	};
+}
 async function fetchWorks(url, signal) {
 	const source = sourceOf(url);
 	const response = await fetch(url, {
@@ -16049,6 +16120,7 @@ async function fetchWorks(url, signal) {
 	if (!response.ok) throw new Error(`${source} answered ${response.status}`);
 	const body = await response.json();
 	if (source === "doi.org") return [fromCsl(body)];
+	if (source === "DBLP") return body.results.bindings.map(fromDblp);
 	if (source === "OpenAlex") return (body.results ?? [body]).map(fromOpenAlex);
 	return body.message.items ?? [body.message];
 }
@@ -16138,6 +16210,8 @@ function findAllFields(entry, urls, works, resolveField) {
 	});
 	return found.length ? Object.assign({}, ...found.reverse()) : void 0;
 }
+/** OpenAlex has a daily quota, and its DOIs are not used, as it merges versions */
+const isWorthAsking = (url, missing) => sourceOf(url) !== "OpenAlex" || missing.some((names) => names !== DOI_FIELD);
 /**
 * Searches each item, one address at a time, until no field is missing. Adds the answers to the
 * works and returns the names of the sources that failed.
@@ -16149,7 +16223,9 @@ async function searchWorks(items, works, signal, onProgress) {
 	const isDown = (source) => failures.get(source) >= 3;
 	for (const [index, item] of items.entries()) for (const url of item.urls) {
 		if (signal.aborted) return [];
-		if (!item.notFound().length) break;
+		const missing = item.notFound();
+		if (!missing.length) break;
+		if (!isWorthAsking(url, missing)) continue;
 		const source = sourceOf(url);
 		if (works.has(url) || tried.has(url) || isDown(source)) continue;
 		onProgress(item, index);
@@ -16221,7 +16297,7 @@ function addFoundFields(entries, works) {
 			const left = missing();
 			if (!answers) skipped.push(entry);
 			else if (left.length) {
-				if (answers < urls.length) unfinished.push(entry);
+				if (urls.some((url) => !works.has(url) && isWorthAsking(url, left))) unfinished.push(entry);
 				else if (left.every((names) => names === DOI_FIELD)) withoutDoi.push(entry);
 				else (fields ? partial : unmatched).push(entry);
 			}
@@ -16327,9 +16403,10 @@ abstract, note and month, are removed.
   --write         Save the normalized text in the files instead of printing it
   --complete      Search the web for the missing required fields and DOIs and add them. For each
                   incomplete entry, sends the DOI or, without one, the title and authors to doi.org
-                  (which forwards the DOI to the agency that registered it), Crossref and OpenAlex,
-                  in this order, until it is complete. For the entries that only lack a DOI, sends
-                  the title and authors to Crossref. Cannot be used with --check
+                  (which forwards the DOI to the agency that registered it), Crossref, DBLP
+                  (only the title, and only without a DOI) and OpenAlex, in this order, until it is
+                  complete. For the entries that only lack a DOI, sends the title and authors to
+                  Crossref. Cannot be used with --check
   --find-missing  The same as --complete, but only for the required fields, without adding DOIs
   --keep-fields   Do not remove any field
   --help          Show this message

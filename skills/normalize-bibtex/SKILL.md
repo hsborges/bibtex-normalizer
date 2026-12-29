@@ -33,7 +33,7 @@ Two commands do the work, both in the folder of this file (`<skill>` below):
 
 - `--write` **removes the fields that are not required**, such as `abstract`, `note`, `month` and `url`, and the ones it does not know, such as `biburl`, unless `--keep-fields` is given. A DOI that is only in the `url` is moved to `doi`.
 - `--check` exits with code 1 when there are errors or the file is not normalized. In step 1 this is expected.
-- `--complete` and `--find-missing` send the DOI or, without one, the title and authors of the incomplete entries to doi.org (which forwards the DOI to the agency that registered it), Crossref and OpenAlex. `--complete` also sends the title and authors of the entries that only lack a DOI to Crossref, so it may take many minutes. Use them only after the user agrees to this, and never with `--check`.
+- `--complete` and `--find-missing` send the DOI or, without one, the title and authors of the incomplete entries to doi.org (which forwards the DOI to the agency that registered it), Crossref, DBLP (only the title, and only without a DOI) and OpenAlex. `--complete` also sends the title and authors of the entries that only lack a DOI to Crossref, so it may take many minutes. Use them only after the user agrees to this, and never with `--check`.
 
 ## Steps
 
