@@ -55,12 +55,12 @@ Development follows [GitHub flow](https://docs.github.com/en/get-started/using-g
 2. Commit on the branch and open a pull request against `master`, with a Conventional Commits title and the sections of `.github/PULL_REQUEST_TEMPLATE.md` filled in (`gh pr create --body` does not add them).
 3. Have the pull request reviewed, preferably by an agent and a model other than the ones that wrote the change. The reviewer does not edit the code: it records its findings on the pull request, or its approval if there are none. Use a comment when GitHub refuses a formal review because both agents share the author's account.
 4. If the reviewer asks for corrections, hand the findings back to the agent that wrote the change, which pushes the fixes to the same branch. Then request a new review, and repeat until the reviewer approves.
-5. Once `ci` passes and the reviewer has approved the latest commit, merge with a merge commit, so that the changelog sees each commit. GitHub then deletes the branch.
+5. Once `ci` passes and the reviewer has approved the latest commit, merge with a merge commit, so that the changelog sees each commit, and with an empty body, or the changelog repeats the title of the pull request: `gh pr merge <number> --merge --body ''`. GitHub then deletes the branch.
 
-`master` must always be releasable. To release:
+`master` must always be releasable. On each push to it, `.github/workflows/release-please.yml` opens or updates a release pull request, which bumps the version and updates `CHANGELOG.md` with the `feat` and `fix` commits since the last release. To release, approve the run of `ci` in that pull request (**Approve workflows to run**), which GitHub holds because a workflow opened it, and merge it like any other change: the workflow then creates the tag and the GitHub release, and starts the deploy to production (`.github/workflows/deploy-gh-pages.yml`).
 
-1. On a `chore/release` branch, run `npm run release`. It bumps the version, updates `CHANGELOG.md` and commits, without creating a tag. Merge it through a pull request like any other change.
-2. After the merge, tag the release commit, not the merge commit: `git tag -a v<version> -m "chore(release): <version>" <release commit>`, then `git push origin v<version>`. Changes merged while the release was open are then left for the next release and its changelog. Pushing any tag deploys to production (`.github/workflows/deploy-gh-pages.yml`), so never tag before the merge.
+- Do not bump the version, edit the changelog or create tags by hand. Pushing any tag also deploys.
+- The workflow starts the deploy itself, because a tag created with `GITHUB_TOKEN` does not trigger other workflows. If the deploy did not start, run it by hand: `gh workflow run deploy-gh-pages.yml --ref v<version>`.
 
 ## Conventions
 
@@ -103,7 +103,7 @@ The site must stay fast on phones. Compare Lighthouse before and after any chang
 
 - `npm run lint`, `npm run typecheck`, `npm test` and `npm run build` all pass.
 - UI changes are checked in a browser.
-- Do not push, merge, tag or run `npm run release` unless asked.
+- Do not push, merge or tag unless asked. Merging the release pull request deploys to production.
 
 <!-- BEGIN:nextjs-agent-rules -->
 

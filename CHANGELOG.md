@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to this project will be documented in this file. See [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) for commit guidelines.
+All notable changes to this project will be documented in this file. It is written by [Release Please](https://github.com/googleapis/release-please) from the commit messages.
 
 ## [3.11.0](https://github.com/hsborges/bibtex-normalizer/compare/v3.10.0...v3.11.0) (2026-12-29)
 
