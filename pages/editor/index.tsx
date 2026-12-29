@@ -77,6 +77,10 @@ const StyledCodeMirror = styled(CodeMirror, {
   border: '1px solid $teal6',
 
   '& .cm-placeholder': { color: '$gray11' },
+  // Scrolling past the start of the lines must not go back to the previous page.
+  '& .cm-scroller': { overscrollBehaviorX: 'contain' },
+
+  '@sm': { '& .cm-scroller': { fontSize: 14 } },
 });
 
 const CodeMirrorWraper = styled('div', {
@@ -478,7 +482,6 @@ export default function SettingComponent() {
         return diagnotic;
       }),
       lintGutter(),
-      EditorView.lineWrapping,
       EditorView.contentAttributes.of({ 'aria-label': 'BibTeX editor' }),
       bibtexLanguage,
     ],
@@ -590,7 +593,7 @@ export default function SettingComponent() {
               ref={ref}
               height="100%"
               basicSetup
-              placeholder={`// Paste your BibTeX content and click on "Normalize"`}
+              placeholder="// Paste your BibTeX here"
               value={content || ''}
               extensions={extensions}
               onChange={updateContent}
