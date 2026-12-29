@@ -277,7 +277,7 @@ function fromDblp(row: DblpRow): Work {
   const year = Number(value('year')) || undefined;
   return {
     // In upper case there.
-    DOI: value('doi')?.match(DOI)?.[0].toLowerCase(),
+    DOI: doiOfUrl(value('doi'))?.toLowerCase(),
     type,
     title: listOf(titleOf('title')),
     'container-title': listOf(

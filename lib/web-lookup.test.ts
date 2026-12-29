@@ -551,6 +551,14 @@ describe('searchWorks', () => {
     ]);
   });
 
+  test('decodes the DOI in the address that DBLP gives', async () => {
+    const doi = 'https://doi.org/10.1002/(SICI)1097-4571(199009)41:6%3C391::AID-ASI1%3E3.0.CO;2-9';
+    const record = { type: `${BIBTEX}Article`, title: 'A Study.', year: '1990', doi };
+    const answers = { [CROSSREF]: 404, [DBLP]: rows(record) };
+    const { fields } = await search(['@article{k, title={A Study}, year=1990}'], answers, ['doi']);
+    expect(fields[0].doi).toBe('{10.1002/(sici)1097-4571(199009)41:6<391::aid-asi1>3.0.co;2-9}');
+  });
+
   test('leaves out the volume and pages of a copy in a repository', async () => {
     const doi = 'https://doi.org/10.1101/x';
     const source = { display_name: 'bioRxiv', type: 'repository' };

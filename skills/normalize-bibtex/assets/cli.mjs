@@ -16094,7 +16094,7 @@ function fromDblp(row) {
 	const type = DBLP_TYPES[value("type")?.split("#")[1]];
 	const year = Number(value("year")) || void 0;
 	return {
-		DOI: value("doi")?.match(DOI)?.[0].toLowerCase(),
+		DOI: doiOfUrl(value("doi"))?.toLowerCase(),
 		type,
 		title: listOf(titleOf("title")),
 		"container-title": listOf(type === "journal-article" ? value("journal")?.replace(/\s+\([^\s()]*[A-Z]{2}[^\s()]*\)$/, "") : titleOf("booktitle")),
