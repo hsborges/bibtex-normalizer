@@ -57,10 +57,10 @@ Development follows [GitHub flow](https://docs.github.com/en/get-started/using-g
 4. If the reviewer asks for corrections, hand the findings back to the agent that wrote the change, which pushes the fixes to the same branch. Then request a new review, and repeat until the reviewer approves.
 5. Once `ci` passes and the reviewer has approved the latest commit, merge with a merge commit, so that the changelog sees each commit, and with an empty body, or the changelog repeats the title of the pull request: `gh pr merge <number> --merge --body ''`. GitHub then deletes the branch.
 
-`master` must always be releasable. On each push to it, `.github/workflows/release-please.yml` opens or updates a release pull request, which bumps the version and updates `CHANGELOG.md` with the `feat` and `fix` commits since the last release. To release, merge that pull request like any other change: the workflow then creates the tag and the GitHub release, and starts the deploy to production (`.github/workflows/deploy-gh-pages.yml`).
+`master` must always be releasable. On each push to it, `.github/workflows/release-please.yml` opens or updates a release pull request, which bumps the version and updates `CHANGELOG.md` with the `feat` and `fix` commits since the last release. To release, approve the run of `ci` in that pull request (**Approve workflows to run**), which GitHub holds because a workflow opened it, and merge it like any other change: the workflow then creates the tag and the GitHub release, and starts the deploy to production (`.github/workflows/deploy-gh-pages.yml`).
 
 - Do not bump the version, edit the changelog or create tags by hand. Pushing any tag also deploys.
-- The workflow starts `ci` and the deploy itself, because what `GITHUB_TOKEN` pushes does not trigger other workflows. If one of them did not start, run it by hand: `gh workflow run ci.yml --ref <release branch>` or `gh workflow run deploy-gh-pages.yml --ref v<version>`.
+- The workflow starts the deploy itself, because a tag created with `GITHUB_TOKEN` does not trigger other workflows. If the deploy did not start, run it by hand: `gh workflow run deploy-gh-pages.yml --ref v<version>`.
 
 ## Conventions
 

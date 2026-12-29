@@ -5,11 +5,7 @@ on:
     branches:
       - master
 
-permissions:
-  contents: write
-  issues: write
-  pull-requests: write
-  actions: write
+permissions: {}
 
 concurrency:
   group: ${{ github.workflow }}
@@ -17,22 +13,30 @@ concurrency:
 jobs:
   release-please:
     runs-on: ubuntu-latest
-    env:
-      GH_TOKEN: ${{ github.token }}
-      GH_REPO: ${{ github.repository }}
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+    outputs:
+      release_created: ${{ steps.release.outputs.release_created }}
+      tag_name: ${{ steps.release.outputs.tag_name }}
     steps:
       - uses: googleapis/release-please-action@v5
         id: release
         with:
           release-type: node
-      # What GITHUB_TOKEN pushes starts no workflow, except for the ones started by hand, as here.
-      - name: Run the required check on the release pull request
-        if: steps.release.outputs.prs_created == 'true'
-        env:
-          BRANCH: ${{ fromJSON(steps.release.outputs.pr || '{}').headBranchName }}
-        run: gh workflow run ci.yml --ref "$BRANCH"
-      - name: Deploy the release
-        if: steps.release.outputs.release_created == 'true'
-        env:
-          TAG: ${{ steps.release.outputs.tag_name }}
-        run: gh workflow run deploy-gh-pages.yml --ref "$TAG"
+
+  # The tag does not start the deploy, because GITHUB_TOKEN creates it. In its own job, so that it can
+  # run again alone after a failure.
+  deploy:
+    needs: release-please
+    if: needs.release-please.outputs.release_created == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ needs.release-please.outputs.tag_name }}
+    steps:
+      - run: gh workflow run deploy-gh-pages.yml --ref "$TAG"
