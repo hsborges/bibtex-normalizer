@@ -229,10 +229,10 @@ export default function Home() {
         <Intro>{description}</Intro>
         <FeatureList>
           <FeatureItem>Remove unnecessary fields</FeatureItem>
-          <FeatureItem>Get warnings on missing fields</FeatureItem>
-          <FeatureItem>Check formatting</FeatureItem>
-          <FeatureItem>Auto-formatting basic fields</FeatureItem>
-          <FeatureItem>Custom validation rules</FeatureItem>
+          <FeatureItem>Find missing required fields</FeatureItem>
+          <FeatureItem>Find duplicated keys and invalid values</FeatureItem>
+          <FeatureItem>Format author names and sort fields</FeatureItem>
+          <FeatureItem>Set your own validation rules</FeatureItem>
         </FeatureList>
       </PanelFeatures>
       <FileSubmitPanel>

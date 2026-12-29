@@ -383,10 +383,8 @@ const EntriesSettings = styled(
             </div>
           </SettingsBody>
           <SettingsFootnote>
-            By definition, <strong>mandatory fields</strong> are the ones that should be present on
-            the entry, otherwise the LaTeX will produce warning messages. Here, you can also enforce
-            the presence of some <strong>optional fields</strong> to improve the readability of your
-            references.
+            BibTeX warns when a <strong>mandatory field</strong> is missing. You can also require{' '}
+            <strong>optional fields</strong> to make your references more complete.
           </SettingsFootnote>
         </SettingsRoot>
       )
@@ -460,7 +458,7 @@ const NormalizerSettings = styled(
             <tbody>
               <tr>
                 <td>
-                  <label htmlFor="replace-quotes">Replace quotes with brackets</label>
+                  <label htmlFor="replace-quotes">Replace quotes with braces</label>
                 </td>
                 <td>
                   <Switch
@@ -514,7 +512,7 @@ const NormalizerSettings = styled(
               </tr>
               <tr>
                 <td>
-                  <label htmlFor="escape-proper-names">Preserve proper names on title</label>
+                  <label htmlFor="escape-proper-names">Preserve proper names in titles</label>
                 </td>
                 <td>
                   <Switch

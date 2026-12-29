@@ -118,13 +118,13 @@ export default function SettingComponent() {
       <Grid>
         <Title>About BibTeX Normalizer</Title>
         <div className="section">
-          BibTeX Normalizer is maintained by{' '}
-          <abbr title="Laboratório de Desenvolvimento de Software">LEDES</abbr>, from Federal
-          University of Mato Grosso do Sul, and{' '}
+          BibTeX Normalizer is maintained by the{' '}
+          <span lang="pt-BR">Laboratório de Desenvolvimento de Software</span> (LEDES), at the
+          Federal University of Mato Grosso do Sul, and the{' '}
           <Link href="http://aserg.labsoft.dcc.ufmg.br/" target="_blank" rel="noreferrer">
             Applied Software Engineering Research Group
           </Link>
-          , from Federal University of Minas Gerais, Brazil.
+          , at the Federal University of Minas Gerais, both in Brazil.
         </div>
         <SpacedGrid className="section">
           {teamInfo.map((member) => (
