@@ -538,7 +538,7 @@ export default function SettingComponent() {
                   </div>
                   <ul style="text-align: start; margin-bottom: 25px">
                     <li>Aligned and sorted the fields</li>
-                    <li>Put entry and field names in lowercase</li>
+                    <li>Put the entry type in lowercase</li>
                     <li>Replaced quotes with braces</li>
                     <li>Rewrote author names as Last, First</li>
                   </ul>
