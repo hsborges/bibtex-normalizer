@@ -593,7 +593,7 @@ export default function SettingComponent() {
               ref={ref}
               height="100%"
               basicSetup
-              placeholder={`// Paste your BibTeX content and click on "Normalize"`}
+              placeholder="// Paste your BibTeX here"
               value={content || ''}
               extensions={extensions}
               onChange={updateContent}
