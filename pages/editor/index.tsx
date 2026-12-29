@@ -79,6 +79,8 @@ const StyledCodeMirror = styled(CodeMirror, {
   '& .cm-placeholder': { color: '$gray11' },
   // Scrolling past the start of the lines must not go back to the previous page.
   '& .cm-scroller': { overscrollBehaviorX: 'contain' },
+
+  '@sm': { '& .cm-scroller': { fontSize: 14 } },
 });
 
 const CodeMirrorWraper = styled('div', {
