@@ -651,6 +651,20 @@ describe('addFoundFields', () => {
     expect(addFoundFields(load(ENTRY, works), works)).toEqual({ added, summary });
   });
 
+  test('OpenAlex is not asked when only the DOI is left', async () => {
+    vi.useFakeTimers();
+    const fetch = vi.fn(async (_url: string) => new Response('', { status: 404 }));
+    vi.stubGlobal('fetch', fetch);
+    const works = answer(ENTRY, [{ ...article, DOI: undefined }]);
+    const promise = searchWorks(load(ENTRY, works), works, new AbortController().signal, () => {});
+    await vi.runAllTimersAsync();
+    await promise;
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+    expect(fetch.mock.calls.map(([url]) => sourceOf(url))).toEqual(['DBLP']);
+    expect(addFoundFields(load(ENTRY, works), works).summary).toContain('DOI not found: k');
+  });
+
   describe('of entries that only lack a DOI', () => {
     const REST = 'journal={Computer}, year=2019, volume=52, pages={27--33}';
     const COMPLETE = ENTRY.replace(/}$/, `, ${REST}}`);

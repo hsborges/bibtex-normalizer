@@ -16210,6 +16210,8 @@ function findAllFields(entry, urls, works, resolveField) {
 	});
 	return found.length ? Object.assign({}, ...found.reverse()) : void 0;
 }
+/** OpenAlex has a daily quota, and its DOIs are not used, as it merges versions */
+const isWorthAsking = (url, missing) => sourceOf(url) !== "OpenAlex" || missing.some((names) => names !== DOI_FIELD);
 /**
 * Searches each item, one address at a time, until no field is missing. Adds the answers to the
 * works and returns the names of the sources that failed.
@@ -16221,7 +16223,9 @@ async function searchWorks(items, works, signal, onProgress) {
 	const isDown = (source) => failures.get(source) >= 3;
 	for (const [index, item] of items.entries()) for (const url of item.urls) {
 		if (signal.aborted) return [];
-		if (!item.notFound().length) break;
+		const missing = item.notFound();
+		if (!missing.length) break;
+		if (!isWorthAsking(url, missing)) continue;
 		const source = sourceOf(url);
 		if (works.has(url) || tried.has(url) || isDown(source)) continue;
 		onProgress(item, index);
@@ -16293,7 +16297,7 @@ function addFoundFields(entries, works) {
 			const left = missing();
 			if (!answers) skipped.push(entry);
 			else if (left.length) {
-				if (answers < urls.length) unfinished.push(entry);
+				if (urls.some((url) => !works.has(url) && isWorthAsking(url, left))) unfinished.push(entry);
 				else if (left.every((names) => names === DOI_FIELD)) withoutDoi.push(entry);
 				else (fields ? partial : unmatched).push(entry);
 			}
