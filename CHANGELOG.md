@@ -2,6 +2,21 @@
 
 All notable changes to this project will be documented in this file. It is written by [Release Please](https://github.com/googleapis/release-please) from the commit messages.
 
+## [3.12.0](https://github.com/hsborges/bibtex-normalizer/compare/v3.11.0...v3.12.0) (2026-12-29)
+
+
+### Features
+
+* add a standard format for venues to the skill ([6206d80](https://github.com/hsborges/bibtex-normalizer/commit/6206d801b7de080ceb559fad0d7c855ffc20395e))
+* change venues only with a high degree of certainty ([5ab4488](https://github.com/hsborges/bibtex-normalizer/commit/5ab4488c1d9869ea959ac6e57ba52c43c04ee281))
+* confirm venue names on the web and add a standard format to the skill ([47adc6d](https://github.com/hsborges/bibtex-normalizer/commit/47adc6dd402f8481121cdc2395984314b9044c72))
+
+
+### Bug Fixes
+
+* do not read accented words and acronyms as Roman editions ([c68734e](https://github.com/hsborges/bibtex-normalizer/commit/c68734eda0e7ee0da0ea5922877ad71240f0ca0c))
+* read a two-digit year at the end of an acronym ([7fc8951](https://github.com/hsborges/bibtex-normalizer/commit/7fc895164595803c78bb1461010d50ccdfd11976))
+
 ## [3.11.0](https://github.com/hsborges/bibtex-normalizer/compare/v3.10.0...v3.11.0) (2026-12-29)
 
 ### Features
