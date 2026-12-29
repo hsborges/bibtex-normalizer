@@ -2,6 +2,20 @@
 
 All notable changes to this project will be documented in this file. It is written by [Release Please](https://github.com/googleapis/release-please) from the commit messages.
 
+## [3.13.0](https://github.com/hsborges/bibtex-normalizer/compare/v3.12.2...v3.13.0) (2026-12-29)
+
+
+### Features
+
+* scroll long lines in the editor instead of wrapping them ([827f866](https://github.com/hsborges/bibtex-normalizer/commit/827f866da2556bcf4a7eac0af020c79a3a277de2))
+* use a smaller font in the editor on phones ([c362898](https://github.com/hsborges/bibtex-normalizer/commit/c3628980669578d4224432c853b1e978e2bf91a6))
+
+
+### Bug Fixes
+
+* highlight entries in parentheses or with the key on the next line ([9e03193](https://github.com/hsborges/bibtex-normalizer/commit/9e03193a0b779b42900cba736b4984ea4a9b52d6))
+* shorten the placeholder of the editor to fit on phones ([bbf36c4](https://github.com/hsborges/bibtex-normalizer/commit/bbf36c41e5cdf3ca786033188f04ec23140760aa))
+
 ## [3.12.2](https://github.com/hsborges/bibtex-normalizer/compare/v3.12.1...v3.12.2) (2026-12-29)
 
 
